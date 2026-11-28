@@ -2,8 +2,11 @@ package com.okimoto.fitlog.goal;
 
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
 import static com.okimoto.fitlog.jooq.Tables.GOALS;
+import static com.okimoto.fitlog.jooq.Tables.GOAL_ACHIEVEMENTS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,9 +18,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.exercise.repository.NewExercise;
 import com.okimoto.fitlog.support.MutableClock;
+import com.okimoto.fitlog.support.SqlCounter;
 import com.okimoto.fitlog.support.TestAccounts;
 import com.okimoto.fitlog.support.TestAccounts.Account;
 import com.okimoto.fitlog.support.TestcontainersConfiguration;
+import com.okimoto.fitlog.support.WorkoutFixture;
+import com.okimoto.fitlog.workout.repository.WorkoutRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -68,8 +74,11 @@ class GoalIntegrationTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private DSLContext dsl;
   @Autowired private ExerciseRepository exerciseRepository;
+  @Autowired private WorkoutRepository workoutRepository;
+  @Autowired private SqlCounter sqlCounter;
 
   private TestAccounts accounts;
+  private WorkoutFixture workouts;
 
   @TestConfiguration
   static class Clocks {
@@ -84,6 +93,7 @@ class GoalIntegrationTest {
   void setUp() {
     CLOCK.set(SATURDAY);
     accounts = new TestAccounts(mockMvc, objectMapper, dsl);
+    workouts = new WorkoutFixture(dsl, workoutRepository);
   }
 
   @Nested
@@ -355,6 +365,162 @@ class GoalIntegrationTest {
     }
   }
 
+  /** 今日は 2026-11-28（土）：今週は 11/23〜29 */
+  @Nested
+  class 達成率 {
+
+    @Test
+    void 頻度の目標は今週のトレーニング日数と_これまでの達成の数() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, frequency("week", 4)));
+      workouts.of(me.id()).performedOn(LocalDate.parse("2026-11-23")).save();
+      workouts.of(me.id()).performedOn(LocalDate.parse("2026-11-25")).save();
+      workouts.of(me.id()).performedOn(LocalDate.parse("2026-11-25")).save();
+
+      read(me, id)
+          .andExpect(jsonPath("$.progress.periodStart").value("2026-11-23"))
+          .andExpect(jsonPath("$.progress.current").value(2))
+          .andExpect(jsonPath("$.progress.rate").value(50))
+          .andExpect(jsonPath("$.history.achievedPeriods").value(0))
+          .andExpect(jsonPath("$.history.totalPeriods").value(1))
+          .andExpect(jsonPath("$.bodyWeight").value(nullValue()));
+    }
+
+    @Test
+    void 重量の目標は今の自己ベスト() throws Exception {
+      Account me = accounts.signup();
+      long bench = exerciseId("ベンチプレス");
+      workouts
+          .of(me.id())
+          .performedOn(LocalDate.parse("2026-11-20"))
+          .weightReps("ベンチプレス", 95, 3, 1)
+          .save();
+
+      create(me, weight(bench, "100", "kg", null))
+          .andExpect(jsonPath("$.progress.periodStart").value(nullValue()))
+          .andExpect(jsonPath("$.progress.current").value(95.0))
+          .andExpect(jsonPath("$.progress.rate").value(95))
+          .andExpect(jsonPath("$.history").value(nullValue()));
+    }
+
+    @Test
+    void 体重の目標は開始時と今の体重から() throws Exception {
+      Account me = accounts.signup();
+      putBody(me, "2026-11-28", "75.0");
+      long id = idOf(create(me, bodyWeight("70.0", "private")));
+      putBody(me, "2026-11-28", "75.0");
+
+      read(me, id)
+          .andExpect(jsonPath("$.progress.rate").value(0))
+          .andExpect(jsonPath("$.bodyWeight.startKg").value(75.0))
+          .andExpect(jsonPath("$.bodyWeight.startRecordedOn").value("2026-11-28"))
+          .andExpect(jsonPath("$.bodyWeight.currentKg").value(75.0));
+    }
+  }
+
+  @Nested
+  class 一覧_A110 {
+
+    @Test
+    void 進行中は期限と期間の終わりが近い順で_期限切れは最後_達成済みは入らない() throws Exception {
+      Account me = accounts.signup();
+      long bench = exerciseId("ベンチプレス");
+      long monthly = idOf(create(me, frequency("month", 12)));
+      long noDeadline = idOf(create(me, weight(bench, "100", "kg", null)));
+      long weekly = idOf(create(me, frequency("week", 4)));
+      long deadline = idOf(create(me, weight(bench, "110", "kg", "2026-12-05")));
+      long expired = idOf(create(me, weight(bench, "120", "kg", "2026-12-31")));
+      long achieved = idOf(create(me, weight(bench, "130", "kg", null)));
+      dsl.update(GOALS)
+          .set(GOALS.DEADLINE, LocalDate.parse("2026-11-27"))
+          .where(GOALS.ID.eq(expired))
+          .execute();
+      dsl.update(GOALS)
+          .set(GOALS.ACHIEVED_ON, LocalDate.parse("2026-11-27"))
+          .where(GOALS.ID.eq(achieved))
+          .execute();
+      Account sato = accounts.signup();
+      create(sato, frequency("week", 4));
+
+      list(me, "")
+          .andExpect(status().isOk())
+          .andExpect(
+              jsonPath(
+                  "$[*].id",
+                  contains(
+                      (int) weekly,
+                      (int) monthly,
+                      (int) deadline,
+                      (int) noDeadline,
+                      (int) expired)))
+          .andExpect(jsonPath("$[4].expired").value(true))
+          .andExpect(jsonPath("$[0].progress.rate").value(0));
+      list(me, "status=active").andExpect(jsonPath("$", hasSize(5)));
+    }
+
+    @Test
+    void 達成済みは達成日のある目標と_1回以上達成したくり返しの目標を_最後に達成した日の新しい順に() throws Exception {
+      Account me = accounts.signup();
+      long bench = exerciseId("ベンチプレス");
+      long weightGoal = idOf(create(me, weight(bench, "100", "kg", null)));
+      long weekly = idOf(create(me, frequency("week", 4)));
+      idOf(create(me, frequency("month", 12)));
+      dsl.update(GOALS)
+          .set(GOALS.ACHIEVED_ON, LocalDate.parse("2026-11-20"))
+          .where(GOALS.ID.eq(weightGoal))
+          .execute();
+      dsl.insertInto(GOAL_ACHIEVEMENTS)
+          .set(GOAL_ACHIEVEMENTS.GOAL_ID, weekly)
+          .set(GOAL_ACHIEVEMENTS.PERIOD_START, LocalDate.parse("2026-11-16"))
+          .set(GOAL_ACHIEVEMENTS.ACHIEVED_ON, LocalDate.parse("2026-11-22"))
+          .set(GOAL_ACHIEVEMENTS.CREATED_AT, java.time.OffsetDateTime.now(CLOCK))
+          .execute();
+
+      list(me, "status=achieved")
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$[*].id", contains((int) weekly, (int) weightGoal)))
+          .andExpect(jsonPath("$[0].history.achievedPeriods").value(1))
+          .andExpect(jsonPath("$[1].progress.rate").value(100));
+    }
+
+    @Test
+    void 状態の値が正しくなければ400_ログインしていなければ401() throws Exception {
+      Account me = accounts.signup();
+      list(me, "status=done")
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+      mockMvc.perform(get("/api/goals")).andExpect(status().isUnauthorized());
+    }
+
+    /** 1件のときと上限の10件のときで、SQL の数が同じ（docs/test-plan.md 4.7） */
+    @Test
+    void 目標の数によらずSQLの数が同じ() throws Exception {
+      Account me = accounts.signup();
+      putBody(me, "2026-11-20", "75.0");
+      long bench = exerciseId("ベンチプレス");
+      create(me, frequency("week", 4));
+      int one = sqlCounter.count(() -> list(me, "").andExpect(jsonPath("$", hasSize(1))));
+
+      for (int i = 0; i < 3; i++) {
+        create(me, frequency("month", 12));
+        create(me, weight(bench, "100", "kg", null));
+      }
+      create(me, bodyWeight("70.0", "private"));
+      Map<String, Object> volume = base("volume", "週間ランニング");
+      volume.put("period", "week");
+      volume.put("metric", "distance");
+      volume.put("targetValue", 20);
+      volume.put("distanceUnit", "km");
+      volume.put("visibility", "private");
+      create(me, volume);
+      create(me, frequency("week", 3));
+
+      assertThat(one).isPositive();
+      assertThat(sqlCounter.count(() -> list(me, "").andExpect(jsonPath("$", hasSize(10)))))
+          .isEqualTo(one);
+    }
+  }
+
   private static Map<String, Object> frequency(String period, int days) {
     Map<String, Object> body = base("frequency", "週" + days + "日トレーニング");
     body.put("period", period);
@@ -395,6 +561,21 @@ class GoalIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, account.bearer())
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(body)));
+  }
+
+  private ResultActions list(Account account, String query) throws Exception {
+    return mockMvc.perform(
+        get("/api/goals?" + query).header(HttpHeaders.AUTHORIZATION, account.bearer()));
+  }
+
+  private void putBody(Account account, String date, String weight) throws Exception {
+    mockMvc
+        .perform(
+            put("/api/body-records/" + date)
+                .header(HttpHeaders.AUTHORIZATION, account.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"weight\": " + weight + ", \"weightUnit\": \"kg\"}"))
+        .andExpect(status().is2xxSuccessful());
   }
 
   private ResultActions read(Account account, long id) throws Exception {

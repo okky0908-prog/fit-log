@@ -12,9 +12,12 @@ import com.okimoto.fitlog.body.repository.BodyRecordRepository;
 import com.okimoto.fitlog.body.repository.NewBodyRecord;
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.exercise.repository.NewExercise;
+import com.okimoto.fitlog.goal.calc.GoalMeasures;
 import com.okimoto.fitlog.support.TestcontainersConfiguration;
+import com.okimoto.fitlog.support.WorkoutFixture;
 import com.okimoto.fitlog.user.repository.NewUser;
 import com.okimoto.fitlog.user.repository.UserRepository;
+import com.okimoto.fitlog.workout.repository.WorkoutRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -34,6 +37,7 @@ import org.springframework.test.context.ActiveProfiles;
   TestcontainersConfiguration.class,
   GoalRepository.class,
   ExerciseRepository.class,
+  WorkoutRepository.class,
   BodyRecordRepository.class,
   UserRepository.class
 })
@@ -48,6 +52,9 @@ class GoalRepositoryTest {
   @Autowired private BodyRecordRepository bodyRecordRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private DSLContext dsl;
+  @Autowired private WorkoutRepository workoutRepository;
+
+  private WorkoutFixture workouts;
 
   private long me;
   private long sato;
@@ -57,6 +64,7 @@ class GoalRepositoryTest {
   void setUp() {
     me = user("goal_me");
     sato = user("goal_sato");
+    workouts = new WorkoutFixture(dsl, workoutRepository);
     bench =
         dsl.select(EXERCISES.ID)
             .from(EXERCISES)
@@ -233,6 +241,173 @@ class GoalRepositoryTest {
           new NewBodyRecord(me, TODAY, new BigDecimal("73.000"), null), NOW);
       assertThat(bodyRecordRepository.exists(me)).isTrue();
     }
+  }
+
+  /** 達成率のもとになる値。今日は 2026-11-28（土）：今週は 11/23〜29、今月は 11/1〜30 */
+  @Nested
+  class 達成率のもとになる値 {
+
+    @Test
+    void 頻度は今の週と月の_トレーニングした日の数() {
+      long weekly = frequency("week");
+      long monthly = frequency("month");
+      // 同じ日の2件は1日。先週・他人の記録は数えない
+      workouts.of(me).performedOn(day("2026-11-23")).save();
+      workouts.of(me).performedOn(day("2026-11-23")).save();
+      workouts.of(me).performedOn(day("2026-11-29")).save();
+      workouts.of(me).performedOn(day("2026-11-22")).save();
+      workouts.of(me).performedOn(day("2026-11-01")).save();
+      workouts.of(me).performedOn(day("2026-10-31")).save();
+      workouts.of(sato).performedOn(day("2026-11-24")).save();
+
+      assertThat(measure(weekly).trainingDays()).isEqualTo(2);
+      assertThat(measure(monthly).trainingDays()).isEqualTo(4);
+    }
+
+    @Test
+    void 量は今の期間の合計を_種目や部位で絞って求める() {
+      long all = volume("volume", null, null);
+      long benchOnly = volume("volume", bench, null);
+      long legs = volume("volume", null, "legs");
+      long duration = volume("duration", null, null);
+      long distance = volume("distance", null, null);
+      workouts
+          .of(me)
+          .performedOn(day("2026-11-24"))
+          .weightReps("ベンチプレス", 60, 10, 2)
+          .weightReps("スクワット", 100, 5, 1)
+          .timeDistance("ランニング", 1800, 5.0)
+          .timeDistance("ランニング", 600, null)
+          .save();
+      // 先週と他人の記録は入らない
+      workouts.of(me).performedOn(day("2026-11-22")).weightReps("ベンチプレス", 60, 10, 1).save();
+      workouts.of(sato).performedOn(day("2026-11-24")).weightReps("ベンチプレス", 60, 10, 1).save();
+
+      assertThat(measure(all).volumeKg()).isEqualByComparingTo("1700");
+      assertThat(measure(benchOnly).volumeKg()).isEqualByComparingTo("1200");
+      assertThat(measure(legs).volumeKg()).isEqualByComparingTo("500");
+      assertThat(measure(duration).durationSec()).isEqualTo(2400);
+      assertThat(measure(distance).distanceKm()).isEqualByComparingTo("5");
+    }
+
+    @Test
+    void 量で記録がなければnull() {
+      GoalMeasures m = measure(volume("distance", null, null));
+      assertThat(m.distanceKm()).isNull();
+      assertThat(m.volumeKg()).isNull();
+    }
+
+    @Test
+    void 重量は全期間の自己ベスト_1回以上のセットだけ() {
+      long id = repository.insert(me, "weight", weightGoal("ベンチ", "100"), TODAY, NOW);
+      workouts.of(me).performedOn(day("2025-01-10")).weightReps("ベンチプレス", 90, 3, 1).save();
+      workouts.of(me).performedOn(day("2026-11-24")).weightReps("ベンチプレス", 120, 0, 1).save();
+      workouts.of(me).performedOn(day("2026-11-24")).weightReps("スクワット", 150, 1, 1).save();
+      workouts.of(sato).performedOn(day("2026-11-24")).weightReps("ベンチプレス", 130, 1, 1).save();
+
+      assertThat(measure(id).personalBestKg()).isEqualByComparingTo("90");
+    }
+
+    @Test
+    void 体重は_作った日以前で一番近い記録が開始時_一番新しい記録が今() {
+      long id = bodyGoal();
+      body(me, "2026-11-20", "76.000");
+      body(me, "2026-11-28", "75.000");
+      body(me, "2026-11-29", "74.500");
+      body(me, "2026-12-01", "74.000");
+      body(sato, "2026-12-02", "60.000");
+
+      GoalMeasures m = measure(id);
+      assertThat(m.startWeightKg()).isEqualByComparingTo("75");
+      assertThat(m.startRecordedOn()).isEqualTo(day("2026-11-28"));
+      assertThat(m.currentWeightKg()).isEqualByComparingTo("74");
+    }
+
+    @Test
+    void 体重は_作った日以前の記録がなければ後で一番近い記録が開始時() {
+      long id = bodyGoal();
+      body(me, "2026-12-05", "73.000");
+      body(me, "2026-11-30", "74.000");
+
+      GoalMeasures m = measure(id);
+      assertThat(m.startWeightKg()).isEqualByComparingTo("74");
+      assertThat(m.startRecordedOn()).isEqualTo(day("2026-11-30"));
+      assertThat(m.currentWeightKg()).isEqualByComparingTo("73");
+    }
+
+    @Test
+    void くり返しの目標の達成の数と_最後に達成した日() {
+      long id = frequency("week");
+      achieve(id, "2026-11-09", "2026-11-12");
+      achieve(id, "2026-11-16", "2026-11-20");
+
+      GoalMeasures m = measure(id);
+      assertThat(m.achievedPeriods()).isEqualTo(2);
+      assertThat(m.lastAchievedOn()).isEqualTo(day("2026-11-20"));
+      assertThat(measure(frequency("month")).achievedPeriods()).isZero();
+    }
+
+    @Test
+    void すべての目標の値を_1回で求める_他人の目標は入らない() {
+      long a = frequency("week");
+      long b = repository.insert(me, "weight", weightGoal("ベンチ", "100"), TODAY, NOW);
+      repository.insert(sato, "weight", weightGoal("佐藤", "100"), TODAY, NOW);
+
+      assertThat(repository.measures(me, null, TODAY))
+          .extracting(GoalMeasures::goalId)
+          .containsExactly(a, b);
+      assertThat(repository.findAllOwn(me)).extracting(GoalRow::id).containsExactly(a, b);
+    }
+  }
+
+  private GoalMeasures measure(long id) {
+    return repository.measures(me, id, TODAY).getFirst();
+  }
+
+  private long frequency(String period) {
+    return repository.insert(
+        me,
+        "frequency",
+        new GoalValues("頻度", period, null, new BigDecimal("4"), null, null, null, "private"),
+        TODAY,
+        NOW);
+  }
+
+  private long volume(String metric, Long exerciseId, String bodyPart) {
+    return repository.insert(
+        me,
+        "volume",
+        new GoalValues(
+            "量", "week", metric, new BigDecimal("100"), exerciseId, bodyPart, null, "private"),
+        TODAY,
+        NOW);
+  }
+
+  private long bodyGoal() {
+    return repository.insert(
+        me,
+        "body_weight",
+        new GoalValues("体重", null, null, new BigDecimal("70"), null, null, null, "private"),
+        TODAY,
+        NOW);
+  }
+
+  private void body(long userId, String date, String kg) {
+    bodyRecordRepository.upsert(
+        new NewBodyRecord(userId, day(date), new BigDecimal(kg), null), NOW);
+  }
+
+  private void achieve(long goalId, String periodStart, String achievedOn) {
+    dsl.insertInto(GOAL_ACHIEVEMENTS)
+        .set(GOAL_ACHIEVEMENTS.GOAL_ID, goalId)
+        .set(GOAL_ACHIEVEMENTS.PERIOD_START, day(periodStart))
+        .set(GOAL_ACHIEVEMENTS.ACHIEVED_ON, day(achievedOn))
+        .set(GOAL_ACHIEVEMENTS.CREATED_AT, NOW)
+        .execute();
+  }
+
+  private static LocalDate day(String value) {
+    return LocalDate.parse(value);
   }
 
   private GoalValues weightGoal(String name, String target) {
