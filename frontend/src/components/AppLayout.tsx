@@ -16,7 +16,7 @@ const UNREAD_REFETCH_MS = 60_000
  * ログイン後の画面の共通の枠（docs/screens.md「ナビゲーション」）。
  * パソコン（640px を超える幅）は上のヘッダーに、スマートフォンは下のタブバーに行き先を並べる（同じリンクを CSS で並べ替える）。
  *
- * 検索（S-11）・目標（S-23）と、アイコンのメニューのテンプレート・フォローのリクエスト・設定は、
+ * 検索（S-11）と、アイコンのメニューのテンプレート・フォローのリクエスト・設定は、
  * それぞれの画面を作るときに足す
  */
 export function AppLayout() {
@@ -40,6 +40,12 @@ export function AppLayout() {
               📊
             </span>
             記録
+          </NavLink>
+          <NavLink to="/goals" className={styles.navLink}>
+            <span aria-hidden="true" className={styles.navIcon}>
+              🎯
+            </span>
+            目標
           </NavLink>
         </nav>
         <div className={styles.tools}>
@@ -91,9 +97,8 @@ function NotificationBell() {
     <Link
       to="/notifications"
       className={styles.bell}
-      aria-label={
-        label === null ? '通知' : `通知（未読 ${label.endsWith('+') ? '99件以上' : `${count}件`}）`
-      }
+      // 見えている数（「3」「99+」）を、空白で区切った単語として読み上げの名前に入れる（WCAG 2.5.3。音声で操作する人が、見えている文字で押せるように）
+      aria-label={label === null ? '通知' : `通知 未読 ${label}`}
     >
       <span aria-hidden="true">🔔</span>
       {label && (

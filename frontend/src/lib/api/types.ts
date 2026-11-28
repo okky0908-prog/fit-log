@@ -25,6 +25,10 @@ export type ApiErrorCode =
   | 'CANNOT_FOLLOW_SELF'
   | 'PRIVATE_ACCOUNT'
   | 'COMMENT_NOT_FOUND'
+  | 'BODY_RECORD_NOT_FOUND'
+  | 'BODY_RECORD_REQUIRED'
+  | 'GOAL_NOT_FOUND'
+  | 'GOAL_LIMIT_EXCEEDED'
   | (string & {})
 
 /** 項目ごとのエラー（入力チェック・登録済み） */
@@ -426,4 +430,44 @@ export type BodyRange = '3m' | '1y'
 /** A-103 体重・体脂肪率の推移（日付の古い順） */
 export interface BodyTrend {
   points: { date: string; weightKg: number; bodyFatPct: number | null }[]
+}
+
+/** 目標の種類（頻度・量・重量・体重） */
+export type GoalType = 'frequency' | 'volume' | 'weight' | 'body_weight'
+
+/** A-110〜A-113 自分の目標（docs/api.md「Goal」）。目標値・今の値は保存した単位（日数・kg・分・km） */
+export interface Goal {
+  id: number
+  goalType: GoalType
+  name: string
+  period: 'week' | 'month' | null
+  metric: 'volume' | 'duration' | 'distance' | null
+  targetValue: number
+  exercise: { id: number; name: string } | null
+  bodyPart: string | null
+  startedOn: string
+  deadline: string | null
+  achievedOn: string | null
+  expired: boolean
+  visibility: Visibility
+  cheerCount: number
+  progress: {
+    /** くり返しの目標の、今の週（月）の初日。それ以外は null */
+    periodStart: string | null
+    /** 今の値。体重の記録がなくなった体重の目標は null */
+    current: number | null
+    /** 0〜100 の整数 */
+    rate: number
+  }
+  /** くり返しの目標の「これまで：達成 6週 / 8週」。それ以外は null */
+  history: { achievedPeriods: number; totalPeriods: number } | null
+  /** 体重の目標の開始時と今の体重。それ以外・記録がないときは null */
+  bodyWeight: { startKg: number; startRecordedOn: string; currentKg: number } | null
+}
+
+/** A-115 くり返しの目標の達成の履歴 */
+export interface GoalAchievements {
+  /** 達成した期間（新しい順） */
+  achievements: { periodStart: string; achievedOn: string }[]
+  totalPeriods: number
 }

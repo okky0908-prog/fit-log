@@ -30,7 +30,7 @@ test('ホーム・記録する・通知へ行ける', async () => {
     'href',
     '/workouts/new',
   )
-  expect(await screen.findByRole('link', { name: '通知（未読 3件）' })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: '通知 未読 3' })).toHaveAttribute(
     'href',
     '/notifications',
   )
@@ -46,31 +46,31 @@ test('未読が 0 なら数を出さず、100 以上は「99+」', async () => {
   vi.mocked(api.fetchUnreadCount).mockResolvedValueOnce({ unreadCount: 100, followRequestCount: 0 })
   renderApp('/')
 
-  const bell = await screen.findByRole('link', { name: '通知（未読 99件以上）' })
+  const bell = await screen.findByRole('link', { name: '通知 未読 99+' })
   expect(bell).toHaveTextContent('99+')
 })
 
 test('未読の数は60秒ごとに取り直す', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   renderApp('/')
-  await screen.findByRole('link', { name: '通知（未読 3件）' })
+  await screen.findByRole('link', { name: '通知 未読 3' })
   vi.mocked(api.fetchUnreadCount).mockResolvedValue({ unreadCount: 5, followRequestCount: 0 })
 
   await act(() => vi.advanceTimersByTimeAsync(60_000))
 
-  expect(await screen.findByRole('link', { name: '通知（未読 5件）' })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: '通知 未読 5' })).toBeInTheDocument()
 })
 
 test('ブラウザのタブが表に戻ったときも取り直す', async () => {
   renderApp('/')
-  await screen.findByRole('link', { name: '通知（未読 3件）' })
+  await screen.findByRole('link', { name: '通知 未読 3' })
   vi.mocked(api.fetchUnreadCount).mockResolvedValue({ unreadCount: 7, followRequestCount: 0 })
 
   act(() => {
     window.dispatchEvent(new Event('visibilitychange'))
   })
 
-  expect(await screen.findByRole('link', { name: '通知（未読 7件）' })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: '通知 未読 7' })).toBeInTheDocument()
 })
 
 test('未読の数を取れなくても、ほかの部分は使える（数を出さない）', async () => {
