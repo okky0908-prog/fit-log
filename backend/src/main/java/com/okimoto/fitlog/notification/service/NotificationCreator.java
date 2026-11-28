@@ -55,6 +55,8 @@ public class NotificationCreator {
                   event.type(),
                   event.workoutId(),
                   event.commentId(),
+                  event.goalId(),
+                  null,
                   OffsetDateTime.now(clock)));
         }
       });
