@@ -1,9 +1,12 @@
 package com.okimoto.fitlog.goal;
 
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
+import static com.okimoto.fitlog.jooq.Tables.FOLLOWS;
 import static com.okimoto.fitlog.jooq.Tables.GOALS;
 import static com.okimoto.fitlog.jooq.Tables.GOAL_ACHIEVEMENTS;
+import static com.okimoto.fitlog.jooq.Tables.GOAL_CHEERS;
 import static com.okimoto.fitlog.jooq.Tables.NOTIFICATIONS;
+import static com.okimoto.fitlog.jooq.Tables.USERS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
@@ -838,6 +841,231 @@ class GoalIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, account.bearer()));
   }
 
+  /** 公開した目標（A-84）。見え方は投稿と同じ規則（docs/test-plan.md 4.1）。もとの値を出さない（4.2） */
+  @Nested
+  class 公開した目標_A84 {
+
+    @Test
+    void 見てよい目標を_進行中を新しい順に_達成済みをそのあとに_達成率と応援の数つきで返す() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      putBody(me, "2026-11-20", "75.0");
+      long weekly = idOf(create(me, frequency("week", 4)));
+      Map<String, Object> publicWeight = weight(exerciseId("ベンチプレス"), "100", "kg", null);
+      publicWeight.put("visibility", "public");
+      long achieved = idOf(create(me, publicWeight));
+      dsl.update(GOALS)
+          .set(GOALS.ACHIEVED_ON, LocalDate.parse("2026-11-27"))
+          .where(GOALS.ID.eq(achieved))
+          .execute();
+      Map<String, Object> privateGoal = frequency("month", 12);
+      privateGoal.put("visibility", "private");
+      create(me, privateGoal);
+      Map<String, Object> followersGoal = frequency("week", 3);
+      followersGoal.put("visibility", "followers");
+      create(me, followersGoal);
+      create(me, bodyWeight("70.0", "private"));
+      long monthly = idOf(create(me, frequency("month", 10)));
+      train(me, "2026-11-24");
+      cheer(sato, weekly).andExpect(status().isOk());
+
+      publicGoals(sato, me.username())
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$[*].id", contains((int) monthly, (int) weekly, (int) achieved)))
+          .andExpect(jsonPath("$[1].goalType").value("frequency"))
+          .andExpect(jsonPath("$[1].name").value("週4日トレーニング"))
+          .andExpect(jsonPath("$[1].period").value("week"))
+          .andExpect(jsonPath("$[1].targetValue").value(4.0))
+          .andExpect(jsonPath("$[1].rate").value(25))
+          .andExpect(jsonPath("$[1].cheerCount").value(1))
+          .andExpect(jsonPath("$[1].cheeredByMe").value(true))
+          .andExpect(jsonPath("$[2].achievedOn").value("2026-11-27"))
+          .andExpect(jsonPath("$[2].rate").value(100))
+          // もとになった記録の値は出さない
+          .andExpect(jsonPath("$[1].progress").doesNotExist())
+          .andExpect(jsonPath("$[1].history").doesNotExist())
+          .andExpect(jsonPath("$[1].bodyWeight").doesNotExist());
+      // 本人は自分のみ・フォロワー限定・体重の目標も見られる
+      publicGoals(me, me.username()).andExpect(jsonPath("$", hasSize(6)));
+    }
+
+    @Test
+    void 鍵アカウントの公開の目標は_承認済みのフォロワーだけが見られ_リクエスト中は見られない() throws Exception {
+      Account owner = accounts.signup();
+      Account follower = accounts.signup();
+      Account requester = accounts.signup();
+      create(owner, frequency("week", 4));
+      dsl.update(USERS).set(USERS.IS_PRIVATE, true).where(USERS.ID.eq(owner.id())).execute();
+      follow(follower, owner, "accepted");
+      follow(requester, owner, "pending");
+
+      publicGoals(follower, owner.username()).andExpect(jsonPath("$", hasSize(1)));
+      publicGoals(requester, owner.username()).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void ないユーザーは404_ログインしていなければ401() throws Exception {
+      Account me = accounts.signup();
+      publicGoals(me, "no_such_user")
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+      mockMvc
+          .perform(get("/api/users/" + me.username() + "/goals"))
+          .andExpect(status().isUnauthorized());
+    }
+
+    /** 1件のときと上限の10件のときで、SQL の数が同じ（docs/test-plan.md 4.7） */
+    @Test
+    void 目標の数によらずSQLの数が同じ() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      create(me, frequency("week", 4));
+      int one =
+          sqlCounter.count(
+              () -> publicGoals(sato, me.username()).andExpect(jsonPath("$", hasSize(1))));
+
+      for (int i = 0; i < 9; i++) {
+        create(me, i % 2 == 0 ? frequency("month", 12) : publicWeight(exerciseId("ベンチプレス")));
+      }
+
+      assertThat(one).isPositive();
+      assertThat(
+              sqlCounter.count(
+                  () -> publicGoals(sato, me.username()).andExpect(jsonPath("$", hasSize(10)))))
+          .isEqualTo(one);
+    }
+  }
+
+  /** 応援（A-116・A-117） */
+  @Nested
+  class 応援_A116_A117 {
+
+    @Test
+    void 応援すると数が増え持ち主に通知_何回でも1件_取り消すと数が減り通知も消える() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      long id = idOf(create(me, frequency("week", 4)));
+
+      cheer(sato, id)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.cheerCount").value(1))
+          .andExpect(jsonPath("$.cheeredByMe").value(true));
+      cheer(sato, id).andExpect(jsonPath("$.cheerCount").value(1));
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(cheerNotifications(me, sato, id)).isEqualTo(1));
+      read(me, id).andExpect(jsonPath("$.cheerCount").value(1));
+
+      uncheer(sato, id)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.cheerCount").value(0))
+          .andExpect(jsonPath("$.cheeredByMe").value(false));
+      uncheer(sato, id).andExpect(status().isOk()).andExpect(jsonPath("$.cheerCount").value(0));
+      assertThat(cheerNotifications(me, sato, id)).isZero();
+    }
+
+    @Test
+    void 自分の目標は400_見てはいけない目標とない目標は404_ログインしていなければ401() throws Exception {
+      Account owner = accounts.signup();
+      Account requester = accounts.signup();
+      long id = idOf(create(owner, frequency("week", 4)));
+      dsl.update(USERS).set(USERS.IS_PRIVATE, true).where(USERS.ID.eq(owner.id())).execute();
+      follow(requester, owner, "pending");
+
+      cheer(owner, id)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("CANNOT_CHEER_OWN_GOAL"));
+      uncheer(owner, id).andExpect(status().isBadRequest());
+      cheer(requester, id)
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.code").value("GOAL_NOT_FOUND"));
+      uncheer(requester, id).andExpect(status().isNotFound());
+      cheer(requester, Long.MAX_VALUE).andExpect(status().isNotFound());
+      mockMvc.perform(post("/api/goals/" + id + "/cheers")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 公開範囲を狭めても付いた応援は消えない() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      long id = idOf(create(me, frequency("week", 4)));
+      cheer(sato, id);
+      Map<String, Object> narrowed = frequency("week", 4);
+      narrowed.put("visibility", "private");
+
+      update(me, id, narrowed).andExpect(jsonPath("$.cheerCount").value(1));
+      cheer(sato, id).andExpect(status().isNotFound());
+    }
+
+    /** docs/test-plan.md 4.6。同時に2回応援しても、行も通知も1件 */
+    @Test
+    void 同時に2回応援しても行も通知も1件() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      long id = idOf(create(me, frequency("week", 4)));
+      CountDownLatch start = new CountDownLatch(1);
+      try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+        List<Future<Integer>> results =
+            List.of(1, 2).stream()
+                .map(i ->
+                    executor.submit(() -> {
+                      start.await();
+                      return cheer(sato, id).andReturn().getResponse().getStatus();
+                    }))
+                .toList();
+        start.countDown();
+        assertThat(List.of(results.get(0).get(), results.get(1).get())).containsOnly(200);
+      }
+
+      assertThat(dsl.fetchCount(GOAL_CHEERS, GOAL_CHEERS.GOAL_ID.eq(id))).isEqualTo(1);
+      await()
+          .during(Duration.ofSeconds(1))
+          .atMost(Duration.ofSeconds(2))
+          .untilAsserted(() -> assertThat(cheerNotifications(me, sato, id)).isEqualTo(1));
+    }
+  }
+
+  private ResultActions publicGoals(Account account, String username) throws Exception {
+    return mockMvc.perform(
+        get("/api/users/" + username + "/goals")
+            .header(HttpHeaders.AUTHORIZATION, account.bearer()));
+  }
+
+  private ResultActions cheer(Account account, long goalId) throws Exception {
+    return mockMvc.perform(
+        post("/api/goals/" + goalId + "/cheers")
+            .header(HttpHeaders.AUTHORIZATION, account.bearer()));
+  }
+
+  private ResultActions uncheer(Account account, long goalId) throws Exception {
+    return mockMvc.perform(
+        delete("/api/goals/" + goalId + "/cheers")
+            .header(HttpHeaders.AUTHORIZATION, account.bearer()));
+  }
+
+  private int cheerNotifications(Account owner, Account actor, long goalId) {
+    return dsl.fetchCount(
+        NOTIFICATIONS,
+        NOTIFICATIONS
+            .RECIPIENT_ID
+            .eq(owner.id())
+            .and(NOTIFICATIONS.ACTOR_ID.eq(actor.id()))
+            .and(NOTIFICATIONS.GOAL_ID.eq(goalId))
+            .and(NOTIFICATIONS.TYPE.eq("goal_cheer")));
+  }
+
+  private void follow(Account follower, Account followee, String status) {
+    dsl.insertInto(FOLLOWS)
+        .set(FOLLOWS.FOLLOWER_ID, follower.id())
+        .set(FOLLOWS.FOLLOWEE_ID, followee.id())
+        .set(FOLLOWS.STATUS, status)
+        .set(FOLLOWS.CREATED_AT, java.time.OffsetDateTime.now(CLOCK))
+        .set(
+            FOLLOWS.ACCEPTED_AT,
+            "accepted".equals(status) ? java.time.OffsetDateTime.now(CLOCK) : null)
+        .execute();
+  }
+
   private static Map<String, Object> frequency(String period, int days) {
     Map<String, Object> body = base("frequency", "週" + days + "日トレーニング");
     body.put("period", period);
@@ -854,6 +1082,13 @@ class GoalIntegrationTest {
     body.put("weightUnit", unit);
     body.put("deadline", deadline);
     body.put("visibility", "followers");
+    return body;
+  }
+
+  /** 公開の重量の目標（100kg） */
+  private static Map<String, Object> publicWeight(long exerciseId) {
+    Map<String, Object> body = weight(exerciseId, "100", "kg", null);
+    body.put("visibility", "public");
     return body;
   }
 

@@ -20,6 +20,8 @@ public enum ErrorCode {
   INVALID_TOKEN(HttpStatus.BAD_REQUEST, "このリンクは使えません"),
   /** 自分自身をフォロー・フォロー解除しようとした */
   CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "自分自身はフォローできません"),
+  /** 自分の目標を応援しようとした */
+  CANNOT_CHEER_OWN_GOAL(HttpStatus.BAD_REQUEST, "自分の目標は応援できません"),
   /** 体重の記録が1件もないのに、体重の目標を作ろうとした（開始時の体重が決まらない） */
   BODY_RECORD_REQUIRED(HttpStatus.BAD_REQUEST, "先に体重を記録してください"),
 

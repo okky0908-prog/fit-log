@@ -147,6 +147,19 @@ public class NotificationRepository {
         .execute();
   }
 
+  /**
+   * 応援の取り消しで、その人のその目標への、その種類の通知を消す。
+   *
+   * @return 消した数
+   */
+  public int deleteFromActorOnGoal(long actorId, long goalId, String type) {
+    return dsl.deleteFrom(NOTIFICATIONS)
+        .where(NOTIFICATIONS.ACTOR_ID.eq(actorId))
+        .and(NOTIFICATIONS.GOAL_ID.eq(goalId))
+        .and(NOTIFICATIONS.TYPE.eq(type))
+        .execute();
+  }
+
   private static SelectJoinStep<?> withWorkouts(org.jooq.SelectSelectStep<?> select) {
     return select
         .from(NOTIFICATIONS)

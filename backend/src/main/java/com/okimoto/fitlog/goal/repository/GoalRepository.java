@@ -5,16 +5,19 @@ import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
 import static com.okimoto.fitlog.jooq.Tables.GOALS;
 import static com.okimoto.fitlog.jooq.Tables.GOAL_ACHIEVEMENTS;
 import static com.okimoto.fitlog.jooq.Tables.GOAL_CHEERS;
+import static com.okimoto.fitlog.jooq.Tables.USERS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_EXERCISES;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_SETS;
 import static org.jooq.impl.DSL.countDistinct;
+import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.max;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.selectCount;
+import static org.jooq.impl.DSL.selectOne;
 import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
 
@@ -24,11 +27,13 @@ import com.okimoto.fitlog.jooq.tables.Goals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record11;
 import org.jooq.Record14;
 import org.jooq.Records;
 import org.jooq.SelectOnConditionStep;
@@ -47,6 +52,9 @@ public class GoalRepository {
 
   /** 達成率のもとになる値を求める目標（相関サブクエリの外側） */
   private static final Goals G = GOALS.as("g");
+
+  /** 公開した目標の一覧に付ける、達成済みの目標の数の上限 */
+  private static final int MAX_PUBLIC_ACHIEVED = 10;
 
   private final DSLContext dsl;
 
@@ -354,6 +362,80 @@ public class GoalRepository {
         .where(GOAL_ACHIEVEMENTS.GOAL_ID.eq(goalId))
         .orderBy(GOAL_ACHIEVEMENTS.PERIOD_START.desc())
         .fetch(Records.mapping(GoalAchievement::new));
+  }
+
+  /** 見てよい目標の持ち主。目標の行をロック（FOR SHARE）して、応援を入れ終えるまで削除を待たせる。見てはいけない目標・ない目標は空 */
+  public Optional<Long> lockVisibleOwner(long goalId, long me) {
+    return dsl.select(GOALS.USER_ID)
+        .from(GOALS)
+        .join(USERS)
+        .on(USERS.ID.eq(GOALS.USER_ID))
+        .where(GOALS.ID.eq(goalId))
+        .and(GoalVisibility.visibleTo(me))
+        .forShare()
+        .of(GOALS)
+        .fetchOptional(GOALS.USER_ID);
+  }
+
+  /**
+   * そのユーザーの、見てよい目標（A-84）。達成済み以外を作った日の新しい順に、そのあと達成済みを達成日の新しい順に最大10件
+   *
+   * @param me 見ている人（応援したかと、見てよいかを決める）
+   */
+  public List<PublicGoalRow> findPublic(long ownerId, long me) {
+    List<PublicGoalRow> goals =
+        new ArrayList<>(
+            selectPublic(me)
+                .where(GOALS.USER_ID.eq(ownerId))
+                .and(GoalVisibility.visibleTo(me))
+                .and(GOALS.ACHIEVED_ON.isNull())
+                .orderBy(GOALS.CREATED_AT.desc(), GOALS.ID.desc())
+                .fetch(Records.mapping(PublicGoalRow::new)));
+    goals.addAll(
+        selectPublic(me)
+            .where(GOALS.USER_ID.eq(ownerId))
+            .and(GoalVisibility.visibleTo(me))
+            .and(GOALS.ACHIEVED_ON.isNotNull())
+            .orderBy(GOALS.ACHIEVED_ON.desc(), GOALS.ID.desc())
+            .limit(MAX_PUBLIC_ACHIEVED)
+            .fetch(Records.mapping(PublicGoalRow::new)));
+    return goals;
+  }
+
+  private SelectOnConditionStep<
+          Record11<
+              Long,
+              String,
+              String,
+              String,
+              String,
+              BigDecimal,
+              LocalDate,
+              LocalDate,
+              LocalDate,
+              Integer,
+              Boolean>>
+      selectPublic(long me) {
+    return dsl.select(
+            GOALS.ID,
+            GOALS.GOAL_TYPE,
+            GOALS.NAME,
+            GOALS.PERIOD,
+            GOALS.METRIC,
+            GOALS.TARGET_VALUE,
+            GOALS.STARTED_ON,
+            GOALS.DEADLINE,
+            GOALS.ACHIEVED_ON,
+            CHEER_COUNT,
+            field(
+                exists(
+                    selectOne()
+                        .from(GOAL_CHEERS)
+                        .where(GOAL_CHEERS.GOAL_ID.eq(GOALS.ID))
+                        .and(GOAL_CHEERS.USER_ID.eq(me)))))
+        .from(GOALS)
+        .join(USERS)
+        .on(USERS.ID.eq(GOALS.USER_ID));
   }
 
   /** 本人の目標を消す（応援・達成の記録・通知は CASCADE で消える）。消したら true */
