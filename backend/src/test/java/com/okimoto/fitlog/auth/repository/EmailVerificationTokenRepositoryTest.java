@@ -1,5 +1,6 @@
 package com.okimoto.fitlog.auth.repository;
 
+import static com.okimoto.fitlog.jooq.Tables.EMAIL_VERIFICATION_TOKENS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.okimoto.fitlog.jooq.tables.records.EmailVerificationTokensRecord;
@@ -7,6 +8,7 @@ import com.okimoto.fitlog.support.TestcontainersConfiguration;
 import com.okimoto.fitlog.user.repository.NewUser;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.OffsetDateTime;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,7 @@ class EmailVerificationTokenRepositoryTest {
 
   @Autowired private EmailVerificationTokenRepository repository;
   @Autowired private UserRepository userRepository;
+  @Autowired private DSLContext dsl;
 
   private long userId;
   private long otherUserId;
@@ -82,6 +85,8 @@ class EmailVerificationTokenRepositoryTest {
 
   @Test
   void 期限ちょうどを含む期限切れの行だけを消す() {
+    // 表全体が対象なので、ほかの結合テスト（時計を過去に固定したもの）が残した行を先に消す（このテストの終わりにロールバックされる）
+    dsl.deleteFrom(EMAIL_VERIFICATION_TOKENS).execute();
     repository.upsert(userId, "yamada@example.com", hash('a'), NOW, NOW.minusHours(24));
     repository.upsert(otherUserId, "sato@example.com", hash('b'), NOW.plusSeconds(1), NOW);
 
