@@ -50,6 +50,8 @@ beforeEach(() => {
   }))
   vi.mocked(api.deleteBodyRecord).mockReset()
   vi.mocked(api.deleteBodyRecord).mockResolvedValue(undefined)
+  vi.mocked(api.fetchGoals).mockReset()
+  vi.mocked(api.fetchGoals).mockResolvedValue([])
   startAs(ME)
 })
 
@@ -199,6 +201,41 @@ describe('一覧と削除', () => {
     // 一覧を読み直す
     await waitFor(() => expect(api.fetchBodyRecords).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('体重の目標の開始時の体重に使っている記録なら、確認で開始時の体重が変わると書き添える', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchGoals).mockResolvedValue([
+      {
+        id: 5,
+        goalType: 'body_weight',
+        name: '体重 70kg',
+        period: null,
+        metric: null,
+        targetValue: 70,
+        exercise: null,
+        bodyPart: null,
+        startedOn: '2026-11-13',
+        deadline: null,
+        achievedOn: null,
+        expired: false,
+        visibility: 'private',
+        cheerCount: 0,
+        progress: { periodStart: null, current: 73.4, rate: 0 },
+        history: null,
+        bodyWeight: { startKg: 73.4, startRecordedOn: '2026-11-13', currentKg: 73.4 },
+      },
+    ])
+    renderApp('/body')
+    await waitFor(() => expect(api.fetchGoals).toHaveBeenCalledWith('active'))
+
+    const list = await screen.findByRole('region', { name: '記録の一覧' })
+    await user.click(within(list).getByRole('button', { name: '2026/11/13 の記録を削除' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('体重の目標の開始時の体重が変わります')
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+
+    await user.click(within(list).getByRole('button', { name: '2026/11/12 の記録を削除' }))
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('体重の目標の開始時の体重が変わります')
   })
 
   test('「さらに表示」で続きを読む', async () => {

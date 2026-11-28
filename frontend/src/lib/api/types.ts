@@ -471,3 +471,18 @@ export interface GoalAchievements {
   achievements: { periodStart: string; achievedOn: string }[]
   totalPeriods: number
 }
+
+/** A-111・A-113 のリクエスト。目標値の単位は、重量・体重・総挙上量は weightUnit、距離は distanceUnit、運動時間は分、頻度は日数 */
+export interface GoalInput {
+  goalType: GoalType
+  name: string
+  period: 'week' | 'month' | null
+  metric: 'volume' | 'duration' | 'distance' | null
+  targetValue: number
+  weightUnit: 'kg' | 'lb'
+  distanceUnit: 'km' | 'mi'
+  exerciseId: number | null
+  bodyPart: string | null
+  deadline: string | null
+  visibility: Visibility
+}

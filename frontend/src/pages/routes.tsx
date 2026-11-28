@@ -14,6 +14,7 @@ import { ExercisesPage } from './ExercisesPage'
 import { ExerciseTrendPage } from './ExerciseTrendPage'
 import { BodyPage } from './BodyPage'
 import { GoalsPage } from './GoalsPage'
+import { GoalEditorPage } from './GoalEditorPage'
 import { SignupPage } from './SignupPage'
 import { VerifyEmailPage } from './VerifyEmailPage'
 import { WorkoutDetailPage } from './WorkoutDetailPage'
@@ -57,6 +58,8 @@ export const routes: RouteObject[] = [
               { path: '/records/exercises/:exerciseId', element: <ExerciseTrendPage /> },
               { path: '/body', element: <BodyPage /> },
               { path: '/goals', element: <GoalsPage /> },
+              { path: '/goals/new', element: <GoalEditorPage key="new" /> },
+              { path: '/goals/:goalId/edit', element: <GoalEditorPage key="edit" /> },
               { path: '/users/:username', element: <ProfilePage /> },
               { path: '/settings/profile', element: <ProfileEditPage /> },
               {
