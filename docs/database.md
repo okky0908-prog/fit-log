@@ -578,6 +578,7 @@ erDiagram
 - 重量・量の目標の種目は、最初から用意された種目か本人の自分専用の種目であること、重量の目標なら「重量 × 回数」の種目であることを、アプリで確かめる
 - `exercise_id` を `NO ACTION` にする理由は、`workout_exercises` と同じ（退会のとき、目標と自分専用の種目が同じ `DELETE` 文の中で消えるため）
 - 重量・体重の目標は、達成したあとに記録が変わって 100% を下回っても、`achieved_on` を消さない（F-104 の決まり）
+- 実装（`GoalRepository.measures`）では、達成率のもとになる値（今の週（月）のトレーニング日数・量の合計・自己ベスト・開始時と今の体重・達成した期間の数）を、目標ごとの相関サブクエリで1回の SQL で求める（種類で使わない値は `CASE` で求めない）。開始時の体重は `ORDER BY recorded_on > started_on, ABS(recorded_on - started_on) LIMIT 1`（作った日以前で一番近い記録、なければ後で一番近い記録）。達成率の計算・丸め・一覧の並びは Java（`GoalProgressRules`）で行う
 
 ### goal_achievements（くり返しの目標の達成）
 

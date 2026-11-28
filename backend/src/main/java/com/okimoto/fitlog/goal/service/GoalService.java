@@ -7,6 +7,12 @@ import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.goal.calc.GoalInput;
+import com.okimoto.fitlog.goal.calc.GoalMeasures;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.ActiveItem;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.BodyWeight;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.History;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.Progress;
 import com.okimoto.fitlog.goal.calc.GoalRules;
 import com.okimoto.fitlog.goal.repository.GoalRepository;
 import com.okimoto.fitlog.goal.repository.GoalRow;
@@ -15,15 +21,17 @@ import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 目標の作成・取得・編集・削除（F-100〜F-102、docs/api.md A-111〜A-114）。本人の目標だけを扱う。
  *
- * <p>達成率（progress・history・bodyWeight）は段階 3 の 1-2、作成・編集のあとの達成の判定は 2 で足す
+ * <p>作成・編集のあとの達成の判定は段階 3 の 2 で足す
  */
 @Service
 public class GoalService {
@@ -58,8 +66,56 @@ public class GoalService {
    * 目標1件と、表示のたびに決める値。
    *
    * @param expired 期限切れか（期限を過ぎて未達成）
+   * @param progress 今の達成率
+   * @param history くり返しの目標の達成の履歴。それ以外は null
+   * @param bodyWeight 体重の目標の開始時の体重と今の体重。それ以外は null
+   * @param lastPeriodAchievedOn くり返しの目標の、最後に達成した日（達成済みの一覧の並びに使う）
    */
-  public record Goal(GoalRow row, boolean expired) {}
+  public record Goal(
+      GoalRow row,
+      boolean expired,
+      Progress progress,
+      History history,
+      BodyWeight bodyWeight,
+      LocalDate lastPeriodAchievedOn) {}
+
+  /**
+   * A-110 自分の目標の一覧。目標の数によらず SQL の数は同じ（目標の行と、達成率のもとになる値の2回）
+   *
+   * @param achieved false なら進行中（達成済み以外。期限・期間が近い順、期限切れは最後）、true
+   *     なら達成済み（達成日のある目標と、1回以上達成したくり返しの目標。最後に達成した日の新しい順）
+   */
+  @Transactional(readOnly = true)
+  public List<Goal> list(long me, boolean achieved) {
+    LocalDate today = JapanTime.today(clock);
+    Map<Long, GoalMeasures> measures =
+        goalRepository.measures(me, null, today).stream()
+            .collect(Collectors.toMap(GoalMeasures::goalId, m -> m));
+    List<Goal> goals =
+        goalRepository.findAllOwn(me).stream()
+            .map(row -> toGoal(row, measures.get(row.id()), today))
+            .toList();
+    if (achieved) {
+      return goals.stream()
+          .filter(goal -> lastAchievedOn(goal) != null)
+          .sorted(
+              Comparator.comparing(GoalService::lastAchievedOn)
+                  .thenComparingLong(goal -> goal.row().id())
+                  .reversed())
+          .toList();
+    }
+    Map<Long, Goal> byId = goals.stream().collect(Collectors.toMap(g -> g.row().id(), g -> g));
+    return goals.stream()
+        .filter(goal -> goal.row().achievedOn() == null)
+        .map(goal ->
+            new ActiveItem(
+                goal.row().id(),
+                goal.expired(),
+                GoalProgressRules.dueDate(goal.row().period(), goal.row().deadline(), today)))
+        .sorted(GoalProgressRules.ACTIVE_ORDER)
+        .map(item -> byId.get(item.id()))
+        .toList();
+  }
 
   /** A-111 目標の作成。達成済み以外の目標が10件あれば 409、体重の記録がないのに体重の目標を作るなら 400（BODY_RECORD_REQUIRED） */
   @Transactional
@@ -87,8 +143,30 @@ public class GoalService {
   @Transactional(readOnly = true)
   public Goal get(long me, long id) {
     GoalRow row = findOwn(me, id);
+    LocalDate today = JapanTime.today(clock);
+    return toGoal(row, goalRepository.measures(me, id, today).getFirst(), today);
+  }
+
+  private static Goal toGoal(GoalRow row, GoalMeasures measures, LocalDate today) {
     return new Goal(
-        row, GoalRules.isExpired(row.deadline(), row.achievedOn(), JapanTime.today(clock)));
+        row,
+        GoalRules.isExpired(row.deadline(), row.achievedOn(), today),
+        GoalProgressRules.progress(
+            row.goalType(),
+            row.period(),
+            row.metric(),
+            row.targetValue(),
+            row.achievedOn(),
+            measures,
+            today),
+        GoalProgressRules.history(row.period(), row.startedOn(), measures.achievedPeriods(), today),
+        GoalProgressRules.bodyWeight(row.goalType(), measures),
+        measures.lastAchievedOn());
+  }
+
+  private static LocalDate lastAchievedOn(Goal goal) {
+    return GoalProgressRules.lastAchievedOn(
+        goal.row().goalType(), goal.row().achievedOn(), goal.lastPeriodAchievedOn());
   }
 
   /** A-113 目標の編集。種類は変えられない（違えば 400）。期限は、今の期限のままなら過ぎていても受け付ける */

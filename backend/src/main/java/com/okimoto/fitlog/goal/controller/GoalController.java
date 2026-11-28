@@ -1,10 +1,13 @@
 package com.okimoto.fitlog.goal.controller;
 
 import com.okimoto.fitlog.auth.config.AuthenticatedUser;
+import com.okimoto.fitlog.common.controller.ApiException;
+import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.goal.calc.GoalInput;
 import com.okimoto.fitlog.goal.service.GoalService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,10 +17,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 自分の目標（docs/api.md A-111〜A-114）。一覧（A-110）は段階 3 の 1-2、公開した目標・応援は 4-1 で足す */
+/** 自分の目標（docs/api.md A-110〜A-114）。公開した目標・応援は段階 3 の 4-1 で足す */
 @RestController
 @RequestMapping("/api/goals")
 public class GoalController {
@@ -56,6 +60,20 @@ public class GoalController {
           deadline,
           visibility);
     }
+  }
+
+  /** A-110 自分の目標の一覧。status は active（進行中。初期値）・achieved（達成済み）。それ以外は 400 */
+  @GetMapping
+  public List<GoalResponse> list(
+      @AuthenticationPrincipal AuthenticatedUser user,
+      @RequestParam(defaultValue = "active") String status) {
+    boolean achieved =
+        switch (status) {
+          case "active" -> false;
+          case "achieved" -> true;
+          default -> throw new ApiException(ErrorCode.MALFORMED_REQUEST);
+        };
+    return goalService.list(user.id(), achieved).stream().map(GoalResponse::from).toList();
   }
 
   /** A-111 目標の作成 */

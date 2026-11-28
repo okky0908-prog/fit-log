@@ -1,16 +1,39 @@
 package com.okimoto.fitlog.goal.repository;
 
+import static com.okimoto.fitlog.jooq.Tables.BODY_RECORDS;
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
 import static com.okimoto.fitlog.jooq.Tables.GOALS;
+import static com.okimoto.fitlog.jooq.Tables.GOAL_ACHIEVEMENTS;
 import static com.okimoto.fitlog.jooq.Tables.GOAL_CHEERS;
+import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
+import static com.okimoto.fitlog.jooq.Tables.WORKOUT_EXERCISES;
+import static com.okimoto.fitlog.jooq.Tables.WORKOUT_SETS;
+import static org.jooq.impl.DSL.countDistinct;
 import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.max;
+import static org.jooq.impl.DSL.noCondition;
+import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.selectCount;
+import static org.jooq.impl.DSL.sum;
+import static org.jooq.impl.DSL.when;
 
+import com.okimoto.fitlog.goal.calc.GoalMeasures;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules;
+import com.okimoto.fitlog.jooq.tables.Goals;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record14;
+import org.jooq.Records;
+import org.jooq.SelectOnConditionStep;
+import org.jooq.SortField;
+import org.jooq.impl.SQLDataType;
 import org.springframework.stereotype.Repository;
 
 /** 目標（docs/database.md「goals」、F-100〜F-102）。本人の目標だけを扱う（公開した目標・応援は段階 3 の 4-1 で足す） */
@@ -21,6 +44,9 @@ public class GoalRepository {
   private static final Field<Integer> CHEER_COUNT =
       field(selectCount().from(GOAL_CHEERS).where(GOAL_CHEERS.GOAL_ID.eq(GOALS.ID)))
           .as("cheer_count");
+
+  /** 達成率のもとになる値を求める目標（相関サブクエリの外側） */
+  private static final Goals G = GOALS.as("g");
 
   private final DSLContext dsl;
 
@@ -56,6 +82,29 @@ public class GoalRepository {
 
   /** 本人の目標1件（種目の名前と応援の数つき）。他人の目標・ない目標は空 */
   public Optional<GoalRow> findOwn(long id, long userId) {
+    return selectRows()
+        .where(GOALS.ID.eq(id))
+        .and(GOALS.USER_ID.eq(userId))
+        .fetchOptional(GoalRepository::toRow);
+  }
+
+  private SelectOnConditionStep<
+          Record14<
+              Long,
+              String,
+              String,
+              String,
+              String,
+              BigDecimal,
+              Long,
+              String,
+              String,
+              LocalDate,
+              LocalDate,
+              LocalDate,
+              String,
+              Integer>>
+      selectRows() {
     return dsl.select(
             GOALS.ID,
             GOALS.GOAL_TYPE,
@@ -73,25 +122,176 @@ public class GoalRepository {
             CHEER_COUNT)
         .from(GOALS)
         .leftJoin(EXERCISES)
-        .on(EXERCISES.ID.eq(GOALS.EXERCISE_ID))
-        .where(GOALS.ID.eq(id))
-        .and(GOALS.USER_ID.eq(userId))
-        .fetchOptional(r ->
-            new GoalRow(
-                r.value1(),
-                r.value2(),
-                r.value3(),
-                r.value4(),
-                r.value5(),
-                r.value6(),
-                r.value7(),
-                r.value8(),
-                r.value9(),
-                r.value10(),
-                r.value11(),
-                r.value12(),
-                r.value13(),
-                r.value14()));
+        .on(EXERCISES.ID.eq(GOALS.EXERCISE_ID));
+  }
+
+  private static GoalRow toRow(
+      Record14<
+              Long,
+              String,
+              String,
+              String,
+              String,
+              BigDecimal,
+              Long,
+              String,
+              String,
+              LocalDate,
+              LocalDate,
+              LocalDate,
+              String,
+              Integer>
+          r) {
+    return new GoalRow(
+        r.value1(),
+        r.value2(),
+        r.value3(),
+        r.value4(),
+        r.value5(),
+        r.value6(),
+        r.value7(),
+        r.value8(),
+        r.value9(),
+        r.value10(),
+        r.value11(),
+        r.value12(),
+        r.value13(),
+        r.value14());
+  }
+
+  /** 本人の目標をすべて（作った順）。一覧（A-110）で使う。進行中・達成済みへの振り分けと並びは呼ぶ側で行う */
+  public List<GoalRow> findAllOwn(long userId) {
+    return selectRows()
+        .where(GOALS.USER_ID.eq(userId))
+        .orderBy(GOALS.ID)
+        .fetch(GoalRepository::toRow);
+  }
+
+  /**
+   * 達成率のもとになる値（目標の作った順）。目標の数によらず1回の SQL で求める（目標ごとの相関サブクエリ。種類で使わない値は求めない）。
+   *
+   * @param goalId この目標だけ。null なら本人のすべての目標
+   * @param today 今日（日本時間）。くり返しの目標の今の週（月）を決める
+   */
+  public List<GoalMeasures> measures(long userId, Long goalId, LocalDate today) {
+    Field<LocalDate> periodFrom =
+        when(G.PERIOD.eq("week"), inline(GoalProgressRules.periodStart("week", today)))
+            .otherwise(inline(GoalProgressRules.periodStart("month", today)));
+    Field<LocalDate> periodTo =
+        when(G.PERIOD.eq("week"), inline(GoalProgressRules.periodEnd("week", today)))
+            .otherwise(inline(GoalProgressRules.periodEnd("month", today)));
+    Condition inPeriod =
+        WORKOUTS.USER_ID.eq(G.USER_ID).and(WORKOUTS.PERFORMED_ON.between(periodFrom, periodTo));
+    // 量の目標の絞り込み（種目か部位。なければ絞らない）
+    Condition target =
+        G.EXERCISE_ID
+            .isNull()
+            .or(WORKOUT_EXERCISES.EXERCISE_ID.eq(G.EXERCISE_ID))
+            .and(G.BODY_PART.isNull().or(EXERCISES.BODY_PART.eq(G.BODY_PART)));
+
+    Field<Integer> trainingDays =
+        when(
+            G.GOAL_TYPE.eq("frequency"),
+            field(select(countDistinct(WORKOUTS.PERFORMED_ON)).from(WORKOUTS).where(inPeriod)));
+    Field<BigDecimal> volumeKg =
+        when(
+            G.GOAL_TYPE.eq("volume").and(G.METRIC.eq("volume")),
+            field(
+                select(sum(WORKOUT_SETS.WEIGHT_KG.mul(WORKOUT_SETS.REPS)))
+                    .from(sets())
+                    .where(inPeriod)
+                    .and(target)));
+    Field<Integer> durationSec =
+        when(
+            G.GOAL_TYPE.eq("volume").and(G.METRIC.eq("duration")),
+            field(
+                select(sum(WORKOUT_SETS.DURATION_SEC).cast(SQLDataType.INTEGER))
+                    .from(sets())
+                    .where(inPeriod)
+                    .and(target)));
+    Field<BigDecimal> distanceKm =
+        when(
+            G.GOAL_TYPE.eq("volume").and(G.METRIC.eq("distance")),
+            field(select(sum(WORKOUT_SETS.DISTANCE_KM)).from(sets()).where(inPeriod).and(target)));
+    // 重量：全期間の自己ベスト（1回以上のセットの最大重量）
+    Field<BigDecimal> personalBest =
+        when(
+            G.GOAL_TYPE.eq("weight"),
+            field(
+                select(max(WORKOUT_SETS.WEIGHT_KG))
+                    .from(sets())
+                    .where(WORKOUTS.USER_ID.eq(G.USER_ID))
+                    .and(WORKOUT_EXERCISES.EXERCISE_ID.eq(G.EXERCISE_ID))
+                    .and(WORKOUT_SETS.REPS.ge(1))));
+    // 体重：開始時は、作った日以前で一番近い記録（なければ作った日より後で一番近い記録）。今は一番新しい記録
+    SortField<?>[] nearestStart = {
+      BODY_RECORDS.RECORDED_ON.gt(G.STARTED_ON).asc(),
+      field("abs({0} - {1})", Integer.class, BODY_RECORDS.RECORDED_ON, G.STARTED_ON).asc()
+    };
+    Condition isBody = G.GOAL_TYPE.eq("body_weight");
+    Field<BigDecimal> startWeight =
+        when(
+            isBody,
+            field(
+                select(BODY_RECORDS.WEIGHT_KG)
+                    .from(BODY_RECORDS)
+                    .where(BODY_RECORDS.USER_ID.eq(G.USER_ID))
+                    .orderBy(nearestStart)
+                    .limit(1)));
+    Field<LocalDate> startRecordedOn =
+        when(
+            isBody,
+            field(
+                select(BODY_RECORDS.RECORDED_ON)
+                    .from(BODY_RECORDS)
+                    .where(BODY_RECORDS.USER_ID.eq(G.USER_ID))
+                    .orderBy(nearestStart)
+                    .limit(1)));
+    Field<BigDecimal> currentWeight =
+        when(
+            isBody,
+            field(
+                select(BODY_RECORDS.WEIGHT_KG)
+                    .from(BODY_RECORDS)
+                    .where(BODY_RECORDS.USER_ID.eq(G.USER_ID))
+                    .orderBy(BODY_RECORDS.RECORDED_ON.desc())
+                    .limit(1)));
+    Field<Integer> achievedPeriods =
+        field(selectCount().from(GOAL_ACHIEVEMENTS).where(GOAL_ACHIEVEMENTS.GOAL_ID.eq(G.ID)));
+    Field<LocalDate> lastAchievedOn =
+        field(
+            select(max(GOAL_ACHIEVEMENTS.ACHIEVED_ON))
+                .from(GOAL_ACHIEVEMENTS)
+                .where(GOAL_ACHIEVEMENTS.GOAL_ID.eq(G.ID)));
+
+    return dsl.select(
+            G.ID,
+            trainingDays,
+            volumeKg,
+            durationSec,
+            distanceKm,
+            personalBest,
+            startWeight,
+            startRecordedOn,
+            currentWeight,
+            achievedPeriods,
+            lastAchievedOn)
+        .from(G)
+        .where(G.USER_ID.eq(userId))
+        .and(goalId == null ? noCondition() : G.ID.eq(goalId))
+        .orderBy(G.ID)
+        .fetch(Records.mapping(GoalMeasures::new));
+  }
+
+  /** 記録・種目・セットをつないだもの（量・重量の合計に使う） */
+  private static org.jooq.Table<?> sets() {
+    return WORKOUTS
+        .join(WORKOUT_EXERCISES)
+        .on(WORKOUT_EXERCISES.WORKOUT_ID.eq(WORKOUTS.ID))
+        .join(EXERCISES)
+        .on(EXERCISES.ID.eq(WORKOUT_EXERCISES.EXERCISE_ID))
+        .join(WORKOUT_SETS)
+        .on(WORKOUT_SETS.WORKOUT_EXERCISE_ID.eq(WORKOUT_EXERCISES.ID));
   }
 
   /** 本人の目標の値を変える（種類・作った日・達成日は変えない）。変えたら true、他人の目標・ない目標なら false */

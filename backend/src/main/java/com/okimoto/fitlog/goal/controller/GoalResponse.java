@@ -1,5 +1,8 @@
 package com.okimoto.fitlog.goal.controller;
 
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.BodyWeight;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.History;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules.Progress;
 import com.okimoto.fitlog.goal.repository.GoalRow;
 import com.okimoto.fitlog.goal.service.GoalService;
 import java.math.BigDecimal;
@@ -37,21 +40,6 @@ public record GoalResponse(
   /** 対象の種目 */
   public record ExerciseRef(long id, String name) {}
 
-  /**
-   * 今の達成率（1-2 で計算する）。
-   *
-   * @param periodStart くり返しの目標の、今の週（月）の初日。それ以外は null
-   * @param current 今の値（日数・kg・分・km）
-   * @param rate 0〜100 の整数
-   */
-  public record Progress(LocalDate periodStart, BigDecimal current, int rate) {}
-
-  /** くり返しの目標の「これまで：達成 6週 / 8週」（1-2 で計算する） */
-  public record History(int achievedPeriods, int totalPeriods) {}
-
-  /** 体重の目標の開始時の体重と今の体重（1-2 で計算する） */
-  public record BodyWeight(BigDecimal startKg, LocalDate startRecordedOn, BigDecimal currentKg) {}
-
   static GoalResponse from(GoalService.Goal goal) {
     GoalRow row = goal.row();
     return new GoalResponse(
@@ -69,8 +57,8 @@ public record GoalResponse(
         goal.expired(),
         row.visibility(),
         row.cheerCount(),
-        null,
-        null,
-        null);
+        goal.progress(),
+        goal.history(),
+        goal.bodyWeight());
   }
 }
