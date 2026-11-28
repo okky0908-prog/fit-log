@@ -9,27 +9,28 @@ import { tokyoDate } from '../format/date'
 /** 未読の数を数えるのをやめる数（A-121）。これ以上は「99+」 */
 const UNREAD_DISPLAY_MAX = 99
 
-/** 種類ごとの文言。〇〇は操作した人の表示名 */
-const MESSAGES: Record<string, (name: string) => string> = {
+/** 種類ごとの文言。name は操作した人の表示名、goal は対象の目標の名前 */
+const MESSAGES: Record<string, (name: string, goal: string) => string> = {
   like: (name) => `${name}さんがあなたの記録にナイストレーニングしました`,
   comment: (name) => `${name}さんがあなたの記録にコメントしました`,
   reply: (name) => `${name}さんがあなたのコメントに返信しました`,
   follow: (name) => `${name}さんがあなたをフォローしました`,
   follow_request: (name) => `${name}さんからフォローのリクエストが届きました`,
   follow_accepted: (name) => `${name}さんがフォローのリクエストを承認しました`,
-  // 目標の名前は、目標を作る段階 3 で足す（「目標「ベンチプレス 100kg」を達成しました」）
-  goal_achieved: () => '目標を達成しました',
-  goal_cheer: (name) => `${name}さんがあなたの目標を応援しています`,
+  goal_achieved: (_name, goal) => `目標「${goal}」を達成しました`,
+  goal_cheer: (name, goal) => `${name}さんがあなたの目標「${goal}」を応援しています`,
 }
 
 export function notificationMessage(item: NotificationItem): string {
   const message = MESSAGES[item.type]
-  return message ? message(item.actor?.displayName ?? '') : '新しいお知らせがあります'
+  return message
+    ? message(item.actor?.displayName ?? '', item.goal?.name ?? '')
+    : '新しいお知らせがあります'
 }
 
 /**
  * 押したときの移動先（docs/screens.md S-30）。投稿→投稿詳細、コメント・返信→投稿詳細のそのコメント、フォロー・承認→その人のプロフィール、
- * リクエスト→リクエスト一覧、目標の達成・応援→目標一覧。対象がなければ null（押せない）
+ * リクエスト→リクエスト一覧、目標の達成・応援→目標一覧（達成済みの目標なら「達成済み」のタブ）。対象がなければ null（押せない）
  */
 export function notificationLink(item: NotificationItem): string | null {
   switch (item.type) {
@@ -47,7 +48,10 @@ export function notificationLink(item: NotificationItem): string | null {
       return '/follow-requests'
     case 'goal_achieved':
     case 'goal_cheer':
-      return '/goals'
+      if (item.goal === null) {
+        return null
+      }
+      return item.goal.achieved ? '/goals?tab=achieved' : '/goals'
     default:
       return null
   }

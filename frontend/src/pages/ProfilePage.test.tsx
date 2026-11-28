@@ -2,14 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../lib/api/client'
-import type { Profile, WorkoutCard } from '../lib/api/types'
+import type { Profile, PublicGoal, WorkoutCard } from '../lib/api/types'
 import { ME, renderApp, startAs } from '../test/helpers'
 
 vi.mock('../lib/api/client', (original) =>
   import('../test/apiMock').then((m) => m.mockApiClient(original)),
 )
 
-// S-40 プロフィール（docs/screens.md）。公開している目標は段階 3 で足す
+// S-40 プロフィール（docs/screens.md）
 
 function profile(values: Partial<Profile>): Profile {
   return {
@@ -41,6 +41,10 @@ beforeEach(() => {
   vi.mocked(api.unfollowUser).mockReset()
   vi.mocked(api.fetchUserWorkouts).mockReset()
   vi.mocked(api.likeWorkout).mockReset()
+  vi.mocked(api.fetchPublicGoals).mockReset()
+  vi.mocked(api.fetchPublicGoals).mockResolvedValue([])
+  vi.mocked(api.cheerGoal).mockReset()
+  vi.mocked(api.uncheerGoal).mockReset()
   startAs(ME)
 })
 
@@ -285,5 +289,127 @@ describe('記録の一覧', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '記録' })).not.toBeInTheDocument()
     expect(api.fetchUserWorkouts).not.toHaveBeenCalled()
+  })
+})
+
+describe('公開している目標', () => {
+  function goal(id: number, values: Partial<PublicGoal> = {}): PublicGoal {
+    return {
+      id,
+      goalType: 'frequency',
+      name: `目標${id}`,
+      period: 'week',
+      metric: null,
+      targetValue: 4,
+      deadline: null,
+      achievedOn: null,
+      rate: 50,
+      cheerCount: 0,
+      cheeredByMe: false,
+      ...values,
+    }
+  }
+
+  test('最大3件と「すべて見る」。目標ごとに期間・達成率・応援の数を出す', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(SATO)
+    vi.mocked(api.fetchPublicGoals).mockResolvedValue([
+      goal(1, { name: '週4日トレーニング', rate: 75, cheerCount: 3 }),
+      goal(2, { goalType: 'weight', period: null, deadline: '2026-12-31', name: 'ベンチ 100kg' }),
+      goal(3),
+      goal(4, { goalType: 'weight', period: null, achievedOn: '2026-11-20', rate: 100 }),
+    ])
+    renderApp('/users/sato')
+
+    const section = await screen.findByRole('region', { name: '公開している目標' })
+    expect(api.fetchPublicGoals).toHaveBeenCalledWith('sato')
+    const items = await within(section).findAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('週4日トレーニング')
+    expect(items[0]).toHaveTextContent('毎週')
+    expect(items[0]).toHaveTextContent('75%')
+    expect(
+      within(items[0]).getByRole('progressbar', { name: '週4日トレーニングの達成率' }),
+    ).toHaveAttribute('value', '75')
+    expect(within(items[0]).getByRole('button', { name: /応援する/ })).toHaveTextContent('3')
+    expect(items[1]).toHaveTextContent('〜2026/12/31')
+
+    await userEvent.click(within(section).getByRole('button', { name: 'すべて見る（4件）' }))
+    const all = within(section).getAllByRole('listitem')
+    expect(all).toHaveLength(4)
+    expect(all[3]).toHaveTextContent('達成 2026/11/20')
+    expect(within(section).queryByRole('button', { name: /すべて見る/ })).not.toBeInTheDocument()
+  })
+
+  test('「応援する」を押すとすぐ応援した状態になり、返ってきた数に合わせ、もう一度押すと取り消す', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(SATO)
+    vi.mocked(api.fetchPublicGoals).mockResolvedValue([goal(1, { cheerCount: 2 })])
+    let finish: (state: { cheerCount: number; cheeredByMe: boolean }) => void = () => {}
+    vi.mocked(api.cheerGoal).mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    vi.mocked(api.uncheerGoal).mockResolvedValue({ cheerCount: 4, cheeredByMe: false })
+    renderApp('/users/sato')
+
+    const button = await screen.findByRole('button', { name: /応援する/ })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    // 送り終える前に変わり、送信中は押せない
+    expect(api.cheerGoal).toHaveBeenCalledWith(1)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(button).toHaveTextContent('3')
+    expect(button).toBeDisabled()
+
+    // ほかの人も応援していたら、返ってきた数に合わせる
+    finish({ cheerCount: 5, cheeredByMe: true })
+    await waitFor(() => expect(button).toHaveTextContent('5'))
+    await waitFor(() => expect(button).toBeEnabled())
+
+    await userEvent.click(button)
+    expect(api.uncheerGoal).toHaveBeenCalledWith(1)
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'false'))
+    expect(button).toHaveTextContent('4')
+  })
+
+  test('応援できなければ、お知らせで理由を出し、元に戻す', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(SATO)
+    vi.mocked(api.fetchPublicGoals).mockResolvedValue([goal(1, { cheerCount: 2 })])
+    vi.mocked(api.cheerGoal).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/users/sato')
+
+    const button = await screen.findByRole('button', { name: /応援する/ })
+    await userEvent.click(button)
+
+    expect(await screen.findByText(api.NETWORK_ERROR_MESSAGE)).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    expect(button).toHaveTextContent('2')
+  })
+
+  test('自分のプロフィールでは、応援のボタンの代わりに数だけを出す', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(MY_PROFILE)
+    vi.mocked(api.fetchPublicGoals).mockResolvedValue([goal(1, { cheerCount: 3 })])
+    renderApp(`/users/${ME.username}`)
+
+    const section = await screen.findByRole('region', { name: '公開している目標' })
+    expect(await within(section).findByText('📣 応援 3')).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: /応援する/ })).not.toBeInTheDocument()
+  })
+
+  test('公開している目標がなければ、区画を出さない', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(SATO)
+    renderApp('/users/sato')
+
+    expect(await screen.findByRole('region', { name: '記録' })).toBeInTheDocument()
+    await waitFor(() => expect(api.fetchPublicGoals).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: '公開している目標' })).not.toBeInTheDocument()
+  })
+
+  test('見る権限がなければ、目標を読み込まない', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(
+      profile({ isPrivate: true, canViewRecords: false }),
+    )
+    renderApp('/users/sato')
+
+    expect(
+      await screen.findByText('このアカウントの記録は、承認されたフォロワーだけが見られます'),
+    ).toBeInTheDocument()
+    expect(api.fetchPublicGoals).not.toHaveBeenCalled()
   })
 })

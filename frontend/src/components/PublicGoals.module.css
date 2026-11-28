@@ -1,0 +1,132 @@
+.section {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.item:first-child {
+  border-top: none;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+
+.name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.achieved {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-surface);
+  color: var(--color-primary-hover);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* 達成率のバー・% ・応援を横に並べる */
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 達成率のバー（<progress>）。目標一覧（GoalCard）と同じ見た目 */
+.bar {
+  width: 100%;
+  height: 10px;
+  border: none;
+  border-radius: 5px;
+  background: var(--color-background);
+  overflow: hidden;
+  appearance: none;
+}
+
+.bar::-webkit-progress-bar {
+  border-radius: 5px;
+  background: var(--color-background);
+}
+
+.bar::-webkit-progress-value {
+  border-radius: 5px;
+  background: var(--color-primary);
+}
+
+.bar::-moz-progress-bar {
+  border-radius: 5px;
+  background: var(--color-primary);
+}
+
+.cheer,
+.cheered {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cheer:hover:not(:disabled) {
+  background: var(--color-background);
+}
+
+/* 応援しているときは、色だけに頼らないよう、枠と背景と太さも変える */
+.cheered {
+  border-color: var(--color-primary);
+  background: var(--color-primary-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.cheer:disabled,
+.cheered:disabled {
+  cursor: default;
+}
+
+.more {
+  margin-top: 4px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
+}

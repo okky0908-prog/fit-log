@@ -6,6 +6,7 @@ import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { LoadMore } from '../components/LoadMore'
 import { LockMark } from '../components/LockMark'
+import { PublicGoals } from '../components/PublicGoals'
 import { WorkoutCard } from '../components/WorkoutCard'
 import { ApiError, errorMessage, fetchProfile, fetchUserWorkouts } from '../lib/api/client'
 import type { Profile } from '../lib/api/types'
@@ -14,7 +15,7 @@ import styles from './ProfilePage.module.css'
 /**
  * S-40 プロフィール（docs/screens.md）。鍵アカウントでも、アイコン・表示名・自己紹介・数は出す（F-50）。
  *
- * 記録は、見る権限があるときだけ読み込む（実施日の新しい順に20件ずつ）。公開している目標は段階 3 で足す
+ * 公開している目標と記録は、見る権限があるときだけ読み込む（記録は実施日の新しい順に20件ずつ）
  */
 export function ProfilePage() {
   const { username = '' } = useParams()
@@ -91,7 +92,10 @@ function ProfileView({ profile }: { profile: Profile }) {
         </p>
       </section>
       {profile.canViewRecords ? (
-        <UserWorkouts username={profile.username} />
+        <>
+          <PublicGoals username={profile.username} me={profile.me} />
+          <UserWorkouts username={profile.username} />
+        </>
       ) : (
         <p className={styles.locked}>
           <span aria-hidden="true">🔒 </span>

@@ -17,6 +17,9 @@ import java.time.OffsetDateTime;
  * @param workoutBody 対象の投稿のひとこと（抜き出す前）
  * @param commentId 対象のコメント。なければ null
  * @param commentBody 対象のコメントの本文（抜き出す前）
+ * @param goalId 対象の目標（目標の達成・応援）。なければ null
+ * @param goalName 対象の目標の名前
+ * @param goalAchieved 対象の目標が達成済みか（くり返しの目標は false）。目標がなければ null
  */
 public record NotificationRow(
     long id,
@@ -30,4 +33,7 @@ public record NotificationRow(
     Long workoutId,
     String workoutBody,
     Long commentId,
-    String commentBody) {}
+    String commentBody,
+    Long goalId,
+    String goalName,
+    Boolean goalAchieved) {}

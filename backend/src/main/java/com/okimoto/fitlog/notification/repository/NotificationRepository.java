@@ -1,6 +1,7 @@
 package com.okimoto.fitlog.notification.repository;
 
 import static com.okimoto.fitlog.jooq.Tables.COMMENTS;
+import static com.okimoto.fitlog.jooq.Tables.GOALS;
 import static com.okimoto.fitlog.jooq.Tables.NOTIFICATIONS;
 import static com.okimoto.fitlog.jooq.Tables.USERS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
@@ -79,7 +80,10 @@ public class NotificationRepository {
             WORKOUTS.ID,
             WORKOUTS.BODY,
             COMMENTS.ID,
-            COMMENTS.BODY)
+            COMMENTS.BODY,
+            GOALS.ID,
+            GOALS.NAME,
+            GOALS.ACHIEVED_ON.isNotNull())
         .from(NOTIFICATIONS)
         .leftJoin(ACTOR)
         .on(ACTOR.ID.eq(NOTIFICATIONS.ACTOR_ID))
@@ -89,6 +93,8 @@ public class NotificationRepository {
         .on(WORKOUTS.ID.eq(NOTIFICATIONS.WORKOUT_ID))
         .leftJoin(USERS)
         .on(USERS.ID.eq(WORKOUTS.USER_ID))
+        .leftJoin(GOALS)
+        .on(GOALS.ID.eq(NOTIFICATIONS.GOAL_ID))
         .where(NOTIFICATIONS.RECIPIENT_ID.eq(recipientId))
         .and(visibleTo(recipientId))
         .and(afterCursor)

@@ -19,6 +19,7 @@ import type {
   UnreadCount,
   FollowStatus,
   Profile,
+  PublicGoal,
   UserListItem,
   WeeklyStats,
   MonthlyStats,
@@ -31,6 +32,7 @@ import type {
   BodyRecordInput,
   BodyRange,
   BodyTrend,
+  CheerState,
   Goal,
   GoalAchievements,
   GoalInput,
@@ -525,6 +527,21 @@ export function fetchGoals(status: 'active' | 'achieved'): Promise<Goal[]> {
 /** A-114 目標の削除（応援・達成の記録・通知も消える）。他人の目標・ない目標は 404（GOAL_NOT_FOUND） */
 export function deleteGoal(id: number): Promise<void> {
   return apiFetch(`/api/goals/${id}`, { method: 'DELETE', auth: true })
+}
+
+/** A-84 そのユーザーの公開した目標（見てよいものだけ。進行中のあとに達成済みが最大10件） */
+export function fetchPublicGoals(username: string): Promise<PublicGoal[]> {
+  return apiFetch(`${userPath(username)}/goals`, { auth: true })
+}
+
+/** A-116 目標を応援する。応援済みでも今の状態が返る */
+export function cheerGoal(id: number): Promise<CheerState> {
+  return apiFetch(`/api/goals/${id}/cheers`, { method: 'POST', auth: true })
+}
+
+/** A-117 応援を取り消す。応援していなくても今の状態が返る */
+export function uncheerGoal(id: number): Promise<CheerState> {
+  return apiFetch(`/api/goals/${id}/cheers`, { method: 'DELETE', auth: true })
 }
 
 /** A-115 くり返しの目標の達成の履歴 */

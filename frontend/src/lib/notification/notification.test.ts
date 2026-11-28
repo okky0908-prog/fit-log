@@ -33,14 +33,17 @@ describe('文言', () => {
     ['follow', '佐藤花子さんがあなたをフォローしました'],
     ['follow_request', '佐藤花子さんからフォローのリクエストが届きました'],
     ['follow_accepted', '佐藤花子さんがフォローのリクエストを承認しました'],
-    ['goal_cheer', '佐藤花子さんがあなたの目標を応援しています'],
   ] as const)('%s', (type, message) => {
     expect(notificationMessage(item({ type }))).toBe(message)
   })
 
-  test('目標の達成は、操作した人がいない', () => {
-    expect(notificationMessage(item({ type: 'goal_achieved', actor: null }))).toBe(
-      '目標を達成しました',
+  test('目標の通知は目標の名前を入れる。達成は、操作した人がいない', () => {
+    const goal = { id: 7, name: '週4日トレーニング', achieved: false }
+    expect(notificationMessage(item({ type: 'goal_cheer', goal }))).toBe(
+      '佐藤花子さんがあなたの目標「週4日トレーニング」を応援しています',
+    )
+    expect(notificationMessage(item({ type: 'goal_achieved', actor: null, goal }))).toBe(
+      '目標「週4日トレーニング」を達成しました',
     )
   })
 
@@ -63,17 +66,31 @@ describe('移動先', () => {
     ).toBe('/workouts/12#comment-6')
   })
 
-  test('フォロー・承認はその人のプロフィール、リクエストはリクエスト一覧、目標は目標一覧', () => {
+  test('フォロー・承認はその人のプロフィール、リクエストはリクエスト一覧', () => {
     expect(notificationLink(item({ type: 'follow' }))).toBe('/users/sato')
     expect(notificationLink(item({ type: 'follow_accepted' }))).toBe('/users/sato')
     expect(notificationLink(item({ type: 'follow_request' }))).toBe('/follow-requests')
-    expect(notificationLink(item({ type: 'goal_achieved', actor: null }))).toBe('/goals')
-    expect(notificationLink(item({ type: 'goal_cheer' }))).toBe('/goals')
+  })
+
+  test('目標の達成・応援は目標一覧。達成済みの目標なら「達成済み」のタブ', () => {
+    const active = { id: 7, name: '週4日トレーニング', achieved: false }
+    const achieved = { id: 8, name: 'ベンチプレス 100kg', achieved: true }
+    expect(notificationLink(item({ type: 'goal_achieved', actor: null, goal: active }))).toBe(
+      '/goals',
+    )
+    expect(notificationLink(item({ type: 'goal_achieved', actor: null, goal: achieved }))).toBe(
+      '/goals?tab=achieved',
+    )
+    expect(notificationLink(item({ type: 'goal_cheer', goal: active }))).toBe('/goals')
+    expect(notificationLink(item({ type: 'goal_cheer', goal: achieved }))).toBe(
+      '/goals?tab=achieved',
+    )
   })
 
   test('対象がない・知らない種類は、移動先なし', () => {
     expect(notificationLink(item({ type: 'like', workout: null }))).toBeNull()
     expect(notificationLink(item({ type: 'follow', actor: null }))).toBeNull()
+    expect(notificationLink(item({ type: 'goal_cheer', goal: null }))).toBeNull()
     expect(notificationLink(item({ type: 'unknown' as NotificationItem['type'] }))).toBeNull()
   })
 })
