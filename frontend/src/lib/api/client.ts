@@ -33,6 +33,7 @@ import type {
   BodyTrend,
   Goal,
   GoalAchievements,
+  GoalInput,
 } from './types'
 import type { WorkoutInput } from '../validation/workout'
 
@@ -529,4 +530,19 @@ export function deleteGoal(id: number): Promise<void> {
 /** A-115 くり返しの目標の達成の履歴 */
 export function fetchGoalAchievements(id: number): Promise<GoalAchievements> {
   return apiFetch(`/api/goals/${id}/achievements`, { auth: true })
+}
+
+/** A-112 自分の目標1件（編集の画面用）。他人の目標・ない目標は 404（GOAL_NOT_FOUND） */
+export function fetchGoal(id: number): Promise<Goal> {
+  return apiFetch(`/api/goals/${id}`, { auth: true })
+}
+
+/** A-111 目標の作成。進行中の目標が10件なら 409（GOAL_LIMIT_EXCEEDED）、体重の記録がないのに体重の目標なら 400（BODY_RECORD_REQUIRED） */
+export function createGoal(input: GoalInput): Promise<Goal> {
+  return apiFetch('/api/goals', { method: 'POST', body: input, auth: true })
+}
+
+/** A-113 目標の編集（種類は変えられない） */
+export function updateGoal(id: number, input: GoalInput): Promise<Goal> {
+  return apiFetch(`/api/goals/${id}`, { method: 'PUT', body: input, auth: true })
 }

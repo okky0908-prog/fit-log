@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { deleteGoal, errorMessage, fetchGoalAchievements } from '../lib/api/client'
 import type { Goal } from '../lib/api/types'
 import type { Units } from '../lib/format/workout'
@@ -19,7 +20,7 @@ interface Props {
 
 /**
  * 目標1件（docs/screens.md S-23）。名前・期間か期限・期限切れと達成日の印・公開範囲・応援の数・達成率のバーと値、
- * くり返しの目標の「これまで」と達成の履歴、`…` のメニュー（削除）
+ * くり返しの目標の「これまで」と達成の履歴、`…` のメニュー（編集・削除）
  */
 export function GoalCard({ goal, units, onDeleted }: Props) {
   const nameId = useId()
@@ -112,10 +113,11 @@ function History({
   )
 }
 
-/** 目標の `…` メニュー：確認してからの削除（応援・達成の記録・通知も消える）。「編集」は、編集の画面（S-24）を作る段階 3 の 3-2 で足す */
+/** 目標の `…` メニュー：編集（S-24）と、確認してからの削除（応援・達成の記録・通知も消える） */
 function GoalMenu({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) {
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const navigate = useNavigate()
   const toast = useToast()
   const removal = useMutation({
     mutationFn: () => deleteGoal(goal.id),
@@ -143,6 +145,16 @@ function GoalMenu({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) {
       </button>
       {open && (
         <ul role="menu" className={menuStyles.menuList}>
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              className={menuStyles.menuItemPlain}
+              onClick={() => void navigate(`/goals/${goal.id}/edit`)}
+            >
+              編集
+            </button>
+          </li>
           <li role="none">
             <button
               type="button"

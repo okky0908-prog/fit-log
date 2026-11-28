@@ -11,6 +11,7 @@ import {
   errorMessage,
   fetchBodyRecords,
   fetchBodyTrend,
+  fetchGoals,
   putBodyRecord,
 } from '../lib/api/client'
 import type { BodyRange, BodyRecord } from '../lib/api/types'
@@ -218,7 +219,10 @@ interface RecordListProps {
   onLoadMore: () => void
 }
 
-/** 記録の一覧（日付の新しい順に30件ずつ）。確認ダイアログのあとに1件ずつ削除する（F-91） */
+/**
+ * 記録の一覧（日付の新しい順に30件ずつ）。確認ダイアログのあとに1件ずつ削除する（F-91）。
+ * 体重の目標の開始時の体重に使っている記録なら、確認に「体重の目標の開始時の体重が変わります」と書き添える
+ */
 function RecordList({
   unit,
   records,
@@ -233,6 +237,13 @@ function RecordList({
   const queryClient = useQueryClient()
   const [deleting, setDeleting] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // 体重の目標の開始時の体重に使っている記録の日付（その記録を消すと、次に近い記録が開始時の体重になる）
+  const goals = useQuery({ queryKey: ['goals', 'active'], queryFn: () => fetchGoals('active') })
+  const startDates = new Set(
+    (goals.data ?? []).flatMap((goal) =>
+      goal.bodyWeight === null ? [] : [goal.bodyWeight.startRecordedOn],
+    ),
+  )
 
   async function remove(date: string) {
     setBusy(true)
@@ -294,6 +305,9 @@ function RecordList({
       {deleting !== null && (
         <ConfirmDialog
           title={`${deleting.replaceAll('-', '/')} の体重の記録を削除しますか？`}
+          description={
+            startDates.has(deleting) ? '体重の目標の開始時の体重が変わります' : undefined
+          }
           confirmLabel="削除する"
           busy={busy}
           onConfirm={() => void remove(deleting)}
