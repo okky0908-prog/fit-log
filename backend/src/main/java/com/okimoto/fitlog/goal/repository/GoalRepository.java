@@ -312,6 +312,50 @@ public class GoalRepository {
         > 0;
   }
 
+  /**
+   * 重量・体重の目標の達成日を入れる。未達成で、期限切れでない（期限なし・期限が今日以降）目標だけ。入れたら true（このときだけ通知を作る。同時に判定しても1回だけ）
+   *
+   * @param today 今日（日本時間）。達成日になる
+   */
+  public boolean markAchieved(long goalId, LocalDate today) {
+    return dsl.update(GOALS)
+            .set(GOALS.ACHIEVED_ON, today)
+            .where(GOALS.ID.eq(goalId))
+            .and(GOALS.GOAL_TYPE.in("weight", "body_weight"))
+            .and(GOALS.ACHIEVED_ON.isNull())
+            .and(GOALS.DEADLINE.isNull().or(GOALS.DEADLINE.ge(today)))
+            .execute()
+        == 1;
+  }
+
+  /**
+   * くり返しの目標の、その期間の達成の行を作る。すでにあれば作らない（ON CONFLICT DO NOTHING）。作れたら行の ID（このときだけ通知を作る）
+   *
+   * @param periodStart 期間の初日
+   * @param achievedOn 達成した日（判定した日。日本時間）
+   */
+  public Optional<Long> insertAchievement(
+      long goalId, LocalDate periodStart, LocalDate achievedOn, OffsetDateTime now) {
+    return dsl.insertInto(GOAL_ACHIEVEMENTS)
+        .set(GOAL_ACHIEVEMENTS.GOAL_ID, goalId)
+        .set(GOAL_ACHIEVEMENTS.PERIOD_START, periodStart)
+        .set(GOAL_ACHIEVEMENTS.ACHIEVED_ON, achievedOn)
+        .set(GOAL_ACHIEVEMENTS.CREATED_AT, now)
+        .onConflictDoNothing()
+        .returning(GOAL_ACHIEVEMENTS.ID)
+        .fetchOptional()
+        .map(record -> record.getId());
+  }
+
+  /** くり返しの目標の達成の履歴（期間の新しい順。A-115） */
+  public List<GoalAchievement> achievements(long goalId) {
+    return dsl.select(GOAL_ACHIEVEMENTS.PERIOD_START, GOAL_ACHIEVEMENTS.ACHIEVED_ON)
+        .from(GOAL_ACHIEVEMENTS)
+        .where(GOAL_ACHIEVEMENTS.GOAL_ID.eq(goalId))
+        .orderBy(GOAL_ACHIEVEMENTS.PERIOD_START.desc())
+        .fetch(Records.mapping(GoalAchievement::new));
+  }
+
   /** 本人の目標を消す（応援・達成の記録・通知は CASCADE で消える）。消したら true */
   public boolean delete(long id, long userId) {
     return dsl.deleteFrom(GOALS).where(GOALS.ID.eq(id)).and(GOALS.USER_ID.eq(userId)).execute() > 0;

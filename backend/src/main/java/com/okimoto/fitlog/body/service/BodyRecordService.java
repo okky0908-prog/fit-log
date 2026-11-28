@@ -10,19 +10,22 @@ import com.okimoto.fitlog.common.controller.ApiError.FieldError;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.common.service.CursorParams;
+import com.okimoto.fitlog.goal.service.GoalJudgeEvent;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 体重の記録（F-90〜F-92、docs/api.md A-100〜A-103）。本人のデータだけを扱う。
  *
- * <p>体重の目標の達成の判定（A-100 の確定後）は、目標を作る段階 3 で足す
+ * <p>体重の記録の保存の確定後に、体重の目標の達成を判定する（{@code GoalJudgeListener}）
  */
 @Service
 public class BodyRecordService {
@@ -31,10 +34,13 @@ public class BodyRecordService {
   static final int PAGE_SIZE = 30;
 
   private final BodyRecordRepository repository;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
-  public BodyRecordService(BodyRecordRepository repository, Clock clock) {
+  public BodyRecordService(
+      BodyRecordRepository repository, ApplicationEventPublisher events, Clock clock) {
     this.repository = repository;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -66,6 +72,8 @@ public class BodyRecordService {
     if (!errors.isEmpty()) {
       throw new ApiException(ErrorCode.VALIDATION_FAILED, errors);
     }
+    // 保存の確定後に、体重の目標の達成を判定する
+    events.publishEvent(new GoalJudgeEvent(me, Set.of(JapanTime.today(clock))));
     return repository.upsert(
         new NewBodyRecord(
             me, date, BodyRecordRules.toKg(input.weight(), input.weightUnit()), input.bodyFatPct()),
