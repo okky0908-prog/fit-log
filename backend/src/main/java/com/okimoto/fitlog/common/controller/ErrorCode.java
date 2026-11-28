@@ -20,6 +20,8 @@ public enum ErrorCode {
   INVALID_TOKEN(HttpStatus.BAD_REQUEST, "このリンクは使えません"),
   /** 自分自身をフォロー・フォロー解除しようとした */
   CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "自分自身はフォローできません"),
+  /** 体重の記録が1件もないのに、体重の目標を作ろうとした（開始時の体重が決まらない） */
+  BODY_RECORD_REQUIRED(HttpStatus.BAD_REQUEST, "先に体重を記録してください"),
 
   // ===== 401 =====
   /** アクセストークンがない・無効・期限切れ。画面は A-04 で再発行して1回だけやり直す */
@@ -49,6 +51,8 @@ public enum ErrorCode {
   USER_NOT_FOUND(HttpStatus.NOT_FOUND, "ユーザーが見つかりません"),
   /** その日の体重の記録がない（体重は本人のデータだけを扱うので、他人の記録とは取り違えない） */
   BODY_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "体重の記録が見つかりません"),
+  /** 目標が存在しない・見てはいけない（本人だけの操作では、他人の目標は公開した目標でもこれ） */
+  GOAL_NOT_FOUND(HttpStatus.NOT_FOUND, "目標が見つかりません"),
 
   // ===== 409 / 413 / 415 =====
   /** ユーザー名・メールアドレスが登録済み。どの項目かは errors に入る */
@@ -59,8 +63,10 @@ public enum ErrorCode {
   EXERCISE_NAME_TAKEN(HttpStatus.CONFLICT, "同じ名前の種目があります"),
   /** 自分専用の種目が100件ある */
   EXERCISE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "自分専用の種目は100件まで追加できます"),
-  /** 記録で使っている自分専用の種目を消そうとした（文言は docs/screens.md S-13）。目標で使っている種目は、目標を作るときに足す */
-  EXERCISE_IN_USE(HttpStatus.CONFLICT, "記録で使っている種目は削除できません"),
+  /** 記録・目標（重量・量）で使っている自分専用の種目を消そうとした（docs/screens.md S-13） */
+  EXERCISE_IN_USE(HttpStatus.CONFLICT, "記録・目標で使っている種目は削除できません"),
+  /** 達成済み以外の目標が10件ある（作成のときだけ） */
+  GOAL_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "進行中の目標は10件までです"),
   PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "送信するデータが大きすぎます"),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "リクエストの形式（Content-Type）に対応していません"),
 

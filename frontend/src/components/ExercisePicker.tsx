@@ -79,7 +79,7 @@ export function ExercisePicker({ onSelect, onClose, recordType, onUpdated }: Pro
       setMessage(null)
       refresh()
     } catch (err) {
-      // 記録で使っている種目（EXERCISE_IN_USE）など
+      // 記録・目標で使っている種目（EXERCISE_IN_USE）など
       setMessage(errorMessage(err))
     }
     setDeleting(null)
@@ -257,7 +257,7 @@ export function ExercisePicker({ onSelect, onClose, recordType, onUpdated }: Pro
       {deleting && (
         <ConfirmDialog
           title={`「${deleting.name}」を削除しますか？`}
-          description="テンプレートからも外れます。記録で使っている種目は削除できません"
+          description="テンプレートからも外れます。記録・目標で使っている種目は削除できません"
           confirmLabel="削除する"
           onConfirm={() => void remove(deleting)}
           onCancel={() => setDeleting(null)}

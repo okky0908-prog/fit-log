@@ -348,18 +348,23 @@ describe('自分専用の種目の変更・削除', () => {
     await waitFor(() => expect(api.searchExercises).toHaveBeenCalled())
   })
 
-  test('記録で使っている種目は消せないので、その理由を出す', async () => {
+  test('記録・目標で使っている種目は消せないので、確認のときに書き添え、その理由を出す', async () => {
     vi.mocked(api.deleteExercise).mockRejectedValue(
-      new api.ApiError(409, 'EXERCISE_IN_USE', '記録で使っている種目は削除できません'),
+      new api.ApiError(409, 'EXERCISE_IN_USE', '記録・目標で使っている種目は削除できません'),
     )
     renderPicker()
     await screen.findByRole('region', { name: '胸' })
 
     await userEvent.click(screen.getByRole('button', { name: 'ブルガリアンスクワットのメニュー' }))
     await userEvent.click(screen.getByRole('menuitem', { name: '削除' }))
+    expect(screen.getByRole('dialog', { name: /を削除しますか/ })).toHaveTextContent(
+      'テンプレートからも外れます。記録・目標で使っている種目は削除できません',
+    )
     await userEvent.click(screen.getByRole('button', { name: '削除する' }))
 
-    expect(await screen.findByText('記録で使っている種目は削除できません')).toBeInTheDocument()
+    expect(
+      await screen.findByText('記録・目標で使っている種目は削除できません'),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: /を削除しますか/ })).not.toBeInTheDocument()
   })
 })

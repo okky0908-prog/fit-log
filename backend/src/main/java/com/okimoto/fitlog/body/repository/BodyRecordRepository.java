@@ -75,6 +75,11 @@ public class BodyRecordRepository {
         .fetch(Records.mapping(BodyRecord::new));
   }
 
+  /** 体重の記録が1件でもあるか（体重の目標は、記録がないと作れない。A-111 の BODY_RECORD_REQUIRED） */
+  public boolean exists(long userId) {
+    return dsl.fetchExists(BODY_RECORDS, BODY_RECORDS.USER_ID.eq(userId));
+  }
+
   /** 本人のその日の記録を消す。消したら true、なければ false */
   public boolean delete(long userId, LocalDate date) {
     return dsl.deleteFrom(BODY_RECORDS)

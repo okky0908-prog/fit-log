@@ -386,7 +386,7 @@ class ExerciseIntegrationTest {
       remove(me, id)
           .andExpect(status().isConflict())
           .andExpect(jsonPath("$.code").value("EXERCISE_IN_USE"))
-          .andExpect(jsonPath("$.message").value("記録で使っている種目は削除できません"));
+          .andExpect(jsonPath("$.message").value("記録・目標で使っている種目は削除できません"));
       search(me, "?q=記録で使う種目").andExpect(jsonPath("$[*].name").value(hasItem("記録で使う種目")));
 
       mockMvc

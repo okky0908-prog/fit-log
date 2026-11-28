@@ -97,17 +97,13 @@ public class ExerciseService {
     return exerciseRepository.recent(me, RECENT_LIMIT);
   }
 
-  /**
-   * A-34 自分専用の種目の削除。記録で使っている種目は 409。テンプレートの中のその種目は一緒に消える。
-   *
-   * <p>目標で使っている種目を消せない決まりは、目標の表を作るときに足す
-   */
+  /** A-34 自分専用の種目の削除。記録・目標（重量・量）で使っている種目は 409。テンプレートの中のその種目は一緒に消える */
   @Transactional
   public void delete(long me, long id) {
     // 記録の保存（作成・編集）も同じ行をロックするので、使っていないと確かめたあとに、その種目を使う記録は保存されない
     lockUser(me);
     findOwn(me, id);
-    if (exerciseRepository.usedInWorkouts(id)) {
+    if (exerciseRepository.usedInWorkouts(id) || exerciseRepository.usedInGoals(id)) {
       throw new ApiException(ErrorCode.EXERCISE_IN_USE);
     }
     exerciseRepository.deleteCustom(id);

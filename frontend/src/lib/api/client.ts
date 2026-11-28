@@ -352,7 +352,7 @@ export function updateExercise(
   return apiFetch(`/api/exercises/${id}`, { method: 'PUT', body: input, auth: true })
 }
 
-/** A-34 自分専用の種目の削除。記録で使っていれば 409（EXERCISE_IN_USE） */
+/** A-34 自分専用の種目の削除。記録・目標で使っていれば 409（EXERCISE_IN_USE） */
 export function deleteExercise(id: number): Promise<void> {
   return apiFetch(`/api/exercises/${id}`, { method: 'DELETE', auth: true })
 }
