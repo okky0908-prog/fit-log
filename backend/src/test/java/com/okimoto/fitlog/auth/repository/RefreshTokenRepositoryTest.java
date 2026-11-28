@@ -1,5 +1,6 @@
 package com.okimoto.fitlog.auth.repository;
 
+import static com.okimoto.fitlog.jooq.Tables.REFRESH_TOKENS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.okimoto.fitlog.jooq.tables.records.RefreshTokensRecord;
@@ -7,6 +8,7 @@ import com.okimoto.fitlog.support.TestcontainersConfiguration;
 import com.okimoto.fitlog.user.repository.NewUser;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.OffsetDateTime;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,7 @@ class RefreshTokenRepositoryTest {
 
   @Autowired private RefreshTokenRepository repository;
   @Autowired private UserRepository userRepository;
+  @Autowired private DSLContext dsl;
 
   private long userId;
   private long otherUserId;
@@ -96,6 +99,8 @@ class RefreshTokenRepositoryTest {
 
   @Test
   void 期限ちょうどを含む期限切れの行だけを消す() {
+    // 表全体が対象なので、ほかの結合テスト（時計を過去に固定したもの）が残した行を先に消す（このテストの終わりにロールバックされる）
+    dsl.deleteFrom(REFRESH_TOKENS).execute();
     repository.insert(userId, hash('a'), NOW.minusSeconds(1), NOW.minusDays(14));
     repository.insert(userId, hash('b'), NOW, NOW.minusDays(14));
     repository.insert(userId, hash('c'), NOW.plusSeconds(1), NOW.minusDays(14));
