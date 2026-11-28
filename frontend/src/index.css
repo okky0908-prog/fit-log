@@ -37,12 +37,15 @@ a {
   color: var(--color-primary);
 }
 
+/* ボタンの見た目のリンク（「＋ 目標を作る」など）にも使うので、リンクの下線を消す */
 .button-primary,
 .button-secondary {
+  display: inline-block;
   padding: 10px 16px;
   border-radius: 8px;
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 

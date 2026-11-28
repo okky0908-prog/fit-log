@@ -31,6 +31,8 @@ import type {
   BodyRecordInput,
   BodyRange,
   BodyTrend,
+  Goal,
+  GoalAchievements,
 } from './types'
 import type { WorkoutInput } from '../validation/workout'
 
@@ -512,4 +514,19 @@ export function deleteBodyRecord(date: string): Promise<void> {
 /** A-103 体重・体脂肪率の推移 */
 export function fetchBodyTrend(range: BodyRange): Promise<BodyTrend> {
   return apiFetch(`/api/body-records/trend?${new URLSearchParams({ range })}`, { auth: true })
+}
+
+/** A-110 自分の目標の一覧（進行中・達成済み） */
+export function fetchGoals(status: 'active' | 'achieved'): Promise<Goal[]> {
+  return apiFetch(`/api/goals?${new URLSearchParams({ status })}`, { auth: true })
+}
+
+/** A-114 目標の削除（応援・達成の記録・通知も消える）。他人の目標・ない目標は 404（GOAL_NOT_FOUND） */
+export function deleteGoal(id: number): Promise<void> {
+  return apiFetch(`/api/goals/${id}`, { method: 'DELETE', auth: true })
+}
+
+/** A-115 くり返しの目標の達成の履歴 */
+export function fetchGoalAchievements(id: number): Promise<GoalAchievements> {
+  return apiFetch(`/api/goals/${id}/achievements`, { auth: true })
 }

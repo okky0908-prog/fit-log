@@ -65,5 +65,8 @@ export async function mockApiClient(importOriginal: () => Promise<typeof api>) {
     fetchBodyRecords: vi.fn<typeof actual.fetchBodyRecords>(),
     deleteBodyRecord: vi.fn<typeof actual.deleteBodyRecord>(),
     fetchBodyTrend: vi.fn<typeof actual.fetchBodyTrend>(),
+    fetchGoals: vi.fn<typeof actual.fetchGoals>(),
+    deleteGoal: vi.fn<typeof actual.deleteGoal>(),
+    fetchGoalAchievements: vi.fn<typeof actual.fetchGoalAchievements>(),
   }
 }
