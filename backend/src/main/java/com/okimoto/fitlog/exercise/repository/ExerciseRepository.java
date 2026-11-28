@@ -1,6 +1,7 @@
 package com.okimoto.fitlog.exercise.repository;
 
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
+import static com.okimoto.fitlog.jooq.Tables.GOALS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_EXERCISES;
 import static org.jooq.impl.DSL.noCondition;
@@ -135,6 +136,11 @@ public class ExerciseRepository {
   /** 記録で使っている種目か（使っている自分専用の種目は消せない。A-34） */
   public boolean usedInWorkouts(long id) {
     return dsl.fetchExists(WORKOUT_EXERCISES, WORKOUT_EXERCISES.EXERCISE_ID.eq(id));
+  }
+
+  /** 目標（重量・量）で使っている種目か（使っている自分専用の種目は消せない。A-34） */
+  public boolean usedInGoals(long id) {
+    return dsl.fetchExists(GOALS, GOALS.EXERCISE_ID.eq(id));
   }
 
   /** その人の自分専用の種目の数（100件の上限。数える前に users の行をロックしておく） */

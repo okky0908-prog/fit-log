@@ -971,7 +971,7 @@ CREATE INDEX idx_users_display_name_bigm  ON users    USING gin (LOWER(display_n
 
 - 種目と `running_mets` の METs は、消費カロリー（段階 5）を作るときに原典の値と照らし合わせる。違っていたら、新しい番号のマイグレーションで `UPDATE` する（V2 は書き換えない）
 | `V11__create_body_records.sql`（作成済み） | body_records | 段階 2（体重の記録。[テスト計画書 8.3](./test-plan.md#83-段階-2-の-pr-の順番) の 5-1。最初の予定の「消費カロリーのとき」から、体重の画面に合わせて前に出した） |
-| （予定） | goals・goal_achievements・goal_cheers。notifications に `goal_id`・`goal_achievement_id` の列を足す | 目標 |
+| `V12__create_goals.sql`（作成済み） | goals・goal_achievements・goal_cheers。notifications に `goal_id`・`goal_achievement_id` の列と、種類ごとの列の決まりを足す | 段階 3（目標。[テスト計画書 8.4](./test-plan.md#84-段階-3-の-pr-の順番) の 1-1） |
 | （予定） | hashtags・workout_hashtags、ひとことの検索の索引 | 投稿の検索 |
 | （予定） | workout_templates・template_exercises・template_sets | テンプレート |
 | （予定） | password_reset_tokens | アカウント管理（確認用のトークンと送信の記録は V4 で先に作った） |
