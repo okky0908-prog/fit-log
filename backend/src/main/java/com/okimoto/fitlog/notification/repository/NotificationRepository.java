@@ -49,6 +49,8 @@ public class NotificationRepository {
         .set(NOTIFICATIONS.TYPE, notification.type())
         .set(NOTIFICATIONS.WORKOUT_ID, notification.workoutId())
         .set(NOTIFICATIONS.COMMENT_ID, notification.commentId())
+        .set(NOTIFICATIONS.GOAL_ID, notification.goalId())
+        .set(NOTIFICATIONS.GOAL_ACHIEVEMENT_ID, notification.goalAchievementId())
         .set(NOTIFICATIONS.CREATED_AT, notification.createdAt())
         .returning(NOTIFICATIONS.ID)
         .fetchSingle()

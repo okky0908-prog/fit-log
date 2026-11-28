@@ -4,6 +4,7 @@ import com.okimoto.fitlog.auth.config.AuthenticatedUser;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.goal.calc.GoalInput;
+import com.okimoto.fitlog.goal.repository.GoalAchievement;
 import com.okimoto.fitlog.goal.service.GoalService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 自分の目標（docs/api.md A-110〜A-114）。公開した目標・応援は段階 3 の 4-1 で足す */
+/** 自分の目標（docs/api.md A-110〜A-115）。公開した目標・応援は段階 3 の 4-1 で足す */
 @RestController
 @RequestMapping("/api/goals")
 public class GoalController {
@@ -98,6 +99,17 @@ public class GoalController {
       @PathVariable long goalId,
       @RequestBody GoalRequest request) {
     return GoalResponse.from(goalService.update(user.id(), goalId, request.toInput()));
+  }
+
+  /** A-115 の応答 */
+  public record AchievementsResponse(List<GoalAchievement> achievements, int totalPeriods) {}
+
+  /** A-115 くり返しの目標の達成の履歴（達成した期間の新しい順と、期間の数） */
+  @GetMapping("/{goalId}/achievements")
+  public AchievementsResponse achievements(
+      @AuthenticationPrincipal AuthenticatedUser user, @PathVariable long goalId) {
+    GoalService.Achievements result = goalService.achievements(user.id(), goalId);
+    return new AchievementsResponse(result.achievements(), result.totalPeriods());
   }
 
   /** A-114 目標の削除 */

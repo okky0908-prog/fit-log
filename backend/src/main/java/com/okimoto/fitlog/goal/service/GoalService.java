@@ -14,6 +14,7 @@ import com.okimoto.fitlog.goal.calc.GoalProgressRules.BodyWeight;
 import com.okimoto.fitlog.goal.calc.GoalProgressRules.History;
 import com.okimoto.fitlog.goal.calc.GoalProgressRules.Progress;
 import com.okimoto.fitlog.goal.calc.GoalRules;
+import com.okimoto.fitlog.goal.repository.GoalAchievement;
 import com.okimoto.fitlog.goal.repository.GoalRepository;
 import com.okimoto.fitlog.goal.repository.GoalRow;
 import com.okimoto.fitlog.goal.repository.GoalValues;
@@ -24,14 +25,16 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 目標の作成・取得・編集・削除（F-100〜F-102、docs/api.md A-111〜A-114）。本人の目標だけを扱う。
  *
- * <p>作成・編集のあとの達成の判定は段階 3 の 2 で足す
+ * <p>作成・編集の確定後に、達成を判定する（{@link GoalJudgeListener}）
  */
 @Service
 public class GoalService {
@@ -42,11 +45,13 @@ public class GoalService {
   static final String EXERCISE_NOT_FOUND = "種目が見つかりません";
   static final String WEIGHT_REPS_REQUIRED = "重量 × 回数の種目を選んでください";
   static final String GOAL_TYPE_FIXED = "目標の種類は変えられません";
+  static final String NOT_RECURRING = "くり返しの目標ではありません";
 
   private final GoalRepository goalRepository;
   private final ExerciseRepository exerciseRepository;
   private final BodyRecordRepository bodyRecordRepository;
   private final UserRepository userRepository;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
   public GoalService(
@@ -54,7 +59,9 @@ public class GoalService {
       ExerciseRepository exerciseRepository,
       BodyRecordRepository bodyRecordRepository,
       UserRepository userRepository,
+      ApplicationEventPublisher events,
       Clock clock) {
+    this.events = events;
     this.goalRepository = goalRepository;
     this.exerciseRepository = exerciseRepository;
     this.bodyRecordRepository = bodyRecordRepository;
@@ -136,6 +143,8 @@ public class GoalService {
     long id =
         goalRepository.insert(
             me, input.goalType(), values(input), today, OffsetDateTime.now(clock));
+    // すでに届いている目標値なら、確定後の判定で達成済みになる
+    events.publishEvent(new GoalJudgeEvent(me, Set.of(today)));
     return get(me, id);
   }
 
@@ -179,7 +188,32 @@ public class GoalService {
     }
     validate(me, input, JapanTime.today(clock), current.deadline());
     goalRepository.update(id, me, values(input), OffsetDateTime.now(clock));
+    // 目標値を下げた・期限を延ばしたときは、確定後の判定で達成済みになる
+    events.publishEvent(new GoalJudgeEvent(me, Set.of(JapanTime.today(clock))));
     return get(me, id);
+  }
+
+  /**
+   * くり返しの目標の達成の履歴。
+   *
+   * @param achievements 達成した期間（新しい順）
+   * @param totalPeriods 作った日を含む期間から、今日を含む期間までの数
+   */
+  public record Achievements(List<GoalAchievement> achievements, int totalPeriods) {}
+
+  /** A-115 くり返しの目標の達成の履歴。くり返しでない目標は 400、他人の目標は 404 */
+  @Transactional(readOnly = true)
+  public Achievements achievements(long me, long id) {
+    GoalRow row = findOwn(me, id);
+    if (row.period() == null) {
+      throw new ApiException(
+          ErrorCode.VALIDATION_FAILED, List.of(new FieldError("goalId", NOT_RECURRING)));
+    }
+    List<GoalAchievement> achievements = goalRepository.achievements(id);
+    History history =
+        GoalProgressRules.history(
+            row.period(), row.startedOn(), achievements.size(), JapanTime.today(clock));
+    return new Achievements(achievements, history.totalPeriods());
   }
 
   /** A-114 目標の削除（応援・達成の記録・通知も消える）。他人の目標・ない目標は 404 */

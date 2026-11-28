@@ -360,6 +360,70 @@ class GoalRepositoryTest {
     }
   }
 
+  @Nested
+  class 達成の保存 {
+
+    @Test
+    void 達成日は_未達成で期限切れでない重量と体重の目標にだけ1回入る() {
+      long noDeadline = repository.insert(me, "weight", weightGoal("A", "100"), TODAY, NOW);
+      long dueToday =
+          repository.insert(
+              me,
+              "weight",
+              new GoalValues("B", null, null, new BigDecimal("100"), bench, null, TODAY, "public"),
+              TODAY,
+              NOW);
+      long expired =
+          repository.insert(
+              me,
+              "weight",
+              new GoalValues(
+                  "C",
+                  null,
+                  null,
+                  new BigDecimal("100"),
+                  bench,
+                  null,
+                  TODAY.minusDays(1),
+                  "public"),
+              TODAY,
+              NOW);
+      long recurring = frequency("week");
+
+      assertThat(repository.markAchieved(noDeadline, TODAY)).isTrue();
+      assertThat(repository.markAchieved(noDeadline, TODAY.plusDays(1))).isFalse();
+      assertThat(repository.markAchieved(dueToday, TODAY)).isTrue();
+      assertThat(repository.markAchieved(expired, TODAY)).isFalse();
+      assertThat(repository.markAchieved(recurring, TODAY)).isFalse();
+      assertThat(repository.findOwn(noDeadline, me).orElseThrow().achievedOn()).isEqualTo(TODAY);
+      assertThat(repository.findOwn(expired, me).orElseThrow().achievedOn()).isNull();
+    }
+
+    @Test
+    void 期間の達成の行は1回だけ作れ_作れたときだけIDを返す() {
+      long id = frequency("week");
+
+      assertThat(repository.insertAchievement(id, day("2026-11-23"), TODAY, NOW)).isPresent();
+      assertThat(repository.insertAchievement(id, day("2026-11-23"), TODAY.plusDays(1), NOW))
+          .isEmpty();
+      assertThat(repository.insertAchievement(id, day("2026-11-16"), TODAY, NOW)).isPresent();
+    }
+
+    @Test
+    void 達成の履歴は期間の新しい順() {
+      long id = frequency("week");
+      achieve(id, "2026-11-09", "2026-11-12");
+      achieve(id, "2026-11-23", "2026-11-28");
+      achieve(id, "2026-11-16", "2026-11-28");
+
+      assertThat(repository.achievements(id))
+          .containsExactly(
+              new GoalAchievement(day("2026-11-23"), day("2026-11-28")),
+              new GoalAchievement(day("2026-11-16"), day("2026-11-28")),
+              new GoalAchievement(day("2026-11-09"), day("2026-11-12")));
+    }
+  }
+
   private GoalMeasures measure(long id) {
     return repository.measures(me, id, TODAY).getFirst();
   }

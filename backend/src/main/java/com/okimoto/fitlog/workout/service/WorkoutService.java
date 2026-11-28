@@ -3,6 +3,7 @@ package com.okimoto.fitlog.workout.service;
 import com.okimoto.fitlog.common.controller.ApiError.FieldError;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
+import com.okimoto.fitlog.goal.service.GoalJudgeEvent;
 import com.okimoto.fitlog.image.calc.ImageType;
 import com.okimoto.fitlog.image.service.ImageStorage;
 import com.okimoto.fitlog.user.repository.UserRepository;
@@ -19,6 +20,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,13 +36,17 @@ public class WorkoutService {
   private final ImageStorage imageStorage;
   private final Clock clock;
 
+  private final ApplicationEventPublisher events;
+
   public WorkoutService(
       WorkoutRepository workoutRepository,
       PersonalBestRepository personalBestRepository,
       WorkoutInputValidator validator,
       UserRepository userRepository,
       ImageStorage imageStorage,
+      ApplicationEventPublisher events,
       Clock clock) {
+    this.events = events;
     this.workoutRepository = workoutRepository;
     this.personalBestRepository = personalBestRepository;
     this.validator = validator;
@@ -54,7 +61,7 @@ public class WorkoutService {
    * <p>画像は S3 に保存してから DB に保存する。DB の保存が取り消されたら、保存した画像は確定後に消える（{@code ImageCleanupListener}）。S3
    * に保存できなければ 500（IMAGE_UPLOAD_FAILED）で、記録も作らない
    *
-   * <p>ハッシュタグの保存（段階 4）・確定後の目標の判定（段階 3）は、それぞれを作るときに足す
+   * <p>保存の確定後に、目標の達成を判定する（{@code GoalJudgeListener}）。ハッシュタグの保存（段階 4）は、作るときに足す
    *
    * @param images 画像の中身（選んだ順）
    * @return 作った記録の詳細と、自己ベスト更新の印
@@ -78,6 +85,7 @@ public class WorkoutService {
                 now,
                 exercises(input)));
     workoutRepository.insertImages(id, imageKeys, now);
+    events.publishEvent(new GoalJudgeEvent(me, Set.of(input.performedOn())));
     return find(me, id);
   }
 
@@ -131,6 +139,7 @@ public class WorkoutService {
         .map(WorkoutDetail.Image::imageKey)
         .filter(key -> !imageKeys.contains(key))
         .forEach(imageStorage::discardAfterCommit);
+    events.publishEvent(new GoalJudgeEvent(me, Set.of(input.performedOn())));
     return find(me, id);
   }
 

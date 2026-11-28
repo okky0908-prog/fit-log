@@ -3,7 +3,9 @@ package com.okimoto.fitlog.goal;
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
 import static com.okimoto.fitlog.jooq.Tables.GOALS;
 import static com.okimoto.fitlog.jooq.Tables.GOAL_ACHIEVEMENTS;
+import static com.okimoto.fitlog.jooq.Tables.NOTIFICATIONS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
@@ -17,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.exercise.repository.NewExercise;
+import com.okimoto.fitlog.goal.service.GoalJudge;
 import com.okimoto.fitlog.support.MutableClock;
 import com.okimoto.fitlog.support.SqlCounter;
 import com.okimoto.fitlog.support.TestAccounts;
@@ -25,11 +28,13 @@ import com.okimoto.fitlog.support.TestcontainersConfiguration;
 import com.okimoto.fitlog.support.WorkoutFixture;
 import com.okimoto.fitlog.workout.repository.WorkoutRepository;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -76,6 +81,7 @@ class GoalIntegrationTest {
   @Autowired private ExerciseRepository exerciseRepository;
   @Autowired private WorkoutRepository workoutRepository;
   @Autowired private SqlCounter sqlCounter;
+  @Autowired private GoalJudge goalJudge;
 
   private TestAccounts accounts;
   private WorkoutFixture workouts;
@@ -519,6 +525,317 @@ class GoalIntegrationTest {
       assertThat(sqlCounter.count(() -> list(me, "").andExpect(jsonPath("$", hasSize(10)))))
           .isEqualTo(one);
     }
+  }
+
+  /**
+   * 達成の判定（F-104、docs/test-plan.md 5.6）。細かい場合分けは判定の部品（GoalJudge）を直接呼んで確かめ、保存の確定後に動くことは、API を呼んで
+   * Awaitility で待って確かめる。今日は 2026-11-28（土）
+   */
+  @Nested
+  class 達成の判定 {
+
+    private static final LocalDate TODAY = LocalDate.parse("2026-11-28");
+
+    @Test
+    void 重量の目標は_ちょうど100パーセントで達成日と通知_届かなければ進行中_もう一度でも通知は1件() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      lift(me, 99.75);
+      goalJudge.judge(me.id(), Set.of(TODAY));
+      assertThat(achievedOn(id)).isNull();
+
+      lift(me, 100);
+      goalJudge.judge(me.id(), Set.of(TODAY));
+      goalJudge.judge(me.id(), Set.of(TODAY));
+
+      assertThat(achievedOn(id)).isEqualTo(TODAY);
+      assertThat(achievedNotifications(me, id)).isEqualTo(1);
+    }
+
+    @Test
+    void 期限切れの目標は届いても達成にしない_期限の当日は達成にする() throws Exception {
+      Account me = accounts.signup();
+      long bench = exerciseId("ベンチプレス");
+      long expired = idOf(create(me, weight(bench, "100", "kg", "2026-12-31")));
+      long dueToday = idOf(create(me, weight(bench, "100", "kg", "2026-12-31")));
+      dsl.update(GOALS)
+          .set(GOALS.DEADLINE, TODAY.minusDays(1))
+          .where(GOALS.ID.eq(expired))
+          .execute();
+      dsl.update(GOALS).set(GOALS.DEADLINE, TODAY).where(GOALS.ID.eq(dueToday)).execute();
+      lift(me, 110);
+
+      goalJudge.judge(me.id(), Set.of(TODAY));
+
+      assertThat(achievedOn(expired)).isNull();
+      assertThat(achievedNotifications(me, expired)).isZero();
+      assertThat(achievedOn(dueToday)).isEqualTo(TODAY);
+    }
+
+    @Test
+    void 体重を維持する目標は_作ったあとの判定で達成済み() throws Exception {
+      Account me = accounts.signup();
+      putBody(me, "2026-11-28", "70.0");
+      long id = idOf(create(me, bodyWeight("70.0", "private")));
+
+      goalJudge.judge(me.id(), Set.of(TODAY));
+
+      assertThat(achievedOn(id)).isEqualTo(TODAY);
+    }
+
+    @Test
+    void くり返しの目標は_その週が100パーセントで達成の行と通知_同じ週はもう作らない() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, frequency("week", 2)));
+      train(me, "2026-11-23");
+      goalJudge.judge(me.id(), Set.of(LocalDate.parse("2026-11-23")));
+      assertThat(achievementRows(id)).isZero();
+
+      train(me, "2026-11-25");
+      goalJudge.judge(me.id(), Set.of(LocalDate.parse("2026-11-25")));
+      train(me, "2026-11-26");
+      goalJudge.judge(me.id(), Set.of(LocalDate.parse("2026-11-26")));
+
+      var achievement = dsl.fetchSingle(GOAL_ACHIEVEMENTS, GOAL_ACHIEVEMENTS.GOAL_ID.eq(id));
+      assertThat(achievement.getPeriodStart()).isEqualTo(LocalDate.parse("2026-11-23"));
+      assertThat(achievement.getAchievedOn()).isEqualTo(TODAY);
+      var notification =
+          dsl.fetchSingle(
+              NOTIFICATIONS,
+              NOTIFICATIONS.GOAL_ID.eq(id).and(NOTIFICATIONS.TYPE.eq("goal_achieved")));
+      assertThat(notification.getRecipientId()).isEqualTo(me.id());
+      assertThat(notification.getActorId()).isNull();
+      assertThat(notification.getGoalAchievementId()).isEqualTo(achievement.getId());
+    }
+
+    @Test
+    void あとから過去の週の記録を足して100パーセントなら_その週の達成になる_作る前の週はならない() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, frequency("week", 1)));
+      // 作った日（11/28）を 11/18 にする（11/16 の週から判定の対象）
+      dsl.update(GOALS)
+          .set(GOALS.STARTED_ON, LocalDate.parse("2026-11-18"))
+          .where(GOALS.ID.eq(id))
+          .execute();
+      train(me, "2026-11-17");
+      train(me, "2026-11-10");
+
+      goalJudge.judge(
+          me.id(), Set.of(LocalDate.parse("2026-11-17"), LocalDate.parse("2026-11-10")));
+
+      assertThat(dsl.fetch(GOAL_ACHIEVEMENTS, GOAL_ACHIEVEMENTS.GOAL_ID.eq(id)))
+          .extracting(r -> r.getPeriodStart())
+          .containsExactly(LocalDate.parse("2026-11-16"));
+    }
+
+    /** docs/test-plan.md 4.6。同時に2回判定しても、達成の行と通知は1件 */
+    @Test
+    void 同時に判定しても行も通知も1件() throws Exception {
+      Account me = accounts.signup();
+      long weekly = idOf(create(me, frequency("week", 1)));
+      long weightGoal = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      train(me, "2026-11-24");
+      lift(me, 100);
+      dsl.deleteFrom(NOTIFICATIONS).where(NOTIFICATIONS.RECIPIENT_ID.eq(me.id())).execute();
+      dsl.deleteFrom(GOAL_ACHIEVEMENTS).where(GOAL_ACHIEVEMENTS.GOAL_ID.eq(weekly)).execute();
+      dsl.update(GOALS).setNull(GOALS.ACHIEVED_ON).where(GOALS.ID.eq(weightGoal)).execute();
+
+      CountDownLatch start = new CountDownLatch(1);
+      try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+        List<Future<?>> results =
+            List.of(1, 2).stream()
+                .map(i ->
+                    executor.submit(() -> {
+                      start.await();
+                      goalJudge.judge(me.id(), Set.of(LocalDate.parse("2026-11-24")));
+                      return null;
+                    }))
+                .<Future<?>>map(f -> f)
+                .toList();
+        start.countDown();
+        for (Future<?> result : results) {
+          result.get();
+        }
+      }
+
+      assertThat(achievementRows(weekly)).isEqualTo(1);
+      assertThat(achievedNotifications(me, weekly)).isEqualTo(1);
+      assertThat(achievedNotifications(me, weightGoal)).isEqualTo(1);
+    }
+
+    @Test
+    void 記録の保存の確定後に判定する() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+
+      saveWorkout(me, null, 100).andExpect(status().isCreated());
+
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(achievedNotifications(me, id)).isEqualTo(1));
+      assertThat(achievedOn(id)).isEqualTo(TODAY);
+    }
+
+    @Test
+    void 記録の編集の確定後にも判定する() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      long workoutId = idOf(saveWorkout(me, null, 95).andExpect(status().isCreated()));
+
+      saveWorkout(me, workoutId, 100).andExpect(status().isOk());
+
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(achievedOn(id)).isEqualTo(TODAY));
+    }
+
+    @Test
+    void 体重の記録の保存の確定後に判定する() throws Exception {
+      Account me = accounts.signup();
+      putBody(me, "2026-11-20", "75.0");
+      long id = idOf(create(me, bodyWeight("72.0", "private")));
+
+      putBody(me, "2026-11-28", "72.0");
+
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(achievedOn(id)).isEqualTo(TODAY));
+    }
+
+    @Test
+    void 目標の作成と編集の確定後に判定する_期限を延ばすと届いていた目標が達成になる() throws Exception {
+      Account me = accounts.signup();
+      long bench = exerciseId("ベンチプレス");
+      lift(me, 100);
+      long created = idOf(create(me, weight(bench, "100", "kg", null)));
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(achievedOn(created)).isEqualTo(TODAY));
+
+      long expired = idOf(create(me, weight(bench, "90", "kg", "2026-12-31")));
+      await().atMost(Duration.ofSeconds(5)).until(() -> achievedOn(expired) != null);
+      dsl.update(GOALS)
+          .setNull(GOALS.ACHIEVED_ON)
+          .set(GOALS.DEADLINE, TODAY.minusDays(1))
+          .where(GOALS.ID.eq(expired))
+          .execute();
+      update(me, expired, weight(bench, "90", "kg", "2026-12-31")).andExpect(status().isOk());
+
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(achievedOn(expired)).isEqualTo(TODAY));
+    }
+  }
+
+  @Nested
+  class 達成の履歴_A115 {
+
+    @Test
+    void くり返しの目標の達成した期間を新しい順に_期間の数と返す() throws Exception {
+      Account me = accounts.signup();
+      long id = idOf(create(me, frequency("week", 1)));
+      dsl.update(GOALS)
+          .set(GOALS.STARTED_ON, LocalDate.parse("2026-11-10"))
+          .where(GOALS.ID.eq(id))
+          .execute();
+      for (String week : new String[] {"2026-11-09", "2026-11-23"}) {
+        dsl.insertInto(GOAL_ACHIEVEMENTS)
+            .set(GOAL_ACHIEVEMENTS.GOAL_ID, id)
+            .set(GOAL_ACHIEVEMENTS.PERIOD_START, LocalDate.parse(week))
+            .set(GOAL_ACHIEVEMENTS.ACHIEVED_ON, LocalDate.parse(week).plusDays(2))
+            .set(GOAL_ACHIEVEMENTS.CREATED_AT, java.time.OffsetDateTime.now(CLOCK))
+            .execute();
+      }
+
+      achievements(me, id)
+          .andExpect(status().isOk())
+          .andExpect(
+              jsonPath("$.achievements[*].periodStart", contains("2026-11-23", "2026-11-09")))
+          .andExpect(jsonPath("$.achievements[0].achievedOn").value("2026-11-25"))
+          .andExpect(jsonPath("$.totalPeriods").value(3));
+    }
+
+    @Test
+    void くり返しでない目標は400_他人の目標は404() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      long weightGoal = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      long weekly = idOf(create(me, frequency("week", 1)));
+
+      achievements(me, weightGoal)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+      achievements(sato, weekly)
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.code").value("GOAL_NOT_FOUND"));
+    }
+  }
+
+  /** API で記録を作る（workoutId が null）か編集する：今日、ベンチプレス kg × 1回 */
+  private ResultActions saveWorkout(Account account, Long workoutId, int kg) throws Exception {
+    Map<String, Object> data = new java.util.HashMap<>();
+    data.put("performedOn", "2026-11-28");
+    data.put("visibility", "private");
+    data.put("weightUnit", "kg");
+    data.put("distanceUnit", "km");
+    data.put(
+        "exercises",
+        List.of(
+            Map.of(
+                "exerciseId", exerciseId("ベンチプレス"),
+                "sets", List.of(Map.of("weight", kg, "reps", 1)))));
+    if (workoutId != null) {
+      data.put("keepImageIds", List.of());
+    }
+    var part =
+        new org.springframework.mock.web.MockMultipartFile(
+            "data",
+            "data.json",
+            MediaType.APPLICATION_JSON_VALUE,
+            objectMapper.writeValueAsBytes(data));
+    var request =
+        workoutId == null
+            ? org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+                "/api/workouts")
+            : org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+                org.springframework.http.HttpMethod.PUT, "/api/workouts/" + workoutId);
+    return mockMvc.perform(request.file(part).header(HttpHeaders.AUTHORIZATION, account.bearer()));
+  }
+
+  private void lift(Account account, double kg) {
+    workouts
+        .of(account.id())
+        .performedOn(LocalDate.parse("2026-11-28"))
+        .weightReps("ベンチプレス", kg, 1, 1)
+        .save();
+  }
+
+  private void train(Account account, String date) {
+    workouts.of(account.id()).performedOn(LocalDate.parse(date)).save();
+  }
+
+  private LocalDate achievedOn(long goalId) {
+    return dsl.fetchSingle(GOALS, GOALS.ID.eq(goalId)).getAchievedOn();
+  }
+
+  private int achievedNotifications(Account account, long goalId) {
+    return dsl.fetchCount(
+        NOTIFICATIONS,
+        NOTIFICATIONS
+            .RECIPIENT_ID
+            .eq(account.id())
+            .and(NOTIFICATIONS.GOAL_ID.eq(goalId))
+            .and(NOTIFICATIONS.TYPE.eq("goal_achieved")));
+  }
+
+  private int achievementRows(long goalId) {
+    return dsl.fetchCount(GOAL_ACHIEVEMENTS, GOAL_ACHIEVEMENTS.GOAL_ID.eq(goalId));
+  }
+
+  private ResultActions achievements(Account account, long id) throws Exception {
+    return mockMvc.perform(
+        get("/api/goals/" + id + "/achievements")
+            .header(HttpHeaders.AUTHORIZATION, account.bearer()));
   }
 
   private static Map<String, Object> frequency(String period, int days) {
