@@ -9,8 +9,6 @@ import java.util.function.Function;
 /**
  * 通知（docs/api.md「Notification」）。文言（「〇〇さんがあなたの記録にコメントしました」）は画面が type から作る。
  *
- * <p>目標（段階 3）は、目標の表を作るまで null を返す
- *
  * @param id 通知
  * @param type 種類
  * @param createdAt 作った日時（日本時間）
@@ -18,7 +16,7 @@ import java.util.function.Function;
  * @param actor 操作した人。目標の達成など、操作した人がいなければ null
  * @param workout 対象の投稿。なければ null
  * @param comment 対象のコメント
- * @param goal 対象の目標
+ * @param goal 対象の目標（目標の達成・応援）。なければ null
  */
 public record NotificationResponse(
     long id,
@@ -28,7 +26,7 @@ public record NotificationResponse(
     Actor actor,
     Target workout,
     Target comment,
-    Target goal) {
+    GoalTarget goal) {
 
   /** 本文の抜き出しの文字数 */
   static final int EXCERPT_LENGTH = 30;
@@ -38,6 +36,13 @@ public record NotificationResponse(
 
   /** 対象（投稿・コメント）。本文は先頭の30文字（超えたら「…」） */
   public record Target(long id, String bodyExcerpt) {}
+
+  /**
+   * 対象の目標。画面は押したときに、達成済みなら目標一覧の「達成済み」のタブを開く
+   *
+   * @param achieved 達成済みか（くり返しの目標は、週・月ごとに達成するので false）
+   */
+  public record GoalTarget(long id, String name, boolean achieved) {}
 
   /**
    * @param iconUrlOf アイコンの S3 のキーから、署名付き URL を作る（なければ null）
@@ -61,6 +66,8 @@ public record NotificationResponse(
         row.commentId() == null
             ? null
             : new Target(row.commentId(), Excerpt.of(row.commentBody(), EXCERPT_LENGTH)),
-        null);
+        row.goalId() == null
+            ? null
+            : new GoalTarget(row.goalId(), row.goalName(), row.goalAchieved()));
   }
 }

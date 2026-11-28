@@ -1025,6 +1025,39 @@ class GoalIntegrationTest {
     }
   }
 
+  /** 通知一覧（A-120）の目標。名前と、達成済みか（画面は押したときに S-23 のどちらのタブを開くかに使う） */
+  @Nested
+  class 通知一覧の目標_A120 {
+
+    @Test
+    void 応援と達成の通知に_目標の名前と達成済みかを付ける() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      long recurring = idOf(create(me, frequency("week", 4)));
+      long bench = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      cheer(sato, recurring);
+      await()
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> assertThat(cheerNotifications(me, sato, recurring)).isEqualTo(1));
+      lift(me, 100);
+      goalJudge.judge(me.id(), Set.of(LocalDate.parse("2026-11-28")));
+
+      mockMvc
+          .perform(get("/api/notifications").header(HttpHeaders.AUTHORIZATION, me.bearer()))
+          .andExpect(jsonPath("$.items[0].type").value("goal_achieved"))
+          .andExpect(jsonPath("$.items[0].actor").isEmpty())
+          .andExpect(jsonPath("$.items[0].goal.id").value(bench))
+          .andExpect(jsonPath("$.items[0].goal.name").value("ベンチ 100kg"))
+          .andExpect(jsonPath("$.items[0].goal.achieved").value(true))
+          .andExpect(jsonPath("$.items[1].type").value("goal_cheer"))
+          .andExpect(jsonPath("$.items[1].actor.username").value(sato.username()))
+          .andExpect(jsonPath("$.items[1].goal.id").value(recurring))
+          .andExpect(jsonPath("$.items[1].goal.name").value("週4日トレーニング"))
+          .andExpect(jsonPath("$.items[1].goal.achieved").value(false))
+          .andExpect(jsonPath("$.items[1].workout").isEmpty());
+    }
+  }
+
   private ResultActions publicGoals(Account account, String username) throws Exception {
     return mockMvc.perform(
         get("/api/users/" + username + "/goals")

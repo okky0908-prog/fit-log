@@ -9,7 +9,7 @@ import { addDays } from '../stats/period'
  */
 
 /** 期間・期限（「毎週」「毎月」「〜2026/12/31」「期限なし」） */
-export function goalTerm(goal: Goal): string {
+export function goalTerm(goal: Pick<Goal, 'period' | 'deadline'>): string {
   if (goal.period !== null) {
     return goal.period === 'week' ? '毎週' : '毎月'
   }

@@ -277,7 +277,8 @@ export interface NotificationItem {
   /** 対象の投稿。bodyExcerpt は先頭の30文字（超えたら「…」） */
   workout: { id: number; bodyExcerpt: string } | null
   comment: { id: number; bodyExcerpt: string } | null
-  goal: { id: number; title: string } | null
+  /** 対象の目標（目標の達成・応援）。achieved は達成済みか（くり返しの目標は false） */
+  goal: { id: number; name: string; achieved: boolean } | null
 }
 
 /** 一覧の1ページ（docs/api.md「ページング」） */
@@ -463,6 +464,30 @@ export interface Goal {
   history: { achievedPeriods: number; totalPeriods: number } | null
   /** 体重の目標の開始時と今の体重。それ以外・記録がないときは null */
   bodyWeight: { startKg: number; startRecordedOn: string; currentKg: number } | null
+}
+
+/**
+ * A-84 他人（自分）の公開した目標（docs/api.md「PublicGoal」）。もとになった記録の値・履歴・体重は入らない
+ */
+export interface PublicGoal {
+  id: number
+  goalType: GoalType
+  name: string
+  period: 'week' | 'month' | null
+  metric: 'volume' | 'duration' | 'distance' | null
+  targetValue: number
+  deadline: string | null
+  achievedOn: string | null
+  /** 0〜100 の整数 */
+  rate: number
+  cheerCount: number
+  cheeredByMe: boolean
+}
+
+/** A-116・A-117 応援したあとの状態 */
+export interface CheerState {
+  cheerCount: number
+  cheeredByMe: boolean
 }
 
 /** A-115 くり返しの目標の達成の履歴 */

@@ -69,6 +69,10 @@ export async function mockApiClient(importOriginal: () => Promise<typeof api>) {
     deleteGoal: vi.fn<typeof actual.deleteGoal>(),
     fetchGoalAchievements: vi.fn<typeof actual.fetchGoalAchievements>(),
     fetchGoal: vi.fn<typeof actual.fetchGoal>(),
+    // プロフィールは多くの画面のテストで開くので、公開した目標の既定は「0件」にしておく
+    fetchPublicGoals: vi.fn<typeof actual.fetchPublicGoals>(async () => []),
+    cheerGoal: vi.fn<typeof actual.cheerGoal>(),
+    uncheerGoal: vi.fn<typeof actual.uncheerGoal>(),
     createGoal: vi.fn<typeof actual.createGoal>(),
     updateGoal: vi.fn<typeof actual.updateGoal>(),
   }
