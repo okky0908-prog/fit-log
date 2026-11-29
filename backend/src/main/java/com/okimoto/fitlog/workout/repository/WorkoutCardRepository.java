@@ -1,16 +1,20 @@
 package com.okimoto.fitlog.workout.repository;
 
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
+import static com.okimoto.fitlog.jooq.Tables.HASHTAGS;
 import static com.okimoto.fitlog.jooq.Tables.USERS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_EXERCISES;
+import static com.okimoto.fitlog.jooq.Tables.WORKOUT_HASHTAGS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_IMAGES;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_SETS;
 import static org.jooq.impl.DSL.arrayAgg;
 import static org.jooq.impl.DSL.arrayGet;
 import static org.jooq.impl.DSL.count;
+import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.lower;
 import static org.jooq.impl.DSL.max;
 import static org.jooq.impl.DSL.min;
 import static org.jooq.impl.DSL.multiset;
@@ -18,6 +22,7 @@ import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.selectCount;
+import static org.jooq.impl.DSL.selectOne;
 import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
 
@@ -26,6 +31,7 @@ import com.okimoto.fitlog.workout.calc.ExerciseAggregate;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -96,6 +102,56 @@ public class WorkoutCardRepository {
         afterCursor.and(WORKOUTS.USER_ID.eq(owner)),
         List.of(WORKOUTS.PERFORMED_ON.desc(), WORKOUTS.CREATED_AT.desc(), WORKOUTS.ID.desc()),
         limit);
+  }
+
+  /**
+   * 投稿の検索（A-54）。指定した条件をすべて満たす、見てよい記録を、投稿日時の新しい順（同じなら ID の大きい順）に。
+   *
+   * @param keyword ひとことに含まれる語（大文字・小文字を区別しない。% _ \ は普通の文字）。なければ null
+   * @param hashtag 正規化したハッシュタグの名前。なければ null
+   * @param exerciseId 含む種目。なければ null
+   * @param after この位置より後から返す。最初のページは null
+   */
+  public List<WorkoutCardRow> search(
+      long me, String keyword, String hashtag, Long exerciseId, Cursor.Position after, int limit) {
+    Condition condition =
+        after == null
+            ? noCondition()
+            : row(WORKOUTS.CREATED_AT, WORKOUTS.ID).lt(after.createdAt(), after.id());
+    if (keyword != null) {
+      // pg_bigm の索引（LOWER(body)）を使うため、ILIKE ではなく LOWER(...) LIKE で探す（docs/database.md「日本語の部分一致検索」）
+      condition =
+          condition.and(
+              lower(WORKOUTS.BODY)
+                  .like("%" + escapeLike(keyword.toLowerCase(Locale.ROOT)) + "%", '\\'));
+    }
+    if (hashtag != null) {
+      condition =
+          condition.and(
+              exists(
+                  selectOne()
+                      .from(WORKOUT_HASHTAGS)
+                      .join(HASHTAGS)
+                      .on(HASHTAGS.ID.eq(WORKOUT_HASHTAGS.HASHTAG_ID))
+                      .where(WORKOUT_HASHTAGS.WORKOUT_ID.eq(WORKOUTS.ID))
+                      .and(HASHTAGS.NAME.eq(hashtag))));
+    }
+    if (exerciseId != null) {
+      condition =
+          condition.and(
+              exists(
+                  selectOne()
+                      .from(WORKOUT_EXERCISES)
+                      .where(WORKOUT_EXERCISES.WORKOUT_ID.eq(WORKOUTS.ID))
+                      .and(WORKOUT_EXERCISES.EXERCISE_ID.eq(exerciseId))));
+    }
+    return fetchVisible(
+        me, condition, List.of(WORKOUTS.CREATED_AT.desc(), WORKOUTS.ID.desc()), limit);
+  }
+
+  /** LIKE の特別な文字（\ % _）を、\ を付けて普通の文字にする */
+  private static String escapeLike(String text) {
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   /** その日の自分の記録（A-93）。投稿日時の古い順（同じなら ID の小さい順）に、すべて返す（1日の記録は少ないので、件数で区切らない）。自分の記録は公開範囲に関係なく見られる */
