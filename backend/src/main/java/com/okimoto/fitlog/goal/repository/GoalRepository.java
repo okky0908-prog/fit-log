@@ -443,6 +443,25 @@ public class GoalRepository {
     return dsl.deleteFrom(GOALS).where(GOALS.ID.eq(id)).and(GOALS.USER_ID.eq(userId)).execute() > 0;
   }
 
+  /**
+   * 毎週の頻度の目標のうち、最初に作ったもの（ホームの「今週のひとこと」。A-97）。
+   *
+   * @return 目標・名前・目標の日数。なければ空
+   */
+  public Optional<WeeklyFrequencyGoal> findFirstWeeklyFrequency(long userId) {
+    return dsl.select(GOALS.ID, GOALS.NAME, GOALS.TARGET_VALUE)
+        .from(GOALS)
+        .where(GOALS.USER_ID.eq(userId))
+        .and(GOALS.GOAL_TYPE.eq("frequency"))
+        .and(GOALS.PERIOD.eq("week"))
+        .orderBy(GOALS.CREATED_AT, GOALS.ID)
+        .limit(1)
+        .fetchOptional(Records.mapping(WeeklyFrequencyGoal::new));
+  }
+
+  /** 毎週の頻度の目標（A-97）。targetValue は日数 */
+  public record WeeklyFrequencyGoal(long id, String name, BigDecimal targetValue) {}
+
   /** 達成済み以外の目標の数（10件の上限。数える前に users の行をロックしておく）。くり返しの目標は達成済みにならないので、ずっと数に入る */
   public int countActive(long userId) {
     return dsl.fetchCount(GOALS, GOALS.USER_ID.eq(userId).and(GOALS.ACHIEVED_ON.isNull()));

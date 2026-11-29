@@ -1,6 +1,7 @@
 package com.okimoto.fitlog.stats;
 
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
+import static com.okimoto.fitlog.jooq.Tables.GOALS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
@@ -610,6 +611,98 @@ class StatsIntegrationTest {
 
   private WorkoutFixture.Builder save(Account account, String performedOn) {
     return workouts.of(account.id()).performedOn(LocalDate.parse(performedOn));
+  }
+
+  /** A-97 今週のひとこと（ホーム）。今週（日本時間の月〜日）の日数と、毎週の頻度の目標のうち最初に作ったもの */
+  @Nested
+  class 今週のひとこと_A97 {
+
+    @Test
+    void 今週の記録した日を重ねずに数え_目標がなければnull() throws Exception {
+      Account me = accounts.signup();
+      Account sato = accounts.signup();
+      save(me, "2026-11-09").save();
+      save(me, "2026-11-09").save();
+      // 自分のみの記録も入る
+      save(me, "2026-11-11").visibility("private").save();
+      // 前の週の日曜・次の週の月曜・他人の記録は入らない
+      save(me, "2026-11-08").save();
+      save(me, "2026-11-16").save();
+      save(sato, "2026-11-10").save();
+      // 他人の目標は入らない
+      goal(sato, "frequency", "week", 4);
+
+      thisWeek(me)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.trainingDays").value(2))
+          .andExpect(jsonPath("$.frequencyGoal").value(nullValue()));
+    }
+
+    @Test
+    void 毎週の頻度の目標のうち最初に作ったものの達成率() throws Exception {
+      Account me = accounts.signup();
+      goal(me, "frequency", "month", 12);
+      goal(me, "volume", "week", 60);
+      long first = goal(me, "frequency", "week", 4);
+      goal(me, "frequency", "week", 2);
+      save(me, "2026-11-09").save();
+      save(me, "2026-11-10").save();
+      save(me, "2026-11-11").save();
+
+      thisWeek(me)
+          .andExpect(jsonPath("$.trainingDays").value(3))
+          .andExpect(jsonPath("$.frequencyGoal.goalId").value(first))
+          .andExpect(jsonPath("$.frequencyGoal.name").value("週4日トレーニング"))
+          .andExpect(jsonPath("$.frequencyGoal.targetValue").value(4))
+          .andExpect(jsonPath("$.frequencyGoal.rate").value(75));
+    }
+
+    @Test
+    void 目標の日数を超えても達成率は100() throws Exception {
+      Account me = accounts.signup();
+      goal(me, "frequency", "week", 2);
+      save(me, "2026-11-09").save();
+      save(me, "2026-11-10").save();
+      save(me, "2026-11-11").save();
+
+      thisWeek(me).andExpect(jsonPath("$.frequencyGoal.rate").value(100));
+    }
+
+    @Test
+    void 日曜の終わりまでは前の週で_月曜の0時から次の週_ログインしていなければ401() throws Exception {
+      // 日本時間 2026-11-15（日）23:59:59。ログインの期限も時計で決まるので、時計を動かしてから登録する
+      CLOCK.set(Instant.parse("2026-11-15T14:59:59Z"));
+      Account me = accounts.signup();
+      save(me, "2026-11-15").save();
+      thisWeek(me).andExpect(jsonPath("$.trainingDays").value(1));
+
+      // 日本時間 2026-11-16（月）00:00:00
+      CLOCK.set(Instant.parse("2026-11-15T15:00:00Z"));
+      thisWeek(me).andExpect(jsonPath("$.trainingDays").value(0));
+      mockMvc.perform(get("/api/stats/this-week")).andExpect(status().isUnauthorized());
+    }
+  }
+
+  private long goal(Account account, String goalType, String period, int target) {
+    return dsl.insertInto(GOALS)
+        .set(GOALS.USER_ID, account.id())
+        .set(GOALS.GOAL_TYPE, goalType)
+        .set(GOALS.NAME, "週" + target + "日トレーニング")
+        .set(GOALS.PERIOD, period)
+        .set(GOALS.METRIC, "volume".equals(goalType) ? "duration" : null)
+        .set(GOALS.TARGET_VALUE, BigDecimal.valueOf(target))
+        .set(GOALS.STARTED_ON, LocalDate.parse("2026-11-01"))
+        .set(GOALS.VISIBILITY, "private")
+        .set(GOALS.CREATED_AT, OffsetDateTime.now(CLOCK))
+        .set(GOALS.UPDATED_AT, OffsetDateTime.now(CLOCK))
+        .returning(GOALS.ID)
+        .fetchSingle()
+        .getId();
+  }
+
+  private ResultActions thisWeek(Account account) throws Exception {
+    return mockMvc.perform(
+        get("/api/stats/this-week").header(HttpHeaders.AUTHORIZATION, account.bearer()));
   }
 
   private ResultActions weekly(Account account, String query) throws Exception {

@@ -187,6 +187,35 @@ public class StatsController {
             .toList());
   }
 
+  /**
+   * A-97 の応答。
+   *
+   * @param trainingDays 今週の、記録した日の数
+   * @param frequencyGoal 毎週の頻度の目標のうち最初に作ったもの。なければ null
+   */
+  public record ThisWeekResponse(int trainingDays, FrequencyGoal frequencyGoal) {}
+
+  /**
+   * 毎週の頻度の目標と、今週の達成率。
+   *
+   * @param targetValue 目標の日数
+   * @param rate 0〜100 の整数（切り捨て）
+   */
+  public record FrequencyGoal(long goalId, String name, int targetValue, int rate) {}
+
+  /** A-97 今週のひとこと（ホーム）。今週（日本時間の月〜日）の日数と、毎週の頻度の目標の達成率 */
+  @GetMapping("/this-week")
+  public ThisWeekResponse thisWeek(@AuthenticationPrincipal AuthenticatedUser user) {
+    StatsService.ThisWeek week = statsService.thisWeek(user.id());
+    var goal = week.frequencyGoal();
+    return new ThisWeekResponse(
+        week.trainingDays(),
+        goal == null
+            ? null
+            : new FrequencyGoal(
+                goal.id(), goal.name(), goal.targetValue().intValueExact(), week.rate()));
+  }
+
   /** A-90 週間の集計。date は週の中のどの日でもよい（YYYY-MM-DD）。なければ今週 */
   @GetMapping("/weekly")
   public WeeklyResponse weekly(

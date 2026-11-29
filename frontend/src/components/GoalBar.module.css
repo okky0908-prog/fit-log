@@ -1,0 +1,26 @@
+/* 達成率のバー（<progress>）。ブラウザごとの見た目をそろえる（目標一覧の GoalCard と同じ見た目） */
+.bar {
+  width: 100%;
+  min-width: 0;
+  height: 10px;
+  border: none;
+  border-radius: 5px;
+  background: var(--color-background);
+  overflow: hidden;
+  appearance: none;
+}
+
+.bar::-webkit-progress-bar {
+  border-radius: 5px;
+  background: var(--color-background);
+}
+
+.bar::-webkit-progress-value {
+  border-radius: 5px;
+  background: var(--color-primary);
+}
+
+.bar::-moz-progress-bar {
+  border-radius: 5px;
+  background: var(--color-primary);
+}

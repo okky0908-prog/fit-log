@@ -1,0 +1,91 @@
+.card {
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.all {
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.all:hover {
+  text-decoration: underline;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 名前・バー・値・% 。狭い画面では、名前の下にバーと値を並べる */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'name name name'
+    'bar value rate';
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.row > progress {
+  grid-area: bar;
+}
+
+.row:hover .name {
+  text-decoration: underline;
+}
+
+.name {
+  grid-area: name;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  grid-area: value;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.rate {
+  grid-area: rate;
+}
+
+@media (min-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto auto;
+    grid-template-areas: 'name bar value rate';
+  }
+}
+
+.empty {
+  padding: 8px 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0 0 8px;
+}
