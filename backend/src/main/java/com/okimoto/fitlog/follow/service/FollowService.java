@@ -29,7 +29,7 @@ public class FollowService {
   static final String FOLLOW_REQUEST = "follow_request";
 
   /** 一覧の1ページの件数 */
-  static final int PAGE_SIZE = 20;
+  public static final int PAGE_SIZE = 20;
 
   /** リクエストが承認された通知の種類 */
   static final String FOLLOW_ACCEPTED = "follow_accepted";

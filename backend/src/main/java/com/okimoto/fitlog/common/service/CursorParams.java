@@ -24,6 +24,11 @@ public final class CursorParams {
     return cursor == null ? null : Cursor.decodeDated(cursor).orElseThrow(CursorParams::invalid);
   }
 
+  /** 一致の度合いつきのカーソル（ユーザー検索）。最初のページ（cursor なし）は null */
+  public static Cursor.RankedPosition rankedPosition(String cursor) {
+    return cursor == null ? null : Cursor.decodeRanked(cursor).orElseThrow(CursorParams::invalid);
+  }
+
   /** 日付だけのカーソル。最初のページ（cursor なし）は null */
   public static LocalDate date(String cursor) {
     return cursor == null ? null : Cursor.decodeDate(cursor).orElseThrow(CursorParams::invalid);
