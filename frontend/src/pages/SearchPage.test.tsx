@@ -108,7 +108,8 @@ describe('投稿の検索', () => {
     await userEvent.type(await screen.findByRole('searchbox', { name: 'キーワード' }), '脚')
 
     await waitFor(() => expect(router.state.location.search).toBe(`?q=${encodeURIComponent('脚')}`))
-    expect(api.searchWorkouts).toHaveBeenCalledWith({ q: '脚' }, undefined)
+    // 通信は画面を描いたあとに始まるので、URL が変わった時点ではまだ呼ばれていないことがある
+    await waitFor(() => expect(api.searchWorkouts).toHaveBeenCalledWith({ q: '脚' }, undefined))
     expect(await screen.findByRole('article', { name: '佐藤花子の記録' })).toHaveTextContent(
       '脚の日',
     )
@@ -237,7 +238,7 @@ describe('ユーザー検索', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'フォローする' }))
 
-    expect(api.followUser).toHaveBeenCalledWith('yamada')
+    await waitFor(() => expect(api.followUser).toHaveBeenCalledWith('yamada'))
     expect(await screen.findByRole('button', { name: 'フォロー中' })).toBeInTheDocument()
   })
 
