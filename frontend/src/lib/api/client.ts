@@ -370,6 +370,32 @@ export function fetchNotifications(cursor?: string): Promise<Page<NotificationIt
   return apiFetch(`/api/notifications${cursorQuery(cursor)}`, { auth: true })
 }
 
+/** A-74 自分へのフォローのリクエスト一覧（リクエストした新しい順に20件ずつ） */
+export function fetchFollowRequests(cursor?: string): Promise<Page<UserListItem>> {
+  return apiFetch(`/api/follow-requests${cursorQuery(cursor)}`, { auth: true })
+}
+
+/** A-75 リクエストの承認。リクエストがなければ 404（FOLLOW_REQUEST_NOT_FOUND） */
+export function approveFollowRequest(username: string): Promise<void> {
+  return apiFetch(`/api/follow-requests/${encodeURIComponent(username)}/approve`, {
+    method: 'POST',
+    auth: true,
+  })
+}
+
+/** A-76 リクエストの拒否。リクエストがなければ 404（FOLLOW_REQUEST_NOT_FOUND） */
+export function rejectFollowRequest(username: string): Promise<void> {
+  return apiFetch(`/api/follow-requests/${encodeURIComponent(username)}`, {
+    method: 'DELETE',
+    auth: true,
+  })
+}
+
+/** A-13 設定の変更（今は鍵アカウントだけ。単位は段階 5）。送った項目だけを変え、変えたあとの Me を返す */
+export function updateSettings(input: { isPrivate?: boolean }): Promise<Me> {
+  return apiFetch('/api/account/settings', { method: 'PATCH', body: input, auth: true })
+}
+
 /** A-121 未読の数と、フォローのリクエストの数 */
 export function fetchUnreadCount(): Promise<UnreadCount> {
   return apiFetch('/api/notifications/unread-count', { auth: true })

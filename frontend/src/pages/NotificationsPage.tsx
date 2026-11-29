@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/Avatar'
+import { FollowRequestActions, type FollowRequestResult } from '../components/FollowRequestActions'
 import { LoadMore } from '../components/LoadMore'
 import { errorMessage, fetchNotifications, markNotificationsRead } from '../lib/api/client'
 import type { NotificationItem } from '../lib/api/types'
@@ -16,7 +17,7 @@ import styles from './NotificationsPage.module.css'
  * S-30 通知一覧（docs/screens.md）。新しい順に20件ずつ、下までスクロールで続きを読み込む（「さらに表示」でも読み込める）。
  * 開いたら、表示した未読の通知を既読にする。未読の ● は画面を離れるまで残す（どれが新しかったか分かるように）。
  *
- * フォローのリクエストの通知の「承認」「拒否」は、フォローを作るとき（docs/test-plan.md 8.2 の 11）に足す
+ * フォローのリクエストの通知には、その場で「承認」「拒否」を出す（S-43 と同じ部品）
  */
 export function NotificationsPage() {
   const query = useInfiniteQuery({
@@ -111,11 +112,37 @@ function NotificationRow({ item, now }: { item: NotificationItem; now: Date }) {
       </span>
     </>
   )
-  return link ? (
+  const row = link ? (
     <Link to={link} className={styles.row}>
       {content}
     </Link>
   ) : (
     <div className={styles.row}>{content}</div>
+  )
+  // フォローのリクエストには、その場で「承認」「拒否」を出す（行のリンクの中にボタンは置けないので、行の下に並べる）
+  if (item.type !== 'follow_request' || !item.actor) {
+    return row
+  }
+  return (
+    <>
+      {row}
+      <RequestActions username={item.actor.username} displayName={item.actor.displayName} />
+    </>
+  )
+}
+
+/** 通知の行の下の「承認」「拒否」。終わったら、ボタンの代わりに結果を出す */
+function RequestActions({ username, displayName }: { username: string; displayName: string }) {
+  const [result, setResult] = useState<FollowRequestResult | null>(null)
+  return (
+    <div className={styles.requestActions}>
+      {result === null ? (
+        <FollowRequestActions username={username} displayName={displayName} onDone={setResult} />
+      ) : result === 'approved' ? (
+        <p className={styles.requestResult}>承認しました</p>
+      ) : result === 'rejected' ? (
+        <p className={styles.requestResult}>拒否しました</p>
+      ) : null}
+    </div>
   )
 }

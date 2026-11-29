@@ -42,6 +42,8 @@ beforeEach(() => {
   vi.mocked(api.fetchNotifications).mockReset()
   vi.mocked(api.markNotificationsRead).mockReset()
   vi.mocked(api.markNotificationsRead).mockResolvedValue(undefined)
+  vi.mocked(api.approveFollowRequest).mockReset()
+  vi.mocked(api.rejectFollowRequest).mockReset()
   startAs(ME)
 })
 
@@ -177,4 +179,55 @@ test('続きは「さらに表示」で読み込み、続きの未読も既読�
   expect(api.fetchNotifications).toHaveBeenLastCalledWith('next-1')
   await waitFor(() => expect(api.markNotificationsRead).toHaveBeenLastCalledWith([2]))
   expect(screen.queryByRole('button', { name: 'さらに表示' })).not.toBeInTheDocument()
+})
+
+describe('フォローのリクエストの通知', () => {
+  const REQUEST = item({ id: 5, type: 'follow_request' })
+
+  test('その場で承認でき、ボタンの代わりに「承認しました」を出す', async () => {
+    vi.mocked(api.fetchNotifications).mockResolvedValue({
+      items: [REQUEST],
+      nextCursor: null,
+      hasNext: false,
+    })
+    vi.mocked(api.approveFollowRequest).mockResolvedValue(undefined)
+    renderApp('/notifications')
+
+    expect(
+      await screen.findByText('佐藤花子さんからフォローのリクエストが届きました'),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '佐藤花子さんを承認' }))
+
+    expect(api.approveFollowRequest).toHaveBeenCalledWith('sato')
+    expect(await screen.findByText('承認しました')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '佐藤花子さんを拒否' })).not.toBeInTheDocument()
+  })
+
+  test('拒否は確認してから行い、「拒否しました」を出す', async () => {
+    vi.mocked(api.fetchNotifications).mockResolvedValue({
+      items: [REQUEST],
+      nextCursor: null,
+      hasNext: false,
+    })
+    vi.mocked(api.rejectFollowRequest).mockResolvedValue(undefined)
+    renderApp('/notifications')
+
+    await userEvent.click(await screen.findByRole('button', { name: '佐藤花子さんを拒否' }))
+    await userEvent.click(screen.getByRole('button', { name: '拒否する' }))
+
+    expect(api.rejectFollowRequest).toHaveBeenCalledWith('sato')
+    expect(await screen.findByText('拒否しました')).toBeInTheDocument()
+  })
+
+  test('ほかの種類の通知には、承認・拒否を出さない', async () => {
+    vi.mocked(api.fetchNotifications).mockResolvedValue({
+      items: [FOLLOW],
+      nextCursor: null,
+      hasNext: false,
+    })
+    renderApp('/notifications')
+
+    expect(await screen.findByText(/フォローしました/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /承認/ })).not.toBeInTheDocument()
+  })
 })

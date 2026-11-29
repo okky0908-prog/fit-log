@@ -132,12 +132,27 @@
   background: none;
   font: inherit;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .menu a:hover,
 .menu button:hover {
   background: var(--color-background);
+}
+
+/* メニューの「フォローのリクエスト」の数。🔔 の数と同じ見た目（文字は白、背景は赤） */
+.menuCount {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }
 
 .main {

@@ -1,0 +1,12 @@
+.actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+/* 一覧の行に並べるので、ふつうのボタンより小さくする */
+.actions > button {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
