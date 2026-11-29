@@ -1,6 +1,9 @@
 package com.okimoto.fitlog.stats.service;
 
 import com.okimoto.fitlog.common.calc.JapanTime;
+import com.okimoto.fitlog.goal.calc.GoalProgressRules;
+import com.okimoto.fitlog.goal.repository.GoalRepository;
+import com.okimoto.fitlog.goal.repository.GoalRepository.WeeklyFrequencyGoal;
 import com.okimoto.fitlog.stats.calc.DayTotal;
 import com.okimoto.fitlog.stats.calc.RunningRules;
 import com.okimoto.fitlog.stats.calc.RunningRules.MonthDistance;
@@ -18,6 +21,7 @@ import com.okimoto.fitlog.workout.calc.PersonalBest;
 import com.okimoto.fitlog.workout.repository.PersonalBestRepository;
 import com.okimoto.fitlog.workout.repository.WorkoutCardRepository;
 import com.okimoto.fitlog.workout.repository.WorkoutCardRow;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -27,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 週間・月間の集計（F-80・F-81、docs/api.md
- * A-90・A-91）、カレンダー（F-82、A-92・A-93）、ランニングの集計（F-83、A-94）。本人の記録だけを、公開範囲に関係なく集計する。
+ * A-90・A-91）、カレンダー（F-82、A-92・A-93）、ランニングの集計（F-83、A-94）、今週のひとこと（A-97）。本人の記録だけを、公開範囲に関係なく集計する。
  *
  * <p>消費カロリーの合計（F-86）は段階 5 で足す
  */
@@ -38,6 +42,7 @@ public class StatsService {
   private final RunningRepository runningRepository;
   private final WorkoutCardRepository workoutCardRepository;
   private final PersonalBestRepository personalBestRepository;
+  private final GoalRepository goalRepository;
   private final Clock clock;
 
   public StatsService(
@@ -45,12 +50,34 @@ public class StatsService {
       RunningRepository runningRepository,
       WorkoutCardRepository workoutCardRepository,
       PersonalBestRepository personalBestRepository,
+      GoalRepository goalRepository,
       Clock clock) {
     this.repository = repository;
     this.runningRepository = runningRepository;
     this.workoutCardRepository = workoutCardRepository;
     this.personalBestRepository = personalBestRepository;
+    this.goalRepository = goalRepository;
     this.clock = clock;
+  }
+
+  /**
+   * 今週のひとこと。
+   *
+   * @param trainingDays 今週（日本時間の月〜日）の、記録した日の数
+   * @param frequencyGoal 毎週の頻度の目標のうち最初に作ったもの。なければ null
+   * @param rate その目標の達成率（0〜100）。目標がなければ 0
+   */
+  public record ThisWeek(int trainingDays, WeeklyFrequencyGoal frequencyGoal, int rate) {}
+
+  /** A-97 今週のひとこと（ホームを開くたびに呼ぶので、週間の集計より軽くする）。日数の数え方は、頻度の目標の達成率と同じ（記録した日を重ねずに数える） */
+  @Transactional(readOnly = true)
+  public ThisWeek thisWeek(long me) {
+    int days = repository.recordedDates(me, StatsRules.week(JapanTime.today(clock))).size();
+    WeeklyFrequencyGoal goal = goalRepository.findFirstWeeklyFrequency(me).orElse(null);
+    return new ThisWeek(
+        days,
+        goal,
+        goal == null ? 0 : GoalProgressRules.rate(BigDecimal.valueOf(days), goal.targetValue()));
   }
 
   /**

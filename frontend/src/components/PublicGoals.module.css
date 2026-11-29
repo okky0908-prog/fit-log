@@ -61,32 +61,6 @@
   gap: 8px;
 }
 
-/* 達成率のバー（<progress>）。目標一覧（GoalCard）と同じ見た目 */
-.bar {
-  width: 100%;
-  height: 10px;
-  border: none;
-  border-radius: 5px;
-  background: var(--color-background);
-  overflow: hidden;
-  appearance: none;
-}
-
-.bar::-webkit-progress-bar {
-  border-radius: 5px;
-  background: var(--color-background);
-}
-
-.bar::-webkit-progress-value {
-  border-radius: 5px;
-  background: var(--color-primary);
-}
-
-.bar::-moz-progress-bar {
-  border-radius: 5px;
-  background: var(--color-primary);
-}
-
 .cheer,
 .cheered {
   padding: 4px 10px;

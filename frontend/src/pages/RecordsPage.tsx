@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { GoalsSummary } from '../components/GoalsSummary'
 import { PeriodSwitch } from '../components/PeriodSwitch'
 import { RecordsCalendar } from '../components/RecordsCalendar'
 import { StatsChart } from '../components/StatsChart'
@@ -66,7 +67,7 @@ interface PeriodStats {
  *
  * カレンダーの月と記録を出す日は `?cal=`・`?day=` に入れる（週間・月間の期間とは別に動かせる）。
  *
- * 消費カロリー（段階 5）、目標（段階 3）は、それぞれの段階で足す
+ * 集計とカレンダーの間に目標の欄（達成済み以外を最大3件）を出す。消費カロリーは段階 5 で足す
  */
 export function RecordsPage({ kind }: { kind: RecordsKind }) {
   const { user } = useAuth()
@@ -162,7 +163,12 @@ export function RecordsPage({ kind }: { kind: RecordsKind }) {
           />
         )}
       </div>
-      {hasAny.data !== false && <CalendarSection kind={kind} params={searchParams} today={today} />}
+      {hasAny.data !== false && (
+        <>
+          <GoalsSummary units={units} />
+          <CalendarSection kind={kind} params={searchParams} today={today} />
+        </>
+      )}
     </>
   )
 }

@@ -19,6 +19,7 @@ import type {
   UnreadCount,
   FollowStatus,
   Profile,
+  ThisWeek,
   PublicGoal,
   UserListItem,
   WeeklyStats,
@@ -527,6 +528,11 @@ export function fetchGoals(status: 'active' | 'achieved'): Promise<Goal[]> {
 /** A-114 目標の削除（応援・達成の記録・通知も消える）。他人の目標・ない目標は 404（GOAL_NOT_FOUND） */
 export function deleteGoal(id: number): Promise<void> {
   return apiFetch(`/api/goals/${id}`, { method: 'DELETE', auth: true })
+}
+
+/** A-97 今週のひとこと（今週の日数と、毎週の頻度の目標の達成率） */
+export function fetchThisWeek(): Promise<ThisWeek> {
+  return apiFetch('/api/stats/this-week', { auth: true })
 }
 
 /** A-84 そのユーザーの公開した目標（見てよいものだけ。進行中のあとに達成済みが最大10件） */

@@ -490,6 +490,14 @@ export interface CheerState {
   cheeredByMe: boolean
 }
 
+/** A-97 今週のひとこと（ホーム） */
+export interface ThisWeek {
+  /** 今週（日本時間の月〜日）の、記録した日の数 */
+  trainingDays: number
+  /** 毎週の頻度の目標のうち最初に作ったもの。rate は 0〜100 の整数。なければ null */
+  frequencyGoal: { goalId: number; name: string; targetValue: number; rate: number } | null
+}
+
 /** A-115 くり返しの目標の達成の履歴 */
 export interface GoalAchievements {
   /** 達成した期間（新しい順） */

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../lib/api/client'
-import type { MonthlyStats, StatsSummary, WeeklyStats, WorkoutCard } from '../lib/api/types'
+import type { Goal, MonthlyStats, StatsSummary, WeeklyStats, WorkoutCard } from '../lib/api/types'
 import { ME, renderApp, startAs } from '../test/helpers'
 
 vi.mock('../lib/api/client', (original) =>
@@ -15,7 +15,7 @@ vi.mock('../components/StatsBarChart', () => ({
 
 // 通信の関数が呼ばれたかは waitFor で待って確かめる（通信は画面を描いたあとに始まるので、遅い CI では文字が出た時点でまだ呼ばれていない）
 
-// S-20 記録（ダッシュボード）の週間・月間（docs/screens.md）。カレンダーは 2-4、目標は段階 3、消費カロリーは段階 5 で足す
+// S-20 記録（ダッシュボード）の週間・月間（docs/screens.md）。消費カロリーは段階 5 で足す
 
 /** 日本時間 2026-11-12（木） */
 const NOW = new Date('2026-11-12T10:00:00+09:00')
@@ -135,6 +135,8 @@ beforeEach(() => {
     date === '2026-11-04' ? [DAY_CARD] : [],
   )
   vi.mocked(api.likeWorkout).mockReset()
+  vi.mocked(api.fetchGoals).mockReset()
+  vi.mocked(api.fetchGoals).mockResolvedValue([])
   vi.mocked(api.fetchUserWorkouts).mockResolvedValue({
     items: [SOME_WORKOUT],
     nextCursor: null,
@@ -427,3 +429,81 @@ function rows(region: HTMLElement): string[][] {
         .map((cell) => cell.textContent ?? ''),
     )
 }
+
+describe('目標', () => {
+  function goal(id: number, name: string, values: Partial<Goal> = {}): Goal {
+    return {
+      id,
+      goalType: 'frequency',
+      name,
+      period: 'week',
+      metric: null,
+      targetValue: 4,
+      exercise: null,
+      bodyPart: null,
+      startedOn: '2026-11-01',
+      deadline: null,
+      achievedOn: null,
+      expired: false,
+      visibility: 'private',
+      cheerCount: 0,
+      progress: { periodStart: '2026-11-09', current: 3, rate: 75 },
+      history: null,
+      bodyWeight: null,
+      ...values,
+    }
+  }
+
+  test('進行中の目標を最大3件（一覧の順のまま）と「すべて見る」。押すと目標一覧へ', async () => {
+    vi.mocked(api.fetchGoals).mockResolvedValue([
+      goal(1, '週4日トレーニング'),
+      goal(2, 'ベンチプレス 100kg', {
+        goalType: 'weight',
+        period: null,
+        targetValue: 100,
+        progress: { periodStart: null, current: 95, rate: 95 },
+      }),
+      goal(3, '月12日トレーニング', { period: 'month', targetValue: 12 }),
+      goal(4, '4件目'),
+    ])
+    const { router } = renderApp('/records')
+
+    const section = await screen.findByRole('region', { name: '目標' })
+    await waitFor(() => expect(api.fetchGoals).toHaveBeenCalledWith('active'))
+    const items = await within(section).findAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('週4日トレーニング')
+    expect(items[0]).toHaveTextContent('3/4日')
+    expect(items[0]).toHaveTextContent('75%')
+    expect(
+      within(items[1]).getByRole('progressbar', { name: 'ベンチプレス 100kgの達成率' }),
+    ).toHaveAttribute('value', '95')
+    expect(items[1]).toHaveTextContent('95/100kg')
+    expect(section).not.toHaveTextContent('4件目')
+
+    await userEvent.click(within(section).getByRole('link', { name: 'すべて見る ›' }))
+    expect(router.state.location.pathname).toBe('/goals')
+  })
+
+  test('目標を押しても目標一覧へ', async () => {
+    vi.mocked(api.fetchGoals).mockResolvedValue([goal(1, '週4日トレーニング')])
+    const { router } = renderApp('/records/month')
+
+    const section = await screen.findByRole('region', { name: '目標' })
+    await userEvent.click(await within(section).findByRole('link', { name: /週4日トレーニング/ }))
+    expect(router.state.location.pathname).toBe('/goals')
+  })
+
+  test('進行中の目標がなければ、作ることを勧める', async () => {
+    renderApp('/records')
+
+    const section = await screen.findByRole('region', { name: '目標' })
+    expect(
+      await within(section).findByText('目標を立てると、ここに達成率が表示されます'),
+    ).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: '＋ 目標を作る' })).toHaveAttribute(
+      'href',
+      '/goals/new',
+    )
+  })
+})

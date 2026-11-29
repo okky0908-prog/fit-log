@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, newUser, signupByApi, workoutByApi } from './support.ts'
 
-// 目標一覧（S-23）。段階 3 の 3-1。ナビゲーションから開き、進行中・達成済みの目標と達成率・これまでの達成が出ること、
+// 目標一覧（S-23）。段階 3 の 3-1。ホームの今週のひとこと（S-10）から記録の画面の目標の欄（S-20）を見て（5 で足した）、ナビゲーションから開き、進行中・達成済みの目標と達成率・これまでの達成が出ること、
 // 記録の保存の確定後の判定で達成済みになること、確認のあとに削除できること、アクセシビリティの違反がないことを確かめる
 
 async function goalByApi(request: APIRequestContext, token: string, body: object) {
@@ -45,6 +45,15 @@ test('目標の一覧で達成率を見て、達成済みに移った目標を�
   // ベンチプレス 60kg × 10回：週1日の目標と 60kg の目標を達成し、100kg の目標は 60%
   await workoutByApi(request, token, '', [{ exerciseId: 1, sets: [{ weight: 60, reps: 10 }] }])
   await login(page, user)
+
+  // ホームの今週のひとこと（A-97）：今週 1日で、週1日の目標は 100%。押すと記録の画面の目標の欄（S-20）
+  const thisWeek = page.getByRole('link', { name: /今週 1日 \/ 目標 1日/ })
+  await expect(thisWeek).toContainText('100%')
+  await expectNoA11yViolations(page)
+  await thisWeek.click()
+  const summary = page.getByRole('region', { name: '目標' })
+  await expect(summary.getByRole('link', { name: /ベンチプレス 100kg/ })).toContainText('60%')
+  await expectNoA11yViolations(page)
 
   await page.getByRole('navigation', { name: 'メイン' }).getByRole('link', { name: '目標' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '目標' })).toBeVisible()

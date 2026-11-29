@@ -60,6 +60,8 @@ beforeEach(() => {
   vi.mocked(api.deleteWorkout).mockReset()
   vi.mocked(api.likeWorkout).mockReset()
   vi.mocked(api.unlikeWorkout).mockReset()
+  vi.mocked(api.fetchThisWeek).mockReset()
+  vi.mocked(api.fetchThisWeek).mockResolvedValue({ trainingDays: 0, frequencyGoal: null })
   startAs(ME)
 })
 
@@ -428,5 +430,49 @@ describe('新しい投稿のお知らせ', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'フォロー中' }))
 
     expect(await screen.findByText('新しい記録')).toBeInTheDocument()
+  })
+})
+
+describe('今週のひとこと', () => {
+  test('今週の日数と、毎週の頻度の目標の達成率を出し、押すと記録の画面へ', async () => {
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([]))
+    vi.mocked(api.fetchNewPostCount).mockResolvedValue({ count: 0 })
+    vi.mocked(api.fetchThisWeek).mockResolvedValue({
+      trainingDays: 3,
+      frequencyGoal: { goalId: 5, name: '週4日トレーニング', targetValue: 4, rate: 75 },
+    })
+    const { router } = renderApp('/')
+
+    const link = await screen.findByRole('link', { name: /今週 3日 \/ 目標 4日/ })
+    expect(link).toHaveTextContent('75%')
+    expect(
+      within(link).getByRole('progressbar', { name: '週4日トレーニングの達成率' }),
+    ).toHaveAttribute('value', '75')
+    await userEvent.click(link)
+    expect(router.state.location.pathname).toBe('/records')
+  })
+
+  test('毎週の頻度の目標がなければ、日数だけ', async () => {
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([]))
+    vi.mocked(api.fetchNewPostCount).mockResolvedValue({ count: 0 })
+    vi.mocked(api.fetchThisWeek).mockResolvedValue({ trainingDays: 2, frequencyGoal: null })
+    renderApp('/all')
+
+    const link = await screen.findByRole('link', { name: /今週 2日/ })
+    expect(link).not.toHaveTextContent('目標')
+    expect(within(link).queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  test('読み込めなければ出さない（タイムラインはそのまま使える）', async () => {
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([]))
+    vi.mocked(api.fetchNewPostCount).mockResolvedValue({ count: 0 })
+    vi.mocked(api.fetchThisWeek).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/')
+
+    expect(
+      await screen.findByText('まだ記録がありません。最初の記録をつけてみましょう'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(api.fetchThisWeek).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /今週/ })).not.toBeInTheDocument()
   })
 })

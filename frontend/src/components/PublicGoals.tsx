@@ -4,6 +4,7 @@ import { cheerGoal, errorMessage, fetchPublicGoals, uncheerGoal } from '../lib/a
 import type { CheerState, PublicGoal } from '../lib/api/types'
 import { goalTerm } from '../lib/goal/goal'
 import { useToast } from '../lib/toast'
+import { GoalBar } from './GoalBar'
 import styles from './PublicGoals.module.css'
 
 /** はじめに出す件数。残りは「すべて見る」で出す */
@@ -68,12 +69,7 @@ function GoalRow({ goal, username, me }: { goal: PublicGoal; username: string; m
         )}
       </div>
       <div className={styles.progress}>
-        <progress
-          aria-label={`${goal.name}の達成率`}
-          max={100}
-          value={goal.rate}
-          className={styles.bar}
-        />
+        <GoalBar name={goal.name} rate={goal.rate} />
         <strong>{goal.rate}%</strong>
         {me ? (
           goal.cheerCount > 0 && <span className={styles.sub}>📣 応援 {goal.cheerCount}</span>

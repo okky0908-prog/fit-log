@@ -65,7 +65,13 @@ export async function mockApiClient(importOriginal: () => Promise<typeof api>) {
     fetchBodyRecords: vi.fn<typeof actual.fetchBodyRecords>(),
     deleteBodyRecord: vi.fn<typeof actual.deleteBodyRecord>(),
     fetchBodyTrend: vi.fn<typeof actual.fetchBodyTrend>(),
-    fetchGoals: vi.fn<typeof actual.fetchGoals>(),
+    // 記録の画面（目標の欄）は多くの画面のテストで開くので、既定は「0件」にしておく
+    fetchGoals: vi.fn<typeof actual.fetchGoals>(async () => []),
+    // ホームはどの画面のテストでも開く（保存のあとに移るなど）ので、既定は「今週 0日・目標なし」にしておく
+    fetchThisWeek: vi.fn<typeof actual.fetchThisWeek>(async () => ({
+      trainingDays: 0,
+      frequencyGoal: null,
+    })),
     deleteGoal: vi.fn<typeof actual.deleteGoal>(),
     fetchGoalAchievements: vi.fn<typeof actual.fetchGoalAchievements>(),
     fetchGoal: vi.fn<typeof actual.fetchGoal>(),

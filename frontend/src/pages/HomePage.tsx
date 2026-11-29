@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LoadMore } from '../components/LoadMore'
+import { ThisWeekLink } from '../components/ThisWeekLink'
 import { WorkoutCard } from '../components/WorkoutCard'
 import {
   errorMessage,
@@ -25,7 +26,7 @@ const TABS: { kind: TimelineKind; label: string; path: string }[] = [
  * S-10 ホーム（タイムライン。docs/screens.md）。フォロー中（`/`）と全体（`/all`）を、投稿日時の新しい順に20件ずつ出し、
  * 下までスクロールで続きを読み込む。60秒ごとに新しい投稿の件数だけを確かめ、あれば「↑ N件の新しい投稿」を出す（一覧は勝手に増やさない）。
  *
- * 今週のひとこと（自分の今週のトレーニング日数と目標の達成率）は、集計を作る段階 2 で足す
+ * タブの下に「今週のひとこと」（自分の今週のトレーニング日数と、毎週の頻度の目標の達成率）を出す
  */
 export function HomePage({ kind }: { kind: TimelineKind }) {
   const refresh = useRefreshTimeline()
@@ -58,6 +59,7 @@ export function HomePage({ kind }: { kind: TimelineKind }) {
           </Link>
         ))}
       </div>
+      <ThisWeekLink />
       <div role="tabpanel" aria-label={TABS.find((tab) => tab.kind === kind)?.label}>
         {query.error ? (
           <div className={styles.message}>
