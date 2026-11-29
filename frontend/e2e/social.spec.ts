@@ -1,6 +1,7 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import {
   expectNoA11yViolations,
+  expectNotification,
   login,
   logout,
   newUser,
@@ -10,23 +11,6 @@ import {
 
 // 段階 1 の E2E：フォローしてタイムラインに出る、ナイストレーニング・コメント・返信で相手に通知が届く
 // （docs/test-plan.md 8章、UC-40・UC-51・UC-52）。2人のユーザーを、ログインし直して切り替える
-
-/**
- * 通知は保存の確定後に別のスレッドで作るので、操作の直後にあるとは限らない。通知一覧を開き直しながら、
- * 決まった時間（5秒）まで待つ（docs/test-plan.md 8章。固定の時間で止めて待たない）
- */
-async function expectNotification(page: Page, text: string): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await page.goto('/notifications')
-        await expect(page.getByRole('heading', { level: 1, name: '通知' })).toBeVisible()
-        return page.getByText(text).count()
-      },
-      { timeout: 5_000, message: `「${text}」の通知が届くのを待つ` },
-    )
-    .toBeGreaterThan(0)
-}
 
 test('フォローすると相手の記録がタイムラインに出て、ナイストレーニング・コメント・返信で相手に通知が届く', async ({
   page,

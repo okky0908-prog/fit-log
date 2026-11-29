@@ -77,6 +77,11 @@
   font-size: 0.8125rem;
 }
 
+/* 未読の背景（--color-primary-surface）の上では、いつもの灰色だとコントラストが 4.5 に届かない（約 4.3）ので、濃くする（約 6.8） */
+.unread .time {
+  color: #4b5563;
+}
+
 .more {
   display: block;
   margin: 16px auto 0;

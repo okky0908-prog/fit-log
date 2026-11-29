@@ -1,4 +1,4 @@
-// E2E テストで共通して使うもの（ユーザーを作る・API で下準備する・ログインする・メールを読む・アクセシビリティの確認）
+// E2E テストで共通して使うもの（ユーザーを作る・API で下準備する・ログインする・メールを読む・通知を待つ・アクセシビリティの確認）
 import AxeBuilder from '@axe-core/playwright'
 import { type APIRequestContext, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -148,4 +148,27 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
     targets: v.nodes.map((node) => node.target.join(' ')),
   }))
   expect(violations).toEqual([])
+}
+
+/**
+ * 通知は保存の確定後に別のスレッドで作るので、操作の直後にあるとは限らない。通知一覧を開き直しながら、
+ * 決まった時間（5秒）まで待つ（docs/test-plan.md 8章。固定の時間で止めて待たない）。
+ *
+ * 一覧を読み終えてから数える。読み込み中に数えて開き直すと、1回目に開いたときに既読になり、
+ * 未読の見た目（背景の色）のまま確かめられなくなる
+ */
+export async function expectNotification(page: Page, text: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.goto('/notifications')
+        await expect(page.getByRole('heading', { level: 1, name: '通知' })).toBeVisible()
+        await expect(
+          page.getByRole('main').getByRole('list').or(page.getByText('通知はまだありません')),
+        ).toBeVisible()
+        return page.getByText(text).count()
+      },
+      { timeout: 5_000, message: `「${text}」の通知が届くのを待つ` },
+    )
+    .toBeGreaterThan(0)
 }

@@ -1,22 +1,15 @@
-import { expect, type Page, test } from '@playwright/test'
-import { expectNoA11yViolations, login, logout, newUser, signupByApi } from './support.ts'
+import { expect, test } from '@playwright/test'
+import {
+  expectNoA11yViolations,
+  expectNotification,
+  login,
+  logout,
+  newUser,
+  signupByApi,
+} from './support.ts'
 
 // 目標の公開と応援（S-40・S-30）。段階 3 の 4-2。公開した目標が相手のプロフィールに出て、応援すると持ち主に通知が届き、
 // 通知を押すと目標一覧が開くこと、アクセシビリティの違反がないことを確かめる（UC-42・UC-43）。2人のユーザーを、ログインし直して切り替える
-
-/** 通知は保存の確定後に別のスレッドで作るので、通知一覧を開き直しながら、決まった時間（5秒）まで待つ（social.spec.ts と同じ） */
-async function expectNotification(page: Page, text: string): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await page.goto('/notifications')
-        await expect(page.getByRole('heading', { level: 1, name: '通知' })).toBeVisible()
-        return page.getByText(text).count()
-      },
-      { timeout: 5_000, message: `「${text}」の通知が届くのを待つ` },
-    )
-    .toBeGreaterThan(0)
-}
 
 test('公開した目標を相手のプロフィールで応援すると、持ち主に通知が届き、押すと目標一覧が開く', async ({
   page,
