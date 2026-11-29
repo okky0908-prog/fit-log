@@ -110,6 +110,16 @@ describe('表示', () => {
     expect(screen.getByAltText('画像 1 / 2')).toBeInTheDocument()
   })
 
+  test('ひとことのハッシュタグはリンクにし、押すとそのハッシュタグの検索へ', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(WORKOUT)
+    const { router } = renderApp('/workouts/1')
+
+    await userEvent.click(await screen.findByRole('link', { name: '#脚トレ' }))
+
+    expect(router.state.location.pathname).toBe('/search')
+    expect(new URLSearchParams(router.state.location.search).get('tag')).toBe('脚トレ')
+  })
+
   test('ユーザーが選んだ単位（lb・マイル）で出す', async () => {
     startAs({ ...ME, weightUnit: 'lb', distanceUnit: 'mi' })
     vi.mocked(api.fetchWorkout).mockResolvedValue(WORKOUT)

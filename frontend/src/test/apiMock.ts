@@ -44,6 +44,10 @@ export async function mockApiClient(importOriginal: () => Promise<typeof api>) {
       followRequestCount: 0,
     })),
     markNotificationsRead: vi.fn<typeof actual.markNotificationsRead>(),
+    searchWorkouts: vi.fn<typeof actual.searchWorkouts>(),
+    // 検索の画面は条件がないときに呼ぶので、既定は「0個」にしておく
+    fetchMyHashtags: vi.fn<typeof actual.fetchMyHashtags>(async () => []),
+    searchUsers: vi.fn<typeof actual.searchUsers>(),
     fetchFollowRequests: vi.fn<typeof actual.fetchFollowRequests>(),
     approveFollowRequest: vi.fn<typeof actual.approveFollowRequest>(),
     rejectFollowRequest: vi.fn<typeof actual.rejectFollowRequest>(),

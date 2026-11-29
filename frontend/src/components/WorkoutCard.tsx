@@ -9,6 +9,7 @@ import { LikeButton } from './LikeButton'
 import { WorkoutHeader } from './WorkoutHeader'
 import { WorkoutImages } from './WorkoutImages'
 import styles from './WorkoutCard.module.css'
+import { BodyText } from './BodyText'
 
 interface Props {
   workout: Card
@@ -61,7 +62,7 @@ export function WorkoutCard({ workout, now }: Props) {
         )}
       />
 
-      {workout.body && <p className={styles.body}>{workout.body}</p>}
+      {workout.body && <BodyText body={workout.body} className={styles.body} />}
 
       <ul className={styles.summaries}>
         {workout.exerciseSummaries.map((summary, index) => (

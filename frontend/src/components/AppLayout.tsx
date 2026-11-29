@@ -16,7 +16,7 @@ const UNREAD_REFETCH_MS = 60_000
  * ログイン後の画面の共通の枠（docs/screens.md「ナビゲーション」）。
  * パソコン（640px を超える幅）は上のヘッダーに、スマートフォンは下のタブバーに行き先を並べる（同じリンクを CSS で並べ替える）。
  *
- * 検索（S-11）と、アイコンのメニューのテンプレートは、それぞれの画面を作るときに足す
+ * アイコンのメニューのテンプレートは、その画面を作るときに足す
  */
 export function AppLayout() {
   return (
@@ -27,6 +27,12 @@ export function AppLayout() {
         </Link>
         <nav aria-label="メイン" className={styles.nav}>
           <HomeLink />
+          <NavLink to="/search" className={styles.navLink}>
+            <span aria-hidden="true" className={styles.navIcon}>
+              🔍
+            </span>
+            検索
+          </NavLink>
           <NavLink to="/workouts/new" className={`${styles.navLink} ${styles.record}`}>
             <span aria-hidden="true" className={styles.plus}>
               ＋

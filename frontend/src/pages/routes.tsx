@@ -11,6 +11,7 @@ import { ProfileEditPage } from './ProfileEditPage'
 import { ProfilePage } from './ProfilePage'
 import { RecordsPage } from './RecordsPage'
 import { RunningPage } from './RunningPage'
+import { SearchPage } from './SearchPage'
 import { SettingsPage } from './SettingsPage'
 import { ExercisesPage } from './ExercisesPage'
 import { ExerciseTrendPage } from './ExerciseTrendPage'
@@ -52,6 +53,8 @@ export const routes: RouteObject[] = [
               { path: '/workouts/new', element: <WorkoutEditorPage /> },
               { path: '/workouts/:workoutId', element: <WorkoutDetailPage /> },
               { path: '/workouts/:workoutId/edit', element: <WorkoutEditorPage /> },
+              { path: '/search', element: <SearchPage key="workouts" kind="workouts" /> },
+              { path: '/search/users', element: <SearchPage key="users" kind="users" /> },
               { path: '/notifications', element: <NotificationsPage /> },
               { path: '/records', element: <RecordsPage key="week" kind="week" /> },
               { path: '/records/month', element: <RecordsPage key="month" kind="month" /> },

@@ -135,8 +135,9 @@ function EmptyTimeline({ kind }: { kind: TimelineKind }) {
       <Link to="/workouts/new" className="button-primary">
         ＋ 記録する
       </Link>
-      {/* ユーザー検索（S-44）は段階 4 で作るので、今は案内の文だけ */}
-      <p>ユーザーを検索して、仲間をフォローしてみましょう</p>
+      <p>
+        <Link to="/search/users">ユーザーを検索して、仲間をフォローしてみましょう</Link>
+      </p>
     </div>
   )
 }

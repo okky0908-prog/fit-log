@@ -137,6 +137,16 @@ describe('投稿カード', () => {
     expect(router.state.location.pathname).toBe('/workouts/1')
   })
 
+  test('ひとことのハッシュタグを押すと、詳細ではなくそのハッシュタグの検索へ', async () => {
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([card({ body: '今日は #脚トレ！' })]))
+    const { router } = renderApp('/')
+
+    await userEvent.click(await screen.findByRole('link', { name: '#脚トレ' }))
+
+    expect(router.state.location.pathname).toBe('/search')
+    expect(new URLSearchParams(router.state.location.search).get('tag')).toBe('脚トレ')
+  })
+
   test('投稿者を押すと、詳細ではなくプロフィールへ', async () => {
     vi.mocked(api.fetchTimeline).mockResolvedValue(page([card({})]))
     vi.mocked(api.fetchProfile).mockReturnValue(new Promise(() => {}))
@@ -311,7 +321,9 @@ describe('タイムライン', () => {
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: '＋ 記録する' }),
     ).toHaveAttribute('href', '/workouts/new')
-    expect(screen.getByText('ユーザーを検索して、仲間をフォローしてみましょう')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'ユーザーを検索して、仲間をフォローしてみましょう' }),
+    ).toHaveAttribute('href', '/search/users')
   })
 
   test('全体が0件なら「まだ誰も記録していません」', async () => {

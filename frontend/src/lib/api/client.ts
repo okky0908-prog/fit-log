@@ -370,6 +370,39 @@ export function fetchNotifications(cursor?: string): Promise<Page<NotificationIt
   return apiFetch(`/api/notifications${cursorQuery(cursor)}`, { auth: true })
 }
 
+/** A-54 投稿の検索の条件。どれか1つ以上を指定する */
+export interface WorkoutSearch {
+  q?: string
+  /** ハッシュタグ（# なし） */
+  tag?: string
+  exerciseId?: number
+}
+
+/** A-54 投稿の検索。見てよい記録を、投稿日時の新しい順に20件ずつ */
+export function searchWorkouts(
+  { q, tag, exerciseId }: WorkoutSearch,
+  cursor?: string,
+): Promise<Page<WorkoutCard>> {
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  if (tag) params.set('tag', tag)
+  if (exerciseId !== undefined) params.set('exerciseId', String(exerciseId))
+  if (cursor) params.set('cursor', cursor)
+  return apiFetch(`/api/workouts/search?${params}`, { auth: true })
+}
+
+/** A-55 自分がよく使うハッシュタグ（# なしの名前。10個まで） */
+export function fetchMyHashtags(): Promise<string[]> {
+  return apiFetch('/api/hashtags/mine', { auth: true })
+}
+
+/** A-83 ユーザー検索。q が空なら最近参加したユーザー */
+export function searchUsers(q: string, cursor?: string): Promise<Page<UserListItem>> {
+  const params = new URLSearchParams({ q })
+  if (cursor) params.set('cursor', cursor)
+  return apiFetch(`/api/users/search?${params}`, { auth: true })
+}
+
 /** A-74 自分へのフォローのリクエスト一覧（リクエストした新しい順に20件ずつ） */
 export function fetchFollowRequests(cursor?: string): Promise<Page<UserListItem>> {
   return apiFetch(`/api/follow-requests${cursorQuery(cursor)}`, { auth: true })
