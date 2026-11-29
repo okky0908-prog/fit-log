@@ -3,6 +3,7 @@ import { AppLayout } from '../components/AppLayout'
 import { PublicOnly, RequireAuth } from '../components/RouteGuards'
 import { ErrorPage } from './ErrorPage'
 import { FollowListPage } from './FollowListPage'
+import { FollowRequestsPage } from './FollowRequestsPage'
 import { HomePage } from './HomePage'
 import { LoginPage } from './LoginPage'
 import { NotificationsPage } from './NotificationsPage'
@@ -10,6 +11,7 @@ import { ProfileEditPage } from './ProfileEditPage'
 import { ProfilePage } from './ProfilePage'
 import { RecordsPage } from './RecordsPage'
 import { RunningPage } from './RunningPage'
+import { SettingsPage } from './SettingsPage'
 import { ExercisesPage } from './ExercisesPage'
 import { ExerciseTrendPage } from './ExerciseTrendPage'
 import { BodyPage } from './BodyPage'
@@ -61,7 +63,9 @@ export const routes: RouteObject[] = [
               { path: '/goals/new', element: <GoalEditorPage key="new" /> },
               { path: '/goals/:goalId/edit', element: <GoalEditorPage key="edit" /> },
               { path: '/users/:username', element: <ProfilePage /> },
+              { path: '/settings', element: <SettingsPage /> },
               { path: '/settings/profile', element: <ProfileEditPage /> },
+              { path: '/follow-requests', element: <FollowRequestsPage /> },
               {
                 path: '/users/:username/following',
                 element: <FollowListPage key="following" kind="following" />,

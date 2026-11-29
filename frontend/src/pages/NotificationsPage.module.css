@@ -86,3 +86,18 @@
   display: block;
   margin: 16px auto 0;
 }
+
+/* フォローのリクエストの「承認」「拒否」。行の文字の位置（左の余白 16px ＋ アイコン 36px ＋ 間 10px）にそろえる */
+.requestActions {
+  padding: 0 16px 12px 62px;
+}
+
+.requestResult {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.unread .requestResult {
+  color: #4b5563;
+}

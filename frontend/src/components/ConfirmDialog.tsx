@@ -10,6 +10,8 @@ interface Props {
   confirmLabel: string
   /** 実行中（ボタンを押せなくする） */
   busy?: boolean
+  /** 実行するボタンの見た目。削除・拒否のような取り消せない操作は danger（赤）、設定の切り替えなどは primary */
+  tone?: 'danger' | 'primary'
   onConfirm: () => void
   onCancel: () => void
 }
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   busy = false,
+  tone = 'danger',
   onConfirm,
   onCancel,
 }: Props) {
@@ -57,7 +60,12 @@ export function ConfirmDialog({
           <button ref={cancelRef} type="button" className="button-secondary" onClick={onCancel}>
             キャンセル
           </button>
-          <button type="button" className={styles.danger} disabled={busy} onClick={onConfirm}>
+          <button
+            type="button"
+            className={tone === 'danger' ? styles.danger : 'button-primary'}
+            disabled={busy}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </button>
         </div>

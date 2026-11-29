@@ -103,3 +103,24 @@ test('アイコンのメニューからログアウトする', async () => {
 
   expect(await screen.findByRole('heading', { level: 1, name: 'ログイン' })).toBeInTheDocument()
 })
+
+test('アイコンのメニューに、フォローのリクエストの数と設定を出す', async () => {
+  vi.mocked(api.fetchUnreadCount).mockResolvedValue({ unreadCount: 0, followRequestCount: 2 })
+  const { router } = renderApp('/')
+
+  await userEvent.click(await screen.findByRole('button', { name: '自分のメニュー' }))
+  expect(await screen.findByRole('menuitem', { name: 'フォローのリクエスト 2' })).toHaveAttribute(
+    'href',
+    '/follow-requests',
+  )
+  await userEvent.click(screen.getByRole('menuitem', { name: '設定' }))
+  expect(router.state.location.pathname).toBe('/settings')
+})
+
+test('フォローのリクエストがなければ、数を出さない', async () => {
+  vi.mocked(api.fetchUnreadCount).mockResolvedValue({ unreadCount: 0, followRequestCount: 0 })
+  renderApp('/')
+
+  await userEvent.click(await screen.findByRole('button', { name: '自分のメニュー' }))
+  expect(screen.getByRole('menuitem', { name: 'フォローのリクエスト' })).toBeInTheDocument()
+})
