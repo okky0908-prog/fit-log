@@ -1,5 +1,6 @@
 package com.okimoto.fitlog.notification;
 
+import static com.okimoto.fitlog.jooq.Tables.FOLLOWS;
 import static com.okimoto.fitlog.jooq.Tables.NOTIFICATIONS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -264,6 +265,8 @@ class NotificationIntegrationTest {
     void 保存が確定したら_別のスレッドで通知ができる() throws Exception {
       Account me = accounts.signup();
       Account sato = accounts.signup();
+      // 承認の通知は、受け取る人から操作した人への承認済みのフォローが残っているときだけ作る
+      acceptedFollow(me, sato);
 
       transactions.executeWithoutResult(status ->
           events.publishEvent(new NotificationEvent("follow_accepted", me.id(), sato.id(), null)));
@@ -275,6 +278,7 @@ class NotificationIntegrationTest {
     void 保存が取り消されたら_通知を作らない() throws Exception {
       Account me = accounts.signup();
       Account sato = accounts.signup();
+      acceptedFollow(me, sato);
 
       transactions.executeWithoutResult(status -> {
         events.publishEvent(new NotificationEvent("follow_accepted", me.id(), sato.id(), null));
@@ -328,5 +332,16 @@ class NotificationIntegrationTest {
 
   private JsonNode json(ResultActions result) throws Exception {
     return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
+  }
+
+  /** follower から followee への承認済みのフォロー */
+  private void acceptedFollow(Account follower, Account followee) {
+    dsl.insertInto(FOLLOWS)
+        .set(FOLLOWS.FOLLOWER_ID, follower.id())
+        .set(FOLLOWS.FOLLOWEE_ID, followee.id())
+        .set(FOLLOWS.STATUS, "accepted")
+        .set(FOLLOWS.CREATED_AT, java.time.OffsetDateTime.now())
+        .set(FOLLOWS.ACCEPTED_AT, java.time.OffsetDateTime.now())
+        .execute();
   }
 }

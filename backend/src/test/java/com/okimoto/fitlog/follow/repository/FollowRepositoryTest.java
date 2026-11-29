@@ -120,7 +120,7 @@ class FollowRepositoryTest {
     FollowUserRow last = first.getLast();
     List<FollowUserRow> second =
         followRepository.findFollowing(
-            tanaka, me, new Cursor.Position(last.acceptedAt(), last.id()), 1);
+            tanaka, me, new Cursor.Position(last.sortedAt(), last.id()), 1);
 
     assertThat(first).extracting(FollowUserRow::username).containsExactly("suzuki");
     assertThat(second).extracting(FollowUserRow::username).containsExactly("sato");

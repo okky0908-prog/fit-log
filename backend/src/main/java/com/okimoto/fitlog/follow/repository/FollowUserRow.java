@@ -3,10 +3,10 @@ package com.okimoto.fitlog.follow.repository;
 import java.time.OffsetDateTime;
 
 /**
- * フォロー中・フォロワー一覧の1人（A-72・A-73 の元のデータ）。
+ * フォロー中・フォロワー・リクエスト一覧の1人（A-72〜A-74 の元のデータ）。
  *
  * @param id フォローの行（カーソルに使う）
- * @param acceptedAt 承認された日時（並び順とカーソルに使う）
+ * @param sortedAt 並び順とカーソルに使う日時（フォロー一覧は承認された日時、リクエスト一覧はリクエストした日時）
  * @param username ユーザー名
  * @param displayName 表示名
  * @param isPrivate 鍵アカウントか
@@ -17,7 +17,7 @@ import java.time.OffsetDateTime;
  */
 public record FollowUserRow(
     long id,
-    OffsetDateTime acceptedAt,
+    OffsetDateTime sortedAt,
     String username,
     String displayName,
     boolean isPrivate,

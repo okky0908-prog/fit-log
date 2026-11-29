@@ -39,7 +39,8 @@ import tools.jackson.databind.ObjectMapper;
  * フォロー（A-70〜A-73）・プロフィール（A-80）と、フォローによる閲覧の変化（docs/api.md「フォロー・プロフィール」、docs/test-plan.md
  * 4.1・5.8・5.9）。
  *
- * <p>リクエストの承認（A-75）はまだないので、承認済みのフォロワーがいる鍵アカウントは「鍵でないときにフォローしてから、鍵アカウントにする」で作る
+ * <p>承認済みのフォロワーがいる鍵アカウントは「鍵でないときにフォローしてから、鍵アカウントにする」で作る。リクエストの承認・拒否（A-74〜A-76）と 鍵アカウントの切り替え（A-13）は
+ * FollowRequestIntegrationTest で確かめる
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

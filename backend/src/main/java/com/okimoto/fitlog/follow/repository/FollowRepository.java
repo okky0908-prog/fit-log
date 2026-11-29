@@ -92,6 +92,51 @@ public class FollowRepository {
         .fetchOptional(FOLLOWS.STATUS);
   }
 
+  /**
+   * リクエストを承認する（承認待ちの行だけ。同時に2回来ても、承認できるのは1回）。
+   *
+   * @return 承認したか（リクエストがなければ false）
+   */
+  public boolean accept(long follower, long followee, OffsetDateTime now) {
+    return dsl.update(FOLLOWS)
+            .set(FOLLOWS.STATUS, ACCEPTED)
+            .set(FOLLOWS.ACCEPTED_AT, now)
+            .where(FOLLOWS.FOLLOWER_ID.eq(follower))
+            .and(FOLLOWS.FOLLOWEE_ID.eq(followee))
+            .and(FOLLOWS.STATUS.eq(PENDING))
+            .execute()
+        == 1;
+  }
+
+  /**
+   * 自分への承認待ちのリクエストを、すべて承認する（鍵アカウントをやめたとき）。
+   *
+   * @return 承認したリクエストを出していた人
+   */
+  public List<Long> acceptAllPending(long followee, OffsetDateTime now) {
+    return dsl.update(FOLLOWS)
+        .set(FOLLOWS.STATUS, ACCEPTED)
+        .set(FOLLOWS.ACCEPTED_AT, now)
+        .where(FOLLOWS.FOLLOWEE_ID.eq(followee))
+        .and(FOLLOWS.STATUS.eq(PENDING))
+        .returning(FOLLOWS.FOLLOWER_ID)
+        .fetch(FOLLOWS.FOLLOWER_ID);
+  }
+
+  /**
+   * リクエストを拒否する（承認待ちの行だけを消す。承認済みのフォロワーは消さない）。
+   *
+   * @return 消したか
+   */
+  public boolean deletePending(long follower, long followee) {
+    return dsl.deleteFrom(FOLLOWS)
+            .where(FOLLOWS.FOLLOWER_ID.eq(follower))
+            .and(FOLLOWS.FOLLOWEE_ID.eq(followee))
+            .and(FOLLOWS.STATUS.eq(PENDING))
+            .execute()
+        == 1;
+  }
+
   /** フォロー中の数（承認済みだけ） */
   public int countFollowing(long userId) {
     return dsl.fetchCount(FOLLOWS, FOLLOWS.FOLLOWER_ID.eq(userId).and(FOLLOWS.STATUS.eq(ACCEPTED)));
@@ -110,32 +155,63 @@ public class FollowRepository {
 
   /** フォロワー一覧（A-73）。承認された日時の新しい順に、件数まで */
   public List<FollowUserRow> findFollowers(long userId, long me, Cursor.Position after, int limit) {
-    return findList(FOLLOWS.FOLLOWEE_ID, FOLLOWS.FOLLOWER_ID, userId, me, after, limit);
+    return findList(
+        FOLLOWS.FOLLOWEE_ID,
+        FOLLOWS.FOLLOWER_ID,
+        ACCEPTED,
+        FOLLOWS.ACCEPTED_AT,
+        userId,
+        me,
+        after,
+        limit);
   }
 
   /** フォロー中一覧（A-72）。承認された日時の新しい順に、件数まで */
   public List<FollowUserRow> findFollowing(long userId, long me, Cursor.Position after, int limit) {
-    return findList(FOLLOWS.FOLLOWER_ID, FOLLOWS.FOLLOWEE_ID, userId, me, after, limit);
+    return findList(
+        FOLLOWS.FOLLOWER_ID,
+        FOLLOWS.FOLLOWEE_ID,
+        ACCEPTED,
+        FOLLOWS.ACCEPTED_AT,
+        userId,
+        me,
+        after,
+        limit);
+  }
+
+  /** 自分へのリクエスト一覧（A-74）。リクエストした日時の新しい順に、件数まで */
+  public List<FollowUserRow> findRequests(long me, Cursor.Position after, int limit) {
+    return findList(
+        FOLLOWS.FOLLOWEE_ID,
+        FOLLOWS.FOLLOWER_ID,
+        PENDING,
+        FOLLOWS.CREATED_AT,
+        me,
+        me,
+        after,
+        limit);
   }
 
   /**
    * @param owner 一覧の持ち主の列（フォロワー一覧なら followee_id）
    * @param listed 一覧に並ぶ人の列（フォロワー一覧なら follower_id）
+   * @param status 一覧に出す行の状態（フォロー一覧は accepted、リクエスト一覧は pending）
+   * @param sortedAt 並びとカーソルに使う日時（フォロー一覧は承認された日時、リクエスト一覧はリクエストした日時）
    */
   private List<FollowUserRow> findList(
       TableField<?, Long> owner,
       TableField<?, Long> listed,
+      String status,
+      TableField<?, OffsetDateTime> sortedAt,
       long userId,
       long me,
       Cursor.Position after,
       int limit) {
     Condition afterCursor =
-        after == null
-            ? noCondition()
-            : row(FOLLOWS.ACCEPTED_AT, FOLLOWS.ID).lt(after.createdAt(), after.id());
+        after == null ? noCondition() : row(sortedAt, FOLLOWS.ID).lt(after.createdAt(), after.id());
     return dsl.select(
             FOLLOWS.ID,
-            FOLLOWS.ACCEPTED_AT,
+            sortedAt,
             USERS.USERNAME,
             USERS.DISPLAY_NAME,
             USERS.IS_PRIVATE,
@@ -149,9 +225,9 @@ public class FollowRepository {
         .leftJoin(MINE)
         .on(MINE.FOLLOWER_ID.eq(me).and(MINE.FOLLOWEE_ID.eq(USERS.ID)))
         .where(owner.eq(userId))
-        .and(FOLLOWS.STATUS.eq(ACCEPTED))
+        .and(FOLLOWS.STATUS.eq(status))
         .and(afterCursor)
-        .orderBy(FOLLOWS.ACCEPTED_AT.desc(), FOLLOWS.ID.desc())
+        .orderBy(sortedAt.desc(), FOLLOWS.ID.desc())
         .limit(limit)
         .fetch(Records.mapping(FollowUserRow::new));
   }

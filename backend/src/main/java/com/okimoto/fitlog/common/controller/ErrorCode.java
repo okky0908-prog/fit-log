@@ -53,6 +53,8 @@ public enum ErrorCode {
   USER_NOT_FOUND(HttpStatus.NOT_FOUND, "ユーザーが見つかりません"),
   /** その日の体重の記録がない（体重は本人のデータだけを扱うので、他人の記録とは取り違えない） */
   BODY_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "体重の記録が見つかりません"),
+  /** 承認・拒否しようとしたフォローのリクエストがない（取り消された・もう承認した・そのユーザーがいない） */
+  FOLLOW_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "フォローのリクエストが見つかりません"),
   /** 目標が存在しない・見てはいけない（本人だけの操作では、他人の目標は公開した目標でもこれ） */
   GOAL_NOT_FOUND(HttpStatus.NOT_FOUND, "目標が見つかりません"),
 
