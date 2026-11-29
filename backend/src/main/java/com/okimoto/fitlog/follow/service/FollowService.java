@@ -31,6 +31,9 @@ public class FollowService {
   /** 一覧の1ページの件数 */
   static final int PAGE_SIZE = 20;
 
+  /** リクエストが承認された通知の種類 */
+  static final String FOLLOW_ACCEPTED = "follow_accepted";
+
   private final FollowRepository followRepository;
   private final UserRepository userRepository;
   private final NotificationRepository notificationRepository;
@@ -66,7 +69,9 @@ public class FollowService {
   @Transactional
   public String follow(long me, String username) {
     UsersRecord target = findOther(me, username);
-    String status = target.getIsPrivate() ? FollowRules.PENDING : FollowRules.ACCEPTED;
+    // 相手が鍵アカウントをやめている途中なら、やめ終わるのを待ってから読む（やめたあとに承認待ちが残らないように）
+    boolean isPrivate = userRepository.lockPrivacy(target.getId()).orElse(target.getIsPrivate());
+    String status = isPrivate ? FollowRules.PENDING : FollowRules.ACCEPTED;
     if (followRepository.insertIfAbsent(me, target.getId(), status, OffsetDateTime.now(clock))) {
       String type = FollowRules.ACCEPTED.equals(status) ? FOLLOW : FOLLOW_REQUEST;
       events.publishEvent(new NotificationEvent(type, target.getId(), me, null));
@@ -77,7 +82,7 @@ public class FollowService {
   }
 
   /**
-   * A-71 フォロー解除・リクエストの取り消し。その通知も消す。フォローしていなくてもエラーにしない。
+   * A-71 フォロー解除・リクエストの取り消し。その通知も消す（承認されたフォローなら、自分が受け取っていた承認の通知も消す）。 フォローしていなくてもエラーにしない。
    *
    * @return none
    */
@@ -86,9 +91,14 @@ public class FollowService {
     UsersRecord target = findOther(me, username);
     followRepository
         .delete(me, target.getId())
-        .ifPresent(status ->
-            notificationRepository.deleteFromActor(
-                target.getId(), me, FollowRules.ACCEPTED.equals(status) ? FOLLOW : FOLLOW_REQUEST));
+        .ifPresent(status -> {
+          boolean accepted = FollowRules.ACCEPTED.equals(status);
+          notificationRepository.deleteFromActor(
+              target.getId(), me, accepted ? FOLLOW : FOLLOW_REQUEST);
+          if (accepted) {
+            notificationRepository.deleteFromActor(me, target.getId(), FOLLOW_ACCEPTED);
+          }
+        });
     return FollowRules.NONE;
   }
 
@@ -135,12 +145,12 @@ public class FollowService {
   }
 
   /** 1件多く取った結果から、1ページと続きのカーソルを作る */
-  private static Page page(List<FollowUserRow> rows) {
+  static Page page(List<FollowUserRow> rows) {
     if (rows.size() <= PAGE_SIZE) {
       return new Page(rows, null);
     }
     List<FollowUserRow> items = rows.subList(0, PAGE_SIZE);
     FollowUserRow last = items.getLast();
-    return new Page(items, Cursor.encode(last.acceptedAt(), last.id()));
+    return new Page(items, Cursor.encode(last.sortedAt(), last.id()));
   }
 }

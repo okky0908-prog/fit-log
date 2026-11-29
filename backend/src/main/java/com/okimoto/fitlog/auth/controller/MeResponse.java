@@ -27,7 +27,7 @@ public record MeResponse(
     String weightUnit,
     String distanceUnit) {
 
-  static MeResponse from(UsersRecord user, ImageUrls imageUrls) {
+  public static MeResponse from(UsersRecord user, ImageUrls imageUrls) {
     return new MeResponse(
         user.getUsername(),
         user.getDisplayName(),

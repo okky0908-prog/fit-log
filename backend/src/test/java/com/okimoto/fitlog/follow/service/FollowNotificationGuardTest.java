@@ -18,10 +18,10 @@ class FollowNotificationGuardTest {
   private final FollowNotificationGuard guard = new FollowNotificationGuard(repository);
 
   @Test
-  void フォローとリクエストの通知だけを確かめる() {
+  void フォローとリクエストと承認の通知だけを確かめる() {
     assertThat(guard.supports("follow")).isTrue();
     assertThat(guard.supports("follow_request")).isTrue();
-    assertThat(guard.supports("follow_accepted")).isFalse();
+    assertThat(guard.supports("follow_accepted")).isTrue();
     assertThat(guard.supports("like")).isFalse();
   }
 
@@ -41,5 +41,17 @@ class FollowNotificationGuardTest {
     when(repository.lockStatus(2L, 1L)).thenReturn(Optional.ofNullable(status));
 
     assertThat(guard.isStillValid(new NotificationEvent(type, 1L, 2L, null))).isEqualTo(expected);
+  }
+
+  @ParameterizedTest(name = "承認の通知・今の状態 {0} → {1}")
+  @CsvSource(
+      nullValues = "null",
+      value = {"accepted, true", "pending, false", "null, false"})
+  void 承認の通知は_受け取る人から操作した人への承認済みのフォローが残っていれば正しい(String status, boolean expected) {
+    // 承認した人（2）が操作した人で、受け取る人（1）はリクエストを出した人。フォローは 1 → 2 の向き
+    when(repository.lockStatus(1L, 2L)).thenReturn(Optional.ofNullable(status));
+
+    assertThat(guard.isStillValid(new NotificationEvent("follow_accepted", 1L, 2L, null)))
+        .isEqualTo(expected);
   }
 }

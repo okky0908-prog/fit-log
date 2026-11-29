@@ -74,6 +74,24 @@ public class UserRepository {
   }
 
   /**
+   * 鍵アカウントかを、ユーザーの行をロック（FOR SHARE）して読む。フォローを作る前に呼び、鍵アカウントの切り替え（行を FOR UPDATE でロックする）が 終わるのを待つ。
+   *
+   * @return 鍵アカウントか。ユーザーがいなければ空
+   */
+  public Optional<Boolean> lockPrivacy(long id) {
+    return dsl.select(USERS.IS_PRIVATE)
+        .from(USERS)
+        .where(USERS.ID.eq(id))
+        .forShare()
+        .fetchOptional(USERS.IS_PRIVATE);
+  }
+
+  /** 鍵アカウントかを変える */
+  public void updatePrivacy(long id, boolean isPrivate) {
+    dsl.update(USERS).set(USERS.IS_PRIVATE, isPrivate).where(USERS.ID.eq(id)).execute();
+  }
+
+  /**
    * プロフィール（表示名・自己紹介・アイコン）を変える。
    *
    * @param iconKey 新しいアイコンの S3 のキー。null なら今のアイコンのまま

@@ -77,7 +77,7 @@ public class FollowController {
    */
   public record PageResponse(List<UserListItem> items, String nextCursor, boolean hasNext) {
 
-    static PageResponse from(FollowService.Page page, Function<String, String> iconUrlOf) {
+    public static PageResponse from(FollowService.Page page, Function<String, String> iconUrlOf) {
       return new PageResponse(
           page.items().stream().map(row -> UserListItem.from(row, iconUrlOf)).toList(),
           page.nextCursor(),
