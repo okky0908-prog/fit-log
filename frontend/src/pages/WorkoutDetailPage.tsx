@@ -13,6 +13,7 @@ import type { Workout, WorkoutExercise } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { bodyPartLabel, formatSet, type Units } from '../lib/format/workout'
 import styles from './WorkoutDetailPage.module.css'
+import { BodyText } from '../components/BodyText'
 
 /**
  * S-12 投稿詳細（docs/screens.md）。
@@ -84,7 +85,7 @@ function WorkoutView({ workout }: { workout: Workout }) {
           }}
         />
 
-        {workout.body && <p className={styles.body}>{workout.body}</p>}
+        {workout.body && <BodyText body={workout.body} className={styles.body} />}
         {workout.durationMin !== null && (
           <p className={styles.duration}>トレーニング時間 {workout.durationMin}分</p>
         )}

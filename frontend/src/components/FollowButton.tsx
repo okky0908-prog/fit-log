@@ -20,7 +20,7 @@ interface Props {
  *
  * - フォローしていなければ、押すとすぐフォロー（鍵アカウントならリクエスト）する
  * - フォロー中・リクエスト中は、押すと解除・取り消しを確かめる。フォロー中にマウスを乗せると「フォロー解除」と出す
- * - 送信中は押せない。終わったら、プロフィールと一覧を取り直す（数と、ほかの行のボタンも合わせるため）。失敗したらお知らせで理由を出す
+ * - 送信中は押せない。終わったら、プロフィール・一覧・ユーザー検索の結果を取り直す（数と、ほかの行のボタンも合わせるため）。失敗したらお知らせで理由を出す
  */
 export function FollowButton({ username, status, isPrivate }: Props) {
   const queryClient = useQueryClient()
@@ -30,7 +30,12 @@ export function FollowButton({ username, status, isPrivate }: Props) {
 
   const mutation = useMutation({
     mutationFn: () => (status === 'none' ? followUser(username) : unfollowUser(username)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    // プロフィール・フォロー一覧（['users', …]）と、ユーザー検索の結果（['search', 'users', …]）を取り直す
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['users'] }),
+        queryClient.invalidateQueries({ queryKey: ['search', 'users'] }),
+      ]),
     onError: (err) => toast(errorMessage(err)),
     onSettled: () => setConfirming(false),
   })

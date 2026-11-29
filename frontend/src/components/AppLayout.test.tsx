@@ -124,3 +124,15 @@ test('フォローのリクエストがなければ、数を出さない', async
   await userEvent.click(await screen.findByRole('button', { name: '自分のメニュー' }))
   expect(screen.getByRole('menuitem', { name: 'フォローのリクエスト' })).toBeInTheDocument()
 })
+
+test('ナビゲーションの「検索」から検索の画面へ移る', async () => {
+  const { router } = renderApp('/')
+
+  await userEvent.click(
+    within(await screen.findByRole('navigation', { name: 'メイン' })).getByRole('link', {
+      name: '検索',
+    }),
+  )
+
+  expect(router.state.location.pathname).toBe('/search')
+})
