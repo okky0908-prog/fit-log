@@ -2,6 +2,8 @@ package com.okimoto.fitlog.support;
 
 import static com.okimoto.fitlog.jooq.Tables.EXERCISES;
 
+import com.okimoto.fitlog.search.calc.HashtagRules;
+import com.okimoto.fitlog.search.repository.HashtagRepository;
 import com.okimoto.fitlog.workout.calc.StoredSet;
 import com.okimoto.fitlog.workout.repository.NewWorkout;
 import com.okimoto.fitlog.workout.repository.WorkoutRepository;
@@ -115,8 +117,13 @@ public final class WorkoutFixture {
       if (exercises.isEmpty()) {
         reps("腕立て伏せ", 20, 1);
       }
-      return workoutRepository.insert(
-          new NewWorkout(userId, performedOn, body, durationMin, visibility, createdAt, exercises));
+      long id =
+          workoutRepository.insert(
+              new NewWorkout(
+                  userId, performedOn, body, durationMin, visibility, createdAt, exercises));
+      // 記録の作成（A-20）と同じく、ひとことのハッシュタグも保存する
+      new HashtagRepository(dsl).replace(id, HashtagRules.extract(body), createdAt);
+      return id;
     }
   }
 }

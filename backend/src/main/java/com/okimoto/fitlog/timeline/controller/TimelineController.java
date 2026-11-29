@@ -78,7 +78,8 @@ public class TimelineController {
     return response(timelineService.userWorkouts(user.id(), username, cursor), user.id());
   }
 
-  private PageResponse response(TimelineService.Page page, long me) {
+  /** 1ページを応答の形にする（投稿の検索 A-54 も同じ形で返す） */
+  public PageResponse response(TimelineService.Page page, long me) {
     return new PageResponse(
         page.items().stream()
             .map(row ->

@@ -6,6 +6,8 @@ import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.goal.service.GoalJudgeEvent;
 import com.okimoto.fitlog.image.calc.ImageType;
 import com.okimoto.fitlog.image.service.ImageStorage;
+import com.okimoto.fitlog.search.calc.HashtagRules;
+import com.okimoto.fitlog.search.repository.HashtagRepository;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import com.okimoto.fitlog.workout.calc.SetRules;
 import com.okimoto.fitlog.workout.calc.WorkoutRules;
@@ -34,6 +36,7 @@ public class WorkoutService {
   private final WorkoutInputValidator validator;
   private final UserRepository userRepository;
   private final ImageStorage imageStorage;
+  private final HashtagRepository hashtagRepository;
   private final Clock clock;
 
   private final ApplicationEventPublisher events;
@@ -44,6 +47,7 @@ public class WorkoutService {
       WorkoutInputValidator validator,
       UserRepository userRepository,
       ImageStorage imageStorage,
+      HashtagRepository hashtagRepository,
       ApplicationEventPublisher events,
       Clock clock) {
     this.events = events;
@@ -52,6 +56,7 @@ public class WorkoutService {
     this.validator = validator;
     this.userRepository = userRepository;
     this.imageStorage = imageStorage;
+    this.hashtagRepository = hashtagRepository;
     this.clock = clock;
   }
 
@@ -61,7 +66,7 @@ public class WorkoutService {
    * <p>画像は S3 に保存してから DB に保存する。DB の保存が取り消されたら、保存した画像は確定後に消える（{@code ImageCleanupListener}）。S3
    * に保存できなければ 500（IMAGE_UPLOAD_FAILED）で、記録も作らない
    *
-   * <p>保存の確定後に、目標の達成を判定する（{@code GoalJudgeListener}）。ハッシュタグの保存（段階 4）は、作るときに足す
+   * <p>ひとことからハッシュタグを取り出して保存する（{@code HashtagRules}）。保存の確定後に、目標の達成を判定する（{@code GoalJudgeListener}）
    *
    * @param images 画像の中身（選んだ順）
    * @return 作った記録の詳細と、自己ベスト更新の印
@@ -74,17 +79,19 @@ public class WorkoutService {
     throwIfAny(errors);
     List<String> imageKeys = store(images);
     OffsetDateTime now = OffsetDateTime.now(clock);
+    String body = WorkoutRules.normalizeBody(input.body());
     long id =
         workoutRepository.insert(
             new NewWorkout(
                 me,
                 input.performedOn(),
-                WorkoutRules.normalizeBody(input.body()),
+                body,
                 durationMin(input),
                 input.visibility(),
                 now,
                 exercises(input)));
     workoutRepository.insertImages(id, imageKeys, now);
+    hashtagRepository.replace(id, HashtagRules.extract(body), now);
     events.publishEvent(new GoalJudgeEvent(me, Set.of(input.performedOn())));
     return find(me, id);
   }
@@ -125,16 +132,18 @@ public class WorkoutService {
     List<String> imageKeys = new ArrayList<>(keepIds.stream().map(keyById::get).toList());
     imageKeys.addAll(store(images));
     OffsetDateTime now = OffsetDateTime.now(clock);
+    String body = WorkoutRules.normalizeBody(input.body());
     workoutRepository.update(
         id,
         new WorkoutEdit(
             input.performedOn(),
-            WorkoutRules.normalizeBody(input.body()),
+            body,
             durationMin(input),
             input.visibility(),
             now,
             exercises(input)));
     workoutRepository.replaceImages(id, imageKeys, now);
+    hashtagRepository.replace(id, HashtagRules.extract(body), now);
     current.stream()
         .map(WorkoutDetail.Image::imageKey)
         .filter(key -> !imageKeys.contains(key))

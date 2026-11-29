@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TimelineService {
 
   /** 一覧の1ページの件数 */
-  static final int PAGE_SIZE = 20;
+  public static final int PAGE_SIZE = 20;
 
   /** 新しい投稿は、この件数で数えるのをやめる（画面は「99+」のように出さず、件数のまま出す） */
   static final int NEW_COUNT_LIMIT = 100;
@@ -80,8 +80,8 @@ public class TimelineService {
         last -> Cursor.encodeDated(last.performedOn(), last.createdAt(), last.id()));
   }
 
-  /** 1件多く取った結果から、1ページと自己ベスト更新の印、続きのカーソルを作る */
-  private Page page(List<WorkoutCardRow> rows, Function<WorkoutCardRow, String> cursorOf) {
+  /** 1件多く取った結果から、1ページと自己ベスト更新の印、続きのカーソルを作る（投稿の検索 A-54 も同じ形で返す） */
+  public Page page(List<WorkoutCardRow> rows, Function<WorkoutCardRow, String> cursorOf) {
     boolean hasNext = rows.size() > PAGE_SIZE;
     List<WorkoutCardRow> items = hasNext ? rows.subList(0, PAGE_SIZE) : rows;
     List<PersonalBest> personalBests =
