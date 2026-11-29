@@ -689,3 +689,80 @@ describe('プロフィールの編集（A-82）', () => {
     expect((call(2).init.body as FormData).has('icon')).toBe(false)
   })
 })
+
+describe('検索（A-54・A-55・A-83）', () => {
+  test('投稿の検索は、指定した条件とカーソルだけを付ける', async () => {
+    await loggedIn()
+    // 応答の本文は1回しか読めないので、通信ごとに新しく作る
+    fetchMock.mockImplementation(async () =>
+      json(200, { items: [], nextCursor: null, hasNext: false }),
+    )
+
+    await client.searchWorkouts({ q: '脚 100%', tag: '脚トレ', exerciseId: 16 }, 'next')
+    await client.searchWorkouts({ tag: '脚トレ' })
+
+    const all = new URL(call(1).url, 'http://localhost')
+    expect(all.pathname).toBe('/api/workouts/search')
+    expect(Object.fromEntries(all.searchParams)).toEqual({
+      q: '脚 100%',
+      tag: '脚トレ',
+      exerciseId: '16',
+      cursor: 'next',
+    })
+    expect(call(2).url).toBe(`/api/workouts/search?tag=${encodeURIComponent('脚トレ')}`)
+    expect(authorization(2)).toBe('Bearer access-1')
+  })
+
+  test('よく使うハッシュタグは名前の配列を受け取る', async () => {
+    await loggedIn()
+    fetchMock.mockResolvedValueOnce(json(200, ['脚トレ', '朝活']))
+
+    await expect(client.fetchMyHashtags()).resolves.toEqual(['脚トレ', '朝活'])
+    expect(call(1).url).toBe('/api/hashtags/mine')
+  })
+
+  test('ユーザー検索は、空のキーワードも送り、カーソルがあれば付ける', async () => {
+    await loggedIn()
+    // 応答の本文は1回しか読めないので、通信ごとに新しく作る
+    fetchMock.mockImplementation(async () =>
+      json(200, { items: [], nextCursor: null, hasNext: false }),
+    )
+
+    await client.searchUsers('')
+    await client.searchUsers('@yama', 'next')
+
+    expect(call(1).url).toBe('/api/users/search?q=')
+    expect(call(2).url).toBe('/api/users/search?q=%40yama&cursor=next')
+  })
+})
+
+describe('フォローのリクエスト・設定（A-74〜A-76・A-13）', () => {
+  test('リクエスト一覧はカーソルを付け、承認は POST、拒否は DELETE で送る', async () => {
+    await loggedIn()
+    fetchMock.mockResolvedValueOnce(json(200, { items: [], nextCursor: null, hasNext: false }))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await client.fetchFollowRequests('next')
+    await client.approveFollowRequest('sato')
+    await client.rejectFollowRequest('sato')
+
+    expect(call(1).url).toBe('/api/follow-requests?cursor=next')
+    expect(call(2).url).toBe('/api/follow-requests/sato/approve')
+    expect(call(2).init.method).toBe('POST')
+    expect(call(3).url).toBe('/api/follow-requests/sato')
+    expect(call(3).init.method).toBe('DELETE')
+  })
+
+  test('設定の変更は、送った項目だけを PATCH で送り、変えたあとの Me を受け取る', async () => {
+    await loggedIn()
+    fetchMock.mockResolvedValueOnce(json(200, { ...ME, isPrivate: true }))
+
+    await expect(client.updateSettings({ isPrivate: true })).resolves.toMatchObject({
+      isPrivate: true,
+    })
+    expect(call(1).url).toBe('/api/account/settings')
+    expect(call(1).init.method).toBe('PATCH')
+    expect(JSON.parse(String(call(1).init.body))).toEqual({ isPrivate: true })
+  })
+})
