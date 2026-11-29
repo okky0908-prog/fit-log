@@ -555,6 +555,21 @@ class GoalIntegrationTest {
       assertThat(achievedNotifications(me, id)).isEqualTo(1);
     }
 
+    /** docs/test-plan.md 4.4。達成日は日本時間の今日（UTC ではまだ前の日の 0:30 でも、日本時間の日付にする） */
+    @Test
+    void 達成日は日本時間の今日() throws Exception {
+      // 日本時間 2026-11-29（日）0:30（UTC では 11/28 15:30）。ログインの期限も時計で決まるので、時計を動かしてから登録する
+      CLOCK.set(Instant.parse("2026-11-28T15:30:00Z"));
+      Account me = accounts.signup();
+      long id = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      LocalDate sunday = LocalDate.parse("2026-11-29");
+      workouts.of(me.id()).performedOn(sunday).weightReps("ベンチプレス", 100, 1, 1).save();
+
+      goalJudge.judge(me.id(), Set.of(sunday));
+
+      assertThat(achievedOn(id)).isEqualTo(sunday);
+    }
+
     @Test
     void 期限切れの目標は届いても達成にしない_期限の当日は達成にする() throws Exception {
       Account me = accounts.signup();
