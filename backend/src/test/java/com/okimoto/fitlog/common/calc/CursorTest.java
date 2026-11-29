@@ -111,6 +111,38 @@ class CursorTest {
     }
   }
 
+  /** ユーザー検索（A-83）のキーワードありは、一致の度合いとユーザー名で位置が決まる */
+  @Nested
+  class 一致の度合いつき {
+
+    @Test
+    void 作ったカーソルを読むと_同じ度合いと名前に戻る() {
+      assertThat(Cursor.decodeRanked(Cursor.encodeRanked(1, "yamada_dev")))
+          .contains(new Cursor.RankedPosition(1, "yamada_dev"));
+    }
+
+    @Test
+    void 日時とIDのカーソルとは取り違えない() {
+      assertThat(
+              Cursor.decodeRanked(
+                  Cursor.encode(OffsetDateTime.parse("2026-11-23T10:15:00+09:00"), 12L)))
+          .isEmpty();
+      assertThat(Cursor.decode(Cursor.encodeRanked(1, "yamada"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0|a", "1|a"})
+    void 度合いは0か1(String payload) {
+      assertThat(Cursor.decodeRanked(base64(payload))).isPresent();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1|a", "2|a", "1|", "x|a", "1", "1|a|b"})
+    void 中身の形が違えば読めない(String payload) {
+      assertThat(Cursor.decodeRanked(base64(payload))).isEmpty();
+    }
+  }
+
   /** 体重の一覧（A-101）は、1日1件なので日付だけで位置が決まる */
   @Nested
   class 日付だけ {

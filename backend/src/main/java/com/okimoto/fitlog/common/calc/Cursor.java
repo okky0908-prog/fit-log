@@ -37,12 +37,39 @@ public final class Cursor {
    */
   public record DatedPosition(LocalDate performedOn, OffsetDateTime createdAt, long id) {}
 
+  /**
+   * 一致の度合いつきのカーソルの位置（ユーザー検索のキーワードあり。度合いの小さい順、同じならユーザー名の順）。
+   *
+   * @param rank 一致の度合い（0 か 1。小さいほど上に出る）
+   * @param name ユーザー名（小文字）
+   */
+  public record RankedPosition(int rank, String name) {}
+
   public static String encode(OffsetDateTime createdAt, long id) {
     return toBase64(createdAt.toInstant() + SEPARATOR + id);
   }
 
   public static String encodeDated(LocalDate performedOn, OffsetDateTime createdAt, long id) {
     return toBase64(performedOn + SEPARATOR + createdAt.toInstant() + SEPARATOR + id);
+  }
+
+  public static String encodeRanked(int rank, String name) {
+    return toBase64(rank + SEPARATOR + name);
+  }
+
+  /** 一致の度合いつきのカーソルを読む。形が違えば空（度合いは 0 か 1、名前は空でない） */
+  public static Optional<RankedPosition> decodeRanked(String cursor) {
+    return parts(cursor, 2)
+        .flatMap(parts -> {
+          try {
+            int rank = Integer.parseInt(parts[0]);
+            return rank >= 0 && rank <= 1 && !parts[1].isEmpty()
+                ? Optional.of(new RankedPosition(rank, parts[1]))
+                : Optional.empty();
+          } catch (NumberFormatException e) {
+            return Optional.empty();
+          }
+        });
   }
 
   /** 日付だけのカーソル（体重の一覧。1日1件なので、日付だけで位置が決まる） */
