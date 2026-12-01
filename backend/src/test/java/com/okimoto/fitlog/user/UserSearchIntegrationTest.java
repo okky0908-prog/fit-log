@@ -113,6 +113,7 @@ class UserSearchIntegrationTest {
     Account me = user(word + "me", "自分");
     Account following = user(word + "f", "フォロー中");
     Account requested = user(word + "r", "リクエスト中");
+    accounts.makePrivate(requested);
     follow(me, following, "accepted");
     follow(me, requested, "pending");
 
@@ -122,7 +123,10 @@ class UserSearchIntegrationTest {
         .andExpect(jsonPath("$.items[0].me").value(false))
         .andExpect(jsonPath("$.items[0].displayName").value("フォロー中"))
         .andExpect(jsonPath("$.items[1].me").value(true))
-        .andExpect(jsonPath("$.items[2].followStatus").value("requested"));
+        .andExpect(jsonPath("$.items[0].isPrivate").value(false))
+        .andExpect(jsonPath("$.items[2].followStatus").value("requested"))
+        // 鍵アカウントか（画面は鍵のマークと「フォローをリクエスト」に使う）
+        .andExpect(jsonPath("$.items[2].isPrivate").value(true));
   }
 
   @Test
