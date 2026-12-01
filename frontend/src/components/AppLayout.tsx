@@ -14,9 +14,7 @@ const UNREAD_REFETCH_MS = 60_000
 
 /**
  * ログイン後の画面の共通の枠（docs/screens.md「ナビゲーション」）。
- * パソコン（640px を超える幅）は上のヘッダーに、スマートフォンは下のタブバーに行き先を並べる（同じリンクを CSS で並べ替える）。
- *
- * アイコンのメニューのテンプレートは、その画面を作るときに足す
+ * パソコン（640px を超える幅）は上のヘッダーに、スマートフォンは下のタブバーに行き先を並べる（同じリンクを CSS で並べ替える）
  */
 export function AppLayout() {
   return (
@@ -116,8 +114,8 @@ function NotificationBell() {
 }
 
 /**
- * 自分のアイコンのメニュー。プロフィール・体重の記録・フォローのリクエスト（あれば数を出す）・設定・ログアウト
- * （テンプレートは、その画面を作るときに足す）。リクエストの数は、🔔 と同じ問い合わせ（A-121）を使う
+ * 自分のアイコンのメニュー。プロフィール・体重の記録・テンプレート・フォローのリクエスト（あれば数を出す）・設定・ログアウト。
+ * リクエストの数は、🔔 と同じ問い合わせ（A-121）を使う
  */
 function AccountMenu() {
   const { user, logout } = useAuth()
@@ -169,6 +167,11 @@ function AccountMenu() {
           <li role="none">
             <Link to="/body" role="menuitem" onClick={() => setOpen(false)}>
               体重の記録
+            </Link>
+          </li>
+          <li role="none">
+            <Link to="/templates" role="menuitem" onClick={() => setOpen(false)}>
+              テンプレート
             </Link>
           </li>
           <li role="none">

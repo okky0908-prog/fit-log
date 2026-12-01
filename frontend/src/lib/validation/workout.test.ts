@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import type { Workout } from '../api/types'
+import type { Template, Workout } from '../api/types'
 import {
   type ExerciseForm,
+  formFromTemplate,
   formFromWorkout,
   parseDuration,
+  templateFormSchema,
+  toTemplateInput,
   toWorkoutInput,
   type WorkoutForm,
   workoutFormSchema,
@@ -287,5 +290,84 @@ describe('編集で開くときの入力の値', () => {
 
   test('トレーニング時間がなければ空', () => {
     expect(formFromWorkout({ ...WORKOUT, durationMin: null }, KG).durationMin).toBe('')
+  })
+})
+
+describe('テンプレート（S-13 のテンプレートの編集）', () => {
+  function templateErrors(name: string, exercises: ExerciseForm[], units = KG) {
+    const result = templateFormSchema(units).safeParse({ name, exercises })
+    if (result.success) return {}
+    return Object.fromEntries(
+      result.error.issues.map((issue) => [issue.path.join('.'), issue.message]),
+    )
+  }
+
+  test('名前は前後の空白を除いて1〜30文字', () => {
+    const ok = [exercise('reps', { reps: '20' })]
+    expect(templateErrors('あ'.repeat(30), ok)).toEqual({})
+    expect(templateErrors(' 脚の日 ', ok)).toEqual({})
+    for (const name of ['', '　 ', 'あ'.repeat(31)]) {
+      expect(templateErrors(name, ok)).toEqual({
+        name: 'テンプレートの名前は1〜30文字で入力してください',
+      })
+    }
+  })
+
+  test('種目とセットの決まりは記録と同じ（実施日・ひとことなどは見ない）', () => {
+    expect(templateErrors('脚の日', [])).toEqual({ exercises: '種目は1〜20件で入力してください' })
+    expect(
+      templateErrors('脚の日', [exercise('weight_reps', { weight: '60.1', reps: '10' })]),
+    ).toEqual({
+      'exercises.0.sets.0.weight': errors(
+        form({ exercises: [exercise('weight_reps', { weight: '60.1', reps: '10' })] }),
+      )['exercises.0.sets.0.weight'],
+    })
+  })
+
+  test('API に送る形：名前は前後の空白を除き、単位は入力した単位のまま', () => {
+    expect(
+      toTemplateInput(
+        { name: ' 脚の日 ', exercises: [exercise('weight_reps', { weight: '135', reps: '8' })] },
+        LB,
+      ),
+    ).toEqual({
+      name: '脚の日',
+      weightUnit: 'lb',
+      distanceUnit: 'mi',
+      exercises: [{ exerciseId: 1, sets: [{ weight: 135, reps: 8 }] }],
+    })
+  })
+
+  test('編集で開くときは、名前と、ユーザーの単位にした種目とセットを入れる', () => {
+    const template: Template = {
+      id: 3,
+      name: '脚の日',
+      createdAt: '2026-11-30T09:00:00+09:00',
+      updatedAt: '2026-11-30T09:00:00+09:00',
+      exercises: [
+        {
+          exerciseId: 1,
+          name: 'ベンチプレス',
+          bodyPart: 'chest',
+          recordType: 'weight_reps',
+          isRunning: false,
+          sets: [{ weightKg: 61.235, reps: 8, durationSec: null, distanceKm: null }],
+        },
+      ],
+    }
+
+    expect(formFromTemplate(template, LB)).toEqual({
+      name: '脚の日',
+      exercises: [
+        {
+          exerciseId: 1,
+          name: 'ベンチプレス',
+          bodyPart: 'chest',
+          recordType: 'weight_reps',
+          isRunning: false,
+          sets: [{ weight: '135', reps: '8', duration: '', distance: '' }],
+        },
+      ],
+    })
   })
 })

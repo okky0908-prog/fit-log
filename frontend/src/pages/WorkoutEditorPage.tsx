@@ -17,12 +17,15 @@ import { ExercisePicker } from '../components/ExercisePicker'
 import { type ImageItem, MAX_IMAGES, WorkoutImagesField } from '../components/WorkoutImagesField'
 import {
   ApiError,
+  createTemplate,
   createWorkout,
   errorMessage,
+  fetchTemplate,
   fetchWorkout,
+  updateTemplate,
   updateWorkout,
 } from '../lib/api/client'
-import type { Exercise, RecordType, Workout } from '../lib/api/types'
+import type { Exercise, RecordType, Template, Workout } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { clearDraft, loadDraft, saveDraft } from '../lib/draft/workoutDraft'
 import { tokyoDate } from '../lib/format/date'
@@ -32,9 +35,12 @@ import { useToast } from '../lib/toast'
 import {
   countCharacters,
   type ExerciseForm,
+  formFromTemplate,
   formFromWorkout,
   normalizeBody,
   type SetForm,
+  templateFormSchema,
+  toTemplateInput,
   toWorkoutInput,
   type WorkoutForm,
   workoutFormSchema,
@@ -52,19 +58,58 @@ const VISIBILITIES = [
 
 /** 入力の欄の名前（API の errors の field を、入力の欄に結び付けるため） */
 const FORM_FIELDS =
-  /^(performedOn|durationMin|body|visibility|exercises(\.\d+\.sets(\.\d+\.(weight|reps|duration|distance))?)?)$/
+  /^(name|performedOn|durationMin|body|visibility|exercises(\.\d+\.sets(\.\d+\.(weight|reps|duration|distance))?)?)$/
 
 /**
- * S-13 記録の作成（`/workouts/new`）・編集（`/workouts/:workoutId/edit`）。docs/screens.md。
+ * S-13 記録の作成（`/workouts/new`）・編集（`/workouts/:workoutId/edit`）と、テンプレートの作成（`/templates/new`）・編集
+ * （`/templates/:templateId/edit`）。docs/screens.md。
  *
- * テンプレート・前回の記録の呼び出し（段階 4）は、その PR で足す
+ * テンプレートは同じ部品で、名前・種目・セットだけを入力する（実施日・時間・ひとこと・画像・公開範囲・一時保存はない）。
+ * テンプレート・前回の記録の呼び出し（段階 4 の 3-3）は、その PR で足す
  */
-export function WorkoutEditorPage() {
-  const { workoutId } = useParams()
+export function WorkoutEditorPage({ kind = 'workout' }: { kind?: 'workout' | 'template' }) {
+  const { workoutId, templateId } = useParams()
+  if (kind === 'template') {
+    return templateId === undefined ? (
+      <WorkoutEditor kind="template" />
+    ) : (
+      <TemplateLoader templateId={templateId} />
+    )
+  }
   if (workoutId === undefined) {
-    return <WorkoutEditor />
+    return <WorkoutEditor kind="workout" />
   }
   return <EditLoader workoutId={workoutId} />
+}
+
+/** テンプレートの編集：今の内容を読み込んでから開く。他人のテンプレート・ないテンプレートは開かない（サーバーは 404） */
+function TemplateLoader({ templateId }: { templateId: string }) {
+  const id = /^\d+$/.test(templateId) ? Number(templateId) : null
+  const query = useQuery({
+    queryKey: ['templates', id],
+    queryFn: () => fetchTemplate(id as number),
+    enabled: id !== null,
+  })
+  if (
+    id === null ||
+    (query.error instanceof ApiError && query.error.code === 'TEMPLATE_NOT_FOUND')
+  ) {
+    return <p className={styles.message}>このテンプレートは見つかりません</p>
+  }
+  if (query.error) {
+    return (
+      <div className={styles.message}>
+        <p>{errorMessage(query.error)}</p>
+        <button type="button" className="button-secondary" onClick={() => void query.refetch()}>
+          もう一度読み込む
+        </button>
+      </div>
+    )
+  }
+  if (!query.data) {
+    return <p className={styles.message}>読み込み中…</p>
+  }
+  return <WorkoutEditor kind="template" template={query.data} />
 }
 
 /** 編集：今の内容を読み込んでから開く。自分の記録でなければ開かない（サーバーも 403 にする） */
@@ -91,14 +136,25 @@ function EditLoader({ workoutId }: { workoutId: string }) {
   if (!query.data) {
     return <p className={styles.message}>読み込み中…</p>
   }
-  return <WorkoutEditor workout={query.data} />
+  return <WorkoutEditor kind="workout" workout={query.data} />
 }
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'WORKOUT_NOT_FOUND'
 }
 
-function WorkoutEditor({ workout }: { workout?: Workout }) {
+interface EditorProps {
+  kind: 'workout' | 'template'
+  /** 記録の編集のときの今の記録 */
+  workout?: Workout
+  /** テンプレートの編集のときの今のテンプレート */
+  template?: Template
+}
+
+function WorkoutEditor({ kind, workout, template }: EditorProps) {
+  const isTemplate = kind === 'template'
+  // 保存し直す（編集）か
+  const editing = isTemplate ? template !== undefined : workout !== undefined
   const { user } = useAuth()
   const units: Units = useMemo(
     () => ({ weightUnit: user?.weightUnit ?? 'kg', distanceUnit: user?.distanceUnit ?? 'km' }),
@@ -107,8 +163,11 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
   // 未来の日付の判定と、実施日の初期値（日本時間の今日）。開いたときの日付で決める
   const [today] = useState(() => tokyoDate(new Date()))
   const resolver = useMemo(
-    () => zodResolver(workoutFormSchema(units, today)) as unknown as Resolver<WorkoutForm>,
-    [units, today],
+    () =>
+      (isTemplate
+        ? zodResolver(templateFormSchema(units))
+        : zodResolver(workoutFormSchema(units, today))) as unknown as Resolver<WorkoutForm>,
+    [isTemplate, units, today],
   )
   const {
     control,
@@ -122,9 +181,17 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
     resolver,
     // 欄を離れたときに理由を出し、そのあとは打つたびに確かめる
     mode: 'onTouched',
-    defaultValues: workout
-      ? formFromWorkout(workout, units)
-      : { performedOn: today, durationMin: '', body: '', visibility: 'public', exercises: [] },
+    defaultValues: isTemplate
+      ? {
+          performedOn: today,
+          durationMin: '',
+          body: '',
+          visibility: 'public',
+          ...(template ? formFromTemplate(template, units) : { name: '', exercises: [] }),
+        }
+      : workout
+        ? formFromWorkout(workout, units)
+        : { performedOn: today, durationMin: '', body: '', visibility: 'public', exercises: [] },
   })
   const exercises = useFieldArray({ control, name: 'exercises' })
   const images = useImages(workout)
@@ -134,14 +201,18 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
   >(null)
   const username = user?.username ?? ''
   // 書きかけの一時保存（作成だけ）。前の書きかけがあれば、続けるか破棄するかを聞くまで保存しない（上書きしないように）
-  const [pendingDraft, setPendingDraft] = useState(() => (workout ? null : loadDraft(username)))
+  const [pendingDraft, setPendingDraft] = useState(() =>
+    editing || isTemplate ? null : loadDraft(username),
+  )
+  // 一時保存するのは、記録の作成だけ
+  const drafting = !editing && !isTemplate
   // 入力の値（変わるたびに新しくなる）。すべての欄に初期値を入れているので、欠けた欄はない
   const values = useWatch({ control }) as WorkoutForm
   useEffect(() => {
-    if (!workout && pendingDraft === null && isDirty) {
+    if (drafting && pendingDraft === null && isDirty) {
       saveDraft(username, values)
     }
-  }, [values, workout, pendingDraft, isDirty, username])
+  }, [values, drafting, pendingDraft, isDirty, username])
   const [confirmingClose, setConfirmingClose] = useState(false)
   const navigate = useNavigate()
   const goBack = useGoBack()
@@ -188,6 +259,10 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
   }
 
   const submit = handleSubmit(async (form) => {
+    if (isTemplate) {
+      await saveTemplate(form)
+      return
+    }
     const input = toWorkoutInput(form, units)
     try {
       const saved = workout
@@ -206,6 +281,22 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
       showFailure(err)
     }
   })
+
+  /** テンプレートを保存して、一覧（S-14）へ戻る。作成・編集の画面は履歴に残さない */
+  async function saveTemplate(form: WorkoutForm) {
+    const input = toTemplateInput({ name: form.name ?? '', exercises: form.exercises }, units)
+    try {
+      const saved = template
+        ? await updateTemplate(template.id, input)
+        : await createTemplate(input)
+      queryClient.setQueryData(['templates', saved.id], saved)
+      void queryClient.invalidateQueries({ queryKey: ['templates', 'list'] })
+      toast('テンプレートを保存しました')
+      void navigate('/templates', { replace: true })
+    } catch (err) {
+      showFailure(err)
+    }
+  }
 
   /** 入力の欄に結び付くエラーはその欄の下に、それ以外はお知らせで出す。入力は残す */
   function showFailure(err: unknown) {
@@ -241,14 +332,35 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
         >
           ×
         </button>
-        <h1 className={styles.title}>{workout ? '記録を編集' : '新しい記録'}</h1>
+        <h1 className={styles.title}>
+          {isTemplate ? (
+            // スマートフォンの幅では折り返すので、語の切れ目でだけ折り返す（「テンプレ / ート」にしない）
+            editing ? (
+              <>
+                テンプレートを
+                <wbr />
+                編集
+              </>
+            ) : (
+              <>
+                新しい
+                <wbr />
+                テンプレート
+              </>
+            )
+          ) : editing ? (
+            '記録を編集'
+          ) : (
+            '新しい記録'
+          )}
+        </h1>
         <button
           type="submit"
           form="workout-form"
           className="button-primary"
           disabled={!isValid || isSubmitting || images.busy}
         >
-          {workout ? '保存する' : '投稿する'}
+          {isTemplate ? 'テンプレートを保存' : editing ? '保存する' : '投稿する'}
         </button>
       </div>
 
@@ -283,35 +395,54 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
       )}
 
       <form id="workout-form" className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
-        <div className={styles.row}>
-          <label htmlFor="performedOn">実施日</label>
-          <div>
-            <input
-              id="performedOn"
-              type="date"
-              max={today}
-              aria-invalid={errors.performedOn ? true : undefined}
-              aria-describedby={errors.performedOn ? 'performedOn-error' : undefined}
-              {...register('performedOn')}
-            />
-            <FieldError id="performedOn-error" message={errors.performedOn?.message} />
+        {isTemplate && (
+          <div className={styles.row}>
+            <label htmlFor="name">名前</label>
+            <div>
+              <input
+                id="name"
+                placeholder="脚の日"
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? 'name-error' : undefined}
+                {...register('name')}
+              />
+              <FieldError id="name-error" message={errors.name?.message} />
+            </div>
           </div>
-        </div>
-        <div className={styles.row}>
-          <label htmlFor="durationMin">トレーニング時間（分）</label>
-          <div>
-            <input
-              id="durationMin"
-              inputMode="numeric"
-              className={styles.short}
-              placeholder="任意"
-              aria-invalid={errors.durationMin ? true : undefined}
-              aria-describedby={errors.durationMin ? 'durationMin-error' : undefined}
-              {...register('durationMin')}
-            />
-            <FieldError id="durationMin-error" message={errors.durationMin?.message} />
-          </div>
-        </div>
+        )}
+        {!isTemplate && (
+          <>
+            <div className={styles.row}>
+              <label htmlFor="performedOn">実施日</label>
+              <div>
+                <input
+                  id="performedOn"
+                  type="date"
+                  max={today}
+                  aria-invalid={errors.performedOn ? true : undefined}
+                  aria-describedby={errors.performedOn ? 'performedOn-error' : undefined}
+                  {...register('performedOn')}
+                />
+                <FieldError id="performedOn-error" message={errors.performedOn?.message} />
+              </div>
+            </div>
+            <div className={styles.row}>
+              <label htmlFor="durationMin">トレーニング時間（分）</label>
+              <div>
+                <input
+                  id="durationMin"
+                  inputMode="numeric"
+                  className={styles.short}
+                  placeholder="任意"
+                  aria-invalid={errors.durationMin ? true : undefined}
+                  aria-describedby={errors.durationMin ? 'durationMin-error' : undefined}
+                  {...register('durationMin')}
+                />
+                <FieldError id="durationMin-error" message={errors.durationMin?.message} />
+              </div>
+            </div>
+          </>
+        )}
 
         {exercises.fields.map((field, index) => (
           <ExerciseFields
@@ -336,46 +467,50 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
           ＋ 種目を追加
         </button>
 
-        <div className={styles.field}>
-          <label htmlFor="body">ひとこと</label>
-          <textarea
-            id="body"
-            rows={3}
-            aria-invalid={errors.body ? true : undefined}
-            aria-describedby="body-count"
-            {...register('body')}
-          />
-          <p
-            id="body-count"
-            className={bodyLength > BODY_MAX_LENGTH ? styles.countOver : styles.count}
-          >
-            {bodyLength} / {BODY_MAX_LENGTH}
-          </p>
-          <FieldError message={errors.body?.message} />
-        </div>
+        {!isTemplate && (
+          <>
+            <div className={styles.field}>
+              <label htmlFor="body">ひとこと</label>
+              <textarea
+                id="body"
+                rows={3}
+                aria-invalid={errors.body ? true : undefined}
+                aria-describedby="body-count"
+                {...register('body')}
+              />
+              <p
+                id="body-count"
+                className={bodyLength > BODY_MAX_LENGTH ? styles.countOver : styles.count}
+              >
+                {bodyLength} / {BODY_MAX_LENGTH}
+              </p>
+              <FieldError message={errors.body?.message} />
+            </div>
 
-        <WorkoutImagesField
-          images={images.items}
-          busy={images.busy}
-          message={images.message}
-          onAdd={(files) => void images.add(files)}
-          onRemove={images.remove}
-        />
+            <WorkoutImagesField
+              images={images.items}
+              busy={images.busy}
+              message={images.message}
+              onAdd={(files) => void images.add(files)}
+              onRemove={images.remove}
+            />
 
-        <fieldset className={styles.visibility}>
-          <legend>公開範囲</legend>
-          {VISIBILITIES.map((option) => (
-            <label key={option.value} className={styles.radio}>
-              <input type="radio" value={option.value} {...register('visibility')} />
-              {option.label}
-              {option.value === 'public' && user?.isPrivate && (
-                <span className={styles.note}>
-                  鍵アカウントなので、承認したフォロワーだけに見えます
-                </span>
-              )}
-            </label>
-          ))}
-        </fieldset>
+            <fieldset className={styles.visibility}>
+              <legend>公開範囲</legend>
+              {VISIBILITIES.map((option) => (
+                <label key={option.value} className={styles.radio}>
+                  <input type="radio" value={option.value} {...register('visibility')} />
+                  {option.label}
+                  {option.value === 'public' && user?.isPrivate && (
+                    <span className={styles.note}>
+                      鍵アカウントなので、承認したフォロワーだけに見えます
+                    </span>
+                  )}
+                </label>
+              ))}
+            </fieldset>
+          </>
+        )}
       </form>
 
       {picker && (
@@ -388,10 +523,14 @@ function WorkoutEditor({ workout }: { workout?: Workout }) {
       )}
       {confirmingClose && (
         <ConfirmDialog
-          title="入力中の記録は保存されません。閉じますか？"
+          title={
+            isTemplate
+              ? '入力中のテンプレートは保存されません。閉じますか？'
+              : '入力中の記録は保存されません。閉じますか？'
+          }
           confirmLabel="閉じる（入力を捨てる）"
           onConfirm={() => {
-            if (!workout) clearDraft(username)
+            if (drafting) clearDraft(username)
             goBack()
           }}
           onCancel={() => setConfirmingClose(false)}
