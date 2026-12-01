@@ -109,22 +109,42 @@ public class WorkoutInputValidator {
     if (!isOneOf(VISIBILITIES, input.visibility())) {
       errors.add(new FieldError("visibility", "公開範囲を選んでください"));
     }
-    boolean unitsValid = true;
-    if (!isOneOf(WEIGHT_UNITS, input.weightUnit())) {
-      errors.add(new FieldError("weightUnit", "重量の単位を選んでください"));
-      unitsValid = false;
-    }
-    if (!isOneOf(DISTANCE_UNITS, input.distanceUnit())) {
-      errors.add(new FieldError("distanceUnit", "距離の単位を選んでください"));
-      unitsValid = false;
-    }
-    validateExercises(me, input, unitsValid, errors);
+    errors.addAll(
+        validateExercises(me, input.weightUnit(), input.distanceUnit(), input.exercises()));
     return errors;
   }
 
-  private void validateExercises(
-      long me, WorkoutInput input, boolean unitsValid, List<FieldError> errors) {
-    List<WorkoutInput.Exercise> exercises = input.exercises();
+  /**
+   * 単位と、種目・セットのチェック。記録（A-20・A-22）とテンプレート（A-42・A-43）で同じ決まり。
+   *
+   * @param me 入力する人（その人の自分専用の種目だけを使える）
+   * @return 項目ごとのエラー（weightUnit・distanceUnit・exercises…）。なければ空
+   */
+  public List<FieldError> validateExercises(
+      long me, String weightUnit, String distanceUnit, List<WorkoutInput.Exercise> exercises) {
+    List<FieldError> errors = new ArrayList<>();
+    boolean unitsValid = true;
+    if (!isOneOf(WEIGHT_UNITS, weightUnit)) {
+      errors.add(new FieldError("weightUnit", "重量の単位を選んでください"));
+      unitsValid = false;
+    }
+    if (!isOneOf(DISTANCE_UNITS, distanceUnit)) {
+      errors.add(new FieldError("distanceUnit", "距離の単位を選んでください"));
+      unitsValid = false;
+    }
+    validateExerciseList(me, exercises, unitsValid ? weightUnit : null, distanceUnit, errors);
+    return errors;
+  }
+
+  /**
+   * @param weightUnit 単位が正しくないときは null（セットの値は確かめない）
+   */
+  private void validateExerciseList(
+      long me,
+      List<WorkoutInput.Exercise> exercises,
+      String weightUnit,
+      String distanceUnit,
+      List<FieldError> errors) {
     if (exercises == null || exercises.isEmpty() || exercises.size() > MAX_EXERCISES) {
       errors.add(new FieldError("exercises", "種目は1〜20件で入力してください"));
       if (exercises == null) {
@@ -153,16 +173,16 @@ public class WorkoutInputValidator {
       if (recordType == null) {
         errors.add(new FieldError(path + ".exerciseId", "種目が見つかりません"));
       }
-      validateSets(exercise.sets(), recordType, input, unitsValid, path, errors);
+      validateSets(exercise.sets(), recordType, weightUnit, distanceUnit, path, errors);
     }
   }
 
-  /** 種目が使えないとき・単位が正しくないときは、セットの値は確かめない（どの決まりで確かめるか決まらないため） */
+  /** 種目が使えないとき・単位が正しくないとき（weightUnit が null）は、セットの値は確かめない（どの決まりで確かめるか決まらないため） */
   private static void validateSets(
       List<SetInput> sets,
       String recordType,
-      WorkoutInput input,
-      boolean unitsValid,
+      String weightUnit,
+      String distanceUnit,
       String path,
       List<FieldError> errors) {
     if (sets == null || sets.isEmpty() || sets.size() > MAX_SETS) {
@@ -176,8 +196,8 @@ public class WorkoutInputValidator {
       SetInput set = sets.get(j);
       if (set == null) {
         errors.add(new FieldError(setPath, "セットを入力してください"));
-      } else if (recordType != null && unitsValid) {
-        SetRules.check(set, recordType, input.weightUnit(), input.distanceUnit())
+      } else if (recordType != null && weightUnit != null) {
+        SetRules.check(set, recordType, weightUnit, distanceUnit)
             .forEach(
                 (field, message) -> errors.add(new FieldError(setPath + "." + field, message)));
       }
