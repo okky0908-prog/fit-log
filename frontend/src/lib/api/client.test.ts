@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { WorkoutInput } from '../validation/workout'
+import type { TemplateInput } from './client'
 import type { AuthResponse } from './types'
 
 // client.ts はアクセストークン・再発行中の Promise をモジュールの変数に持つので、テストごとに読み込み直す
@@ -764,5 +765,39 @@ describe('フォローのリクエスト・設定（A-74〜A-76・A-13）', () =
     expect(call(1).url).toBe('/api/account/settings')
     expect(call(1).init.method).toBe('PATCH')
     expect(JSON.parse(String(call(1).init.body))).toEqual({ isPrivate: true })
+  })
+})
+
+describe('テンプレート（A-40〜A-44）', () => {
+  test('一覧・1件は GET、作成は POST、変更は PUT、削除は DELETE で送る', async () => {
+    await loggedIn()
+    const template = { id: 3, name: '脚の日', exercises: [] }
+    fetchMock.mockResolvedValueOnce(json(200, []))
+    fetchMock.mockResolvedValueOnce(json(200, template))
+    fetchMock.mockResolvedValueOnce(json(201, template))
+    fetchMock.mockResolvedValueOnce(json(200, template))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const input: TemplateInput = {
+      name: '脚の日',
+      weightUnit: 'kg',
+      distanceUnit: 'km',
+      exercises: [{ exerciseId: 8, sets: [{ reps: 20 }] }],
+    }
+
+    await expect(client.fetchTemplates()).resolves.toEqual([])
+    await expect(client.fetchTemplate(3)).resolves.toEqual(template)
+    await client.createTemplate(input)
+    await client.updateTemplate(3, input)
+    await expect(client.deleteTemplate(3)).resolves.toBeUndefined()
+
+    expect([1, 2, 3, 4, 5].map((n) => [call(n).init.method, call(n).url])).toEqual([
+      ['GET', '/api/templates'],
+      ['GET', '/api/templates/3'],
+      ['POST', '/api/templates'],
+      ['PUT', '/api/templates/3'],
+      ['DELETE', '/api/templates/3'],
+    ])
+    expect(JSON.parse(String(call(3).init.body))).toEqual(input)
+    expect(authorization(5)).toBe('Bearer access-1')
   })
 })

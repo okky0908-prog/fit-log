@@ -19,6 +19,7 @@ import { BodyPage } from './BodyPage'
 import { GoalsPage } from './GoalsPage'
 import { GoalEditorPage } from './GoalEditorPage'
 import { SignupPage } from './SignupPage'
+import { TemplatesPage } from './TemplatesPage'
 import { VerifyEmailPage } from './VerifyEmailPage'
 import { WorkoutDetailPage } from './WorkoutDetailPage'
 import { WorkoutEditorPage } from './WorkoutEditorPage'
@@ -53,6 +54,15 @@ export const routes: RouteObject[] = [
               { path: '/workouts/new', element: <WorkoutEditorPage /> },
               { path: '/workouts/:workoutId', element: <WorkoutDetailPage /> },
               { path: '/workouts/:workoutId/edit', element: <WorkoutEditorPage /> },
+              { path: '/templates', element: <TemplatesPage /> },
+              {
+                path: '/templates/new',
+                element: <WorkoutEditorPage key="template-new" kind="template" />,
+              },
+              {
+                path: '/templates/:templateId/edit',
+                element: <WorkoutEditorPage key="template-edit" kind="template" />,
+              },
               { path: '/search', element: <SearchPage key="workouts" kind="workouts" /> },
               { path: '/search/users', element: <SearchPage key="users" kind="users" /> },
               { path: '/notifications', element: <NotificationsPage /> },

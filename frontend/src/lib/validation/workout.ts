@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { RecordType, Visibility, Workout } from '../api/types'
+import type { RecordType, Template, Visibility, Workout } from '../api/types'
 import { distanceValue, formatDuration, weightValue } from '../format/units'
 import type { Units } from '../format/workout'
 
@@ -35,11 +35,14 @@ export interface WorkoutForm {
   body: string
   visibility: Visibility
   exercises: ExerciseForm[]
+  /** テンプレートの名前（同じ画面でテンプレートを編集するときだけ使う。記録では使わない） */
+  name?: string
 }
 
 const MAX_EXERCISES = 20
 const MAX_SETS = 20
 const BODY_MAX_LENGTH = 280
+const TEMPLATE_NAME_MAX_LENGTH = 30
 const MAX_DURATION_SEC = 24 * 60 * 60
 
 const INTEGER = /^\d+$/
@@ -62,6 +65,7 @@ const MESSAGES = {
   body: `ひとことは${BODY_MAX_LENGTH}文字以内で入力してください`,
   exercises: `種目は1〜${MAX_EXERCISES}件で入力してください`,
   sets: `セットは1〜${MAX_SETS}件で入力してください`,
+  templateName: `テンプレートの名前は1〜${TEMPLATE_NAME_MAX_LENGTH}文字で入力してください`,
   weight: {
     kg: '重量は0.25〜500kgの範囲で、0.25kg刻みで入力してください',
     lb: '重量は0.5〜1100lbの範囲で、0.5lb刻みで入力してください',
@@ -137,21 +141,48 @@ export function workoutFormSchema(units: Units, today: string) {
       if (countCharacters(normalizeBody(form.body)) > BODY_MAX_LENGTH) {
         issue(['body'], MESSAGES.body)
       }
-      const exercises = form.exercises as ExerciseForm[]
-      if (exercises.length === 0 || exercises.length > MAX_EXERCISES) {
-        issue(['exercises'], MESSAGES.exercises)
-      }
-      exercises.forEach((exercise, i) => {
-        if (exercise.sets.length === 0 || exercise.sets.length > MAX_SETS) {
-          issue(['exercises', i, 'sets'], MESSAGES.sets)
-        }
-        exercise.sets.forEach((set, j) => {
-          for (const [field, message] of setProblems(set, exercise.recordType, units)) {
-            issue(['exercises', i, 'sets', j, field], message)
-          }
-        })
-      })
+      checkExercises(form.exercises as ExerciseForm[], units, issue)
     })
+}
+
+/** テンプレートの入力（S-13 のテンプレートの編集）。名前・種目・セットだけ */
+export interface TemplateForm {
+  name: string
+  exercises: ExerciseForm[]
+}
+
+/** テンプレートの入力のチェック。名前は前後の空白を除いて1〜30文字、種目とセットの決まりは記録と同じ */
+export function templateFormSchema(units: Units) {
+  return z.object({ name: z.string(), exercises: z.array(z.any()) }).superRefine((form, ctx) => {
+    const issue = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message })
+    const length = countCharacters(form.name.trim())
+    if (length < 1 || length > TEMPLATE_NAME_MAX_LENGTH) {
+      issue(['name'], MESSAGES.templateName)
+    }
+    checkExercises(form.exercises as ExerciseForm[], units, issue)
+  })
+}
+
+/** 種目とセットのチェック（記録とテンプレートで同じ決まり） */
+function checkExercises(
+  exercises: ExerciseForm[],
+  units: Units,
+  issue: (path: (string | number)[], message: string) => void,
+) {
+  if (exercises.length === 0 || exercises.length > MAX_EXERCISES) {
+    issue(['exercises'], MESSAGES.exercises)
+  }
+  exercises.forEach((exercise, i) => {
+    if (exercise.sets.length === 0 || exercise.sets.length > MAX_SETS) {
+      issue(['exercises', i, 'sets'], MESSAGES.sets)
+    }
+    exercise.sets.forEach((set, j) => {
+      for (const [field, message] of setProblems(set, exercise.recordType, units)) {
+        issue(['exercises', i, 'sets', j, field], message)
+      }
+    })
+  })
 }
 
 /** セットの値の問題（欄と文言）。記録方式に合う欄だけを見る */
@@ -217,11 +248,25 @@ export function toWorkoutInput(form: WorkoutForm, units: Units): WorkoutInput {
     visibility: form.visibility,
     weightUnit: units.weightUnit,
     distanceUnit: units.distanceUnit,
-    exercises: form.exercises.map((exercise) => ({
-      exerciseId: exercise.exerciseId,
-      sets: exercise.sets.map((set) => toSetInput(set, exercise.recordType)),
-    })),
+    exercises: toExerciseInputs(form.exercises),
   }
+}
+
+/** チェックを通ったテンプレートの入力を、API（A-42・A-43）に送る形にする。名前は前後の空白を除く */
+export function toTemplateInput(form: TemplateForm, units: Units) {
+  return {
+    name: form.name.trim(),
+    weightUnit: units.weightUnit,
+    distanceUnit: units.distanceUnit,
+    exercises: toExerciseInputs(form.exercises),
+  }
+}
+
+function toExerciseInputs(exercises: ExerciseForm[]): WorkoutInput['exercises'] {
+  return exercises.map((exercise) => ({
+    exerciseId: exercise.exerciseId,
+    sets: exercise.sets.map((set) => toSetInput(set, exercise.recordType)),
+  }))
 }
 
 function toSetInput(set: SetForm, recordType: RecordType): SetInput {
@@ -245,18 +290,30 @@ export function formFromWorkout(workout: Workout, units: Units): WorkoutForm {
     durationMin: workout.durationMin === null ? '' : String(workout.durationMin),
     body: workout.body,
     visibility: workout.visibility,
-    exercises: workout.exercises.map((exercise) => ({
-      exerciseId: exercise.exerciseId,
-      name: exercise.name,
-      bodyPart: exercise.bodyPart,
-      recordType: exercise.recordType,
-      isRunning: exercise.isRunning,
-      sets: exercise.sets.map((set) => ({
-        weight: set.weightKg === null ? '' : weightValue(set.weightKg, units.weightUnit),
-        reps: set.reps === null ? '' : String(set.reps),
-        duration: set.durationSec === null ? '' : formatDuration(set.durationSec),
-        distance: set.distanceKm === null ? '' : distanceValue(set.distanceKm, units.distanceUnit),
-      })),
-    })),
+    exercises: exerciseForms(workout.exercises, units),
   }
+}
+
+/** テンプレートの編集で開くときの入力の値（記録の編集と同じく、ユーザーの単位にして表示と同じ桁に丸める） */
+export function formFromTemplate(template: Template, units: Units): TemplateForm {
+  return { name: template.name, exercises: exerciseForms(template.exercises, units) }
+}
+
+function exerciseForms(
+  exercises: (Workout['exercises'][number] | Template['exercises'][number])[],
+  units: Units,
+): ExerciseForm[] {
+  return exercises.map((exercise) => ({
+    exerciseId: exercise.exerciseId,
+    name: exercise.name,
+    bodyPart: exercise.bodyPart,
+    recordType: exercise.recordType,
+    isRunning: exercise.isRunning,
+    sets: exercise.sets.map((set) => ({
+      weight: set.weightKg === null ? '' : weightValue(set.weightKg, units.weightUnit),
+      reps: set.reps === null ? '' : String(set.reps),
+      duration: set.durationSec === null ? '' : formatDuration(set.durationSec),
+      distance: set.distanceKm === null ? '' : distanceValue(set.distanceKm, units.distanceUnit),
+    })),
+  }))
 }

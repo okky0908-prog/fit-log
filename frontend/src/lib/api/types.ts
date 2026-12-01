@@ -490,6 +490,38 @@ export interface CheerState {
   cheeredByMe: boolean
 }
 
+/** A-41〜A-43 テンプレート1件（docs/api.md「Template」）。セットの値は kg・km・秒 */
+export interface Template {
+  id: number
+  name: string
+  createdAt: string
+  updatedAt: string
+  exercises: {
+    exerciseId: number
+    name: string
+    bodyPart: string
+    recordType: RecordType
+    isRunning: boolean
+    sets: {
+      weightKg: number | null
+      reps: number | null
+      durationSec: number | null
+      distanceKm: number | null
+    }[]
+  }[]
+}
+
+/** A-40 テンプレート一覧の1件（docs/api.md「TemplateSummary」） */
+export interface TemplateSummary {
+  id: number
+  name: string
+  updatedAt: string
+  /** 種目の名前（並び順のとおり） */
+  exerciseNames: string[]
+  /** 0 なら「種目がありません」と出し、使えなくする */
+  exerciseCount: number
+}
+
 /** A-97 今週のひとこと（ホーム） */
 export interface ThisWeek {
   /** 今週（日本時間の月〜日）の、記録した日の数 */

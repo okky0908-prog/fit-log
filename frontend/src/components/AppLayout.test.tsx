@@ -136,3 +136,13 @@ test('ナビゲーションの「検索」から検索の画面へ移る', async
 
   expect(router.state.location.pathname).toBe('/search')
 })
+
+test('アイコンのメニューの「テンプレート」から一覧へ移る', async () => {
+  vi.mocked(api.fetchTemplates).mockResolvedValue([])
+  const { router } = renderApp('/')
+
+  await userEvent.click(await screen.findByRole('button', { name: '自分のメニュー' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'テンプレート' }))
+
+  expect(router.state.location.pathname).toBe('/templates')
+})

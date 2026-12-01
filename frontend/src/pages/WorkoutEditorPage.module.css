@@ -31,6 +31,8 @@
   flex: 1;
   margin: 0;
   font-size: 1.0625rem;
+  /* 語の途中で折り返さない（折り返してよい位置は <wbr> で示す） */
+  word-break: keep-all;
 }
 
 .form {

@@ -19,6 +19,8 @@ import type {
   UnreadCount,
   FollowStatus,
   Profile,
+  Template,
+  TemplateSummary,
   ThisWeek,
   PublicGoal,
   UserListItem,
@@ -587,6 +589,39 @@ export function fetchGoals(status: 'active' | 'achieved'): Promise<Goal[]> {
 /** A-114 目標の削除（応援・達成の記録・通知も消える）。他人の目標・ない目標は 404（GOAL_NOT_FOUND） */
 export function deleteGoal(id: number): Promise<void> {
   return apiFetch(`/api/goals/${id}`, { method: 'DELETE', auth: true })
+}
+
+/** A-42・A-43 テンプレートの入力。種目とセットは記録（A-20）と同じ形で、入力した単位のまま送る */
+export interface TemplateInput {
+  name: string
+  weightUnit: 'kg' | 'lb'
+  distanceUnit: 'km' | 'mi'
+  exercises: WorkoutInput['exercises']
+}
+
+/** A-40 自分のテンプレート（更新日時の新しい順。20件まで） */
+export function fetchTemplates(): Promise<TemplateSummary[]> {
+  return apiFetch('/api/templates', { auth: true })
+}
+
+/** A-41 テンプレート1件。他人のテンプレート・ないテンプレートは 404（TEMPLATE_NOT_FOUND） */
+export function fetchTemplate(id: number): Promise<Template> {
+  return apiFetch(`/api/templates/${id}`, { auth: true })
+}
+
+/** A-42 テンプレートの作成。20件あれば 409（TEMPLATE_LIMIT_EXCEEDED） */
+export function createTemplate(input: TemplateInput): Promise<Template> {
+  return apiFetch('/api/templates', { method: 'POST', body: input, auth: true })
+}
+
+/** A-43 テンプレートの変更（名前・種目・セットを置き換える） */
+export function updateTemplate(id: number, input: TemplateInput): Promise<Template> {
+  return apiFetch(`/api/templates/${id}`, { method: 'PUT', body: input, auth: true })
+}
+
+/** A-44 テンプレートの削除 */
+export function deleteTemplate(id: number): Promise<void> {
+  return apiFetch(`/api/templates/${id}`, { method: 'DELETE', auth: true })
 }
 
 /** A-97 今週のひとこと（今週の日数と、毎週の頻度の目標の達成率） */
