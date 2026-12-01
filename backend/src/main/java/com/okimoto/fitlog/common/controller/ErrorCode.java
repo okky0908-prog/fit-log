@@ -55,6 +55,8 @@ public enum ErrorCode {
   BODY_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "体重の記録が見つかりません"),
   /** 承認・拒否しようとしたフォローのリクエストがない（取り消された・もう承認した・そのユーザーがいない） */
   FOLLOW_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "フォローのリクエストが見つかりません"),
+  /** テンプレートが存在しない・他人のテンプレート */
+  TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "テンプレートが見つかりません"),
   /** 目標が存在しない・見てはいけない（本人だけの操作では、他人の目標は公開した目標でもこれ） */
   GOAL_NOT_FOUND(HttpStatus.NOT_FOUND, "目標が見つかりません"),
 
@@ -71,6 +73,8 @@ public enum ErrorCode {
   EXERCISE_IN_USE(HttpStatus.CONFLICT, "記録・目標で使っている種目は削除できません"),
   /** 達成済み以外の目標が10件ある（作成のときだけ） */
   GOAL_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "進行中の目標は10件までです"),
+  /** テンプレートが20件ある（作成のときだけ） */
+  TEMPLATE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "テンプレートは20件までです"),
   PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "送信するデータが大きすぎます"),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "リクエストの形式（Content-Type）に対応していません"),
 

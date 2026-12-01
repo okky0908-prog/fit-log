@@ -201,12 +201,18 @@ public class WorkoutService {
 
   /** 送られた種目とセットを、保存する形（kg・km・秒）にする */
   private static List<NewWorkout.Exercise> exercises(WorkoutInput input) {
-    return input.exercises().stream()
+    return toStored(input.exercises(), input.weightUnit(), input.distanceUnit());
+  }
+
+  /** チェックを通った種目とセットを、保存する値（kg・km）にする。記録とテンプレートで同じ換算 */
+  public static List<NewWorkout.Exercise> toStored(
+      List<WorkoutInput.Exercise> exercises, String weightUnit, String distanceUnit) {
+    return exercises.stream()
         .map(exercise ->
             new NewWorkout.Exercise(
                 exercise.exerciseId(),
                 exercise.sets().stream()
-                    .map(set -> SetRules.toStored(set, input.weightUnit(), input.distanceUnit()))
+                    .map(set -> SetRules.toStored(set, weightUnit, distanceUnit))
                     .toList()))
         .toList();
   }
