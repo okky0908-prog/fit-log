@@ -11,9 +11,10 @@ import {
   useWatch,
   type UseFormRegister,
 } from 'react-hook-form'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ExercisePicker } from '../components/ExercisePicker'
+import { TemplatePicker } from '../components/TemplatePicker'
 import { type ImageItem, MAX_IMAGES, WorkoutImagesField } from '../components/WorkoutImagesField'
 import {
   ApiError,
@@ -65,7 +66,8 @@ const FORM_FIELDS =
  * （`/templates/:templateId/edit`）。docs/screens.md。
  *
  * テンプレートは同じ部品で、名前・種目・セットだけを入力する（実施日・時間・ひとこと・画像・公開範囲・一時保存はない）。
- * テンプレート・前回の記録の呼び出し（段階 4 の 3-3）は、その PR で足す
+ * 記録の作成では「📋 テンプレートから」でテンプレートの種目とセットを入れられる（`?template=ID` で開くと、はじめから入れる。F-19）。
+ * 前回の記録の呼び出しは段階 4 の 3-4 で足す
  */
 export function WorkoutEditorPage({ kind = 'workout' }: { kind?: 'workout' | 'template' }) {
   const { workoutId, templateId } = useParams()
@@ -201,8 +203,16 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
   >(null)
   const username = user?.username ?? ''
   // 書きかけの一時保存（作成だけ）。前の書きかけがあれば、続けるか破棄するかを聞くまで保存しない（上書きしないように）
+  // テンプレート一覧の「使う」から開いたときのテンプレート（記録の作成だけ）
+  const [searchParams] = useSearchParams()
+  const templateParam = searchParams.get('template')
+  const initialTemplateId =
+    !editing && !isTemplate && templateParam !== null && /^\d+$/.test(templateParam)
+      ? Number(templateParam)
+      : null
+  // テンプレートを使って開いたときは、書きかけの記録を出さない（入れたテンプレートを上書きしないように）
   const [pendingDraft, setPendingDraft] = useState(() =>
-    editing || isTemplate ? null : loadDraft(username),
+    editing || isTemplate || initialTemplateId !== null ? null : loadDraft(username),
   )
   // 一時保存するのは、記録の作成だけ
   const drafting = !editing && !isTemplate
@@ -214,12 +224,49 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
     }
   }, [values, drafting, pendingDraft, isDirty, username])
   const [confirmingClose, setConfirmingClose] = useState(false)
+  // テンプレートから：選ぶ一覧を開いているか、置き換えを確かめているテンプレート
+  const [pickingTemplate, setPickingTemplate] = useState(false)
+  const [replacingWith, setReplacingWith] = useState<number | null>(null)
   const navigate = useNavigate()
   const goBack = useGoBack()
   const toast = useToast()
   const queryClient = useQueryClient()
 
   const bodyLength = countCharacters(normalizeBody(useWatch({ control, name: 'body' })))
+
+  /** テンプレートの種目とセットで、入力中の種目とセットを置き換える（実施日・ひとことなどはそのまま） */
+  async function applyTemplate(templateId: number) {
+    try {
+      const loaded = await queryClient.fetchQuery({
+        queryKey: ['templates', templateId],
+        queryFn: () => fetchTemplate(templateId),
+      })
+      exercises.replace(formFromTemplate(loaded, units).exercises)
+    } catch (err) {
+      toast(errorMessage(err))
+    }
+  }
+
+  // 「使う」から開いたときは、はじめに1回だけ入れる
+  const appliedInitial = useRef(false)
+  useEffect(() => {
+    if (initialTemplateId !== null && !appliedInitial.current) {
+      appliedInitial.current = true
+      void applyTemplate(initialTemplateId)
+    }
+    // applyTemplate は描くたびに作り直すが、はじめの1回だけ呼ぶ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTemplateId])
+
+  /** 一覧で選んだテンプレートを入れる。入力中の種目があれば、置き換えることを確かめてから */
+  function selectTemplate(templateId: number) {
+    setPickingTemplate(false)
+    if (getValues('exercises').length > 0) {
+      setReplacingWith(templateId)
+    } else {
+      void applyTemplate(templateId)
+    }
+  }
 
   /** 自分専用の種目の名前・部位を変えたら、入力中の記録の同じ種目の表示も合わせる（セットはそのまま） */
   function renameExercise(updated: Exercise) {
@@ -394,6 +441,18 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
         </div>
       )}
 
+      {!editing && !isTemplate && (
+        <div className={styles.recall}>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => setPickingTemplate(true)}
+          >
+            📋 テンプレートから
+          </button>
+        </div>
+      )}
+
       <form id="workout-form" className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         {isTemplate && (
           <div className={styles.row}>
@@ -519,6 +578,26 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
           onClose={() => setPicker(null)}
           recordType={picker.mode === 'change' ? picker.recordType : undefined}
           onUpdated={renameExercise}
+        />
+      )}
+      {pickingTemplate && (
+        <TemplatePicker
+          onSelect={(picked) => selectTemplate(picked.id)}
+          onClose={() => setPickingTemplate(false)}
+        />
+      )}
+      {replacingWith !== null && (
+        <ConfirmDialog
+          title="入力中の種目とセットを置き換えます"
+          description="実施日・ひとことなどはそのままです"
+          confirmLabel="置き換える"
+          tone="primary"
+          onConfirm={() => {
+            const templateId = replacingWith
+            setReplacingWith(null)
+            void applyTemplate(templateId)
+          }}
+          onCancel={() => setReplacingWith(null)}
         />
       )}
       {confirmingClose && (

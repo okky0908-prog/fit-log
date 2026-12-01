@@ -15,7 +15,7 @@ const MAX_TEMPLATES = 20
 /**
  * S-14 テンプレート一覧（/templates。docs/screens.md、F-18）。更新日時の新しい順に、名前と種目の名前（N種目）を出す。
  * `…` で「編集」（S-13 のテンプレートの編集）・「削除」（確認ダイアログ）。20件あるときは「＋ 新しく作る」を押せなくする。
- * 「使う」（テンプレートを入れて S-13 を開く）は、記録の作成の画面の「テンプレートから」と一緒に足す（段階 4 の 3-3）
+ * 「使う」で、そのテンプレートを入れた状態の記録の作成の画面（S-13）を開く。種目がないテンプレートは使えない
  */
 export function TemplatesPage() {
   const query = useQuery({ queryKey: ['templates', 'list'], queryFn: fetchTemplates })
@@ -72,7 +72,18 @@ function TemplateRow({ template }: { template: TemplateSummary }) {
         <h2 id={nameId} className={styles.name}>
           {template.name}
         </h2>
-        <TemplateMenu template={template} />
+        <div className={styles.actions}>
+          {template.exerciseCount === 0 ? (
+            <button type="button" className={styles.use} disabled>
+              使う
+            </button>
+          ) : (
+            <Link to={`/workouts/new?template=${template.id}`} className={styles.use}>
+              使う
+            </Link>
+          )}
+          <TemplateMenu template={template} />
+        </div>
       </div>
       <p className={styles.exercises}>
         {template.exerciseCount === 0

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { deleteWorkout, errorMessage } from '../lib/api/client'
 import { useToast } from '../lib/toast'
 import { ConfirmDialog } from './ConfirmDialog'
+import { SaveTemplateDialog } from './SaveTemplateDialog'
 import styles from './WorkoutOwnerMenu.module.css'
 
 interface Props {
@@ -13,12 +14,13 @@ interface Props {
 }
 
 /**
- * 自分の記録の `…` メニュー（docs/screens.md「投稿カード」）。「編集」と、確認してからの「削除」。
- * 「複製」「テンプレートとして保存」は段階 4 で足す
+ * 自分の記録の `…` メニュー（docs/screens.md「投稿カード」）。「編集」「テンプレートとして保存」（名前を入れる）と、確認してからの「削除」。
+ * 「この記録を複製」は段階 4 の 3-4 で足す
  */
 export function WorkoutOwnerMenu({ workoutId, onDeleted }: Props) {
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
   const removal = useMutation({
@@ -62,6 +64,19 @@ export function WorkoutOwnerMenu({ workoutId, onDeleted }: Props) {
             <button
               type="button"
               role="menuitem"
+              className={styles.menuItemPlain}
+              onClick={() => {
+                setOpen(false)
+                setSavingTemplate(true)
+              }}
+            >
+              テンプレートとして保存
+            </button>
+          </li>
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
               className={styles.menuItem}
               onClick={() => {
                 setOpen(false)
@@ -72,6 +87,9 @@ export function WorkoutOwnerMenu({ workoutId, onDeleted }: Props) {
             </button>
           </li>
         </ul>
+      )}
+      {savingTemplate && (
+        <SaveTemplateDialog workoutId={workoutId} onClose={() => setSavingTemplate(false)} />
       )}
       {confirming && (
         <ConfirmDialog
