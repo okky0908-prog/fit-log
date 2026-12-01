@@ -14,8 +14,8 @@ interface Props {
 }
 
 /**
- * 自分の記録の `…` メニュー（docs/screens.md「投稿カード」）。「編集」「テンプレートとして保存」（名前を入れる）と、確認してからの「削除」。
- * 「この記録を複製」は段階 4 の 3-4 で足す
+ * 自分の記録の `…` メニュー（docs/screens.md「投稿カード」）。「編集」「この記録を複製」（種目とセットを入れた記録の作成の画面へ。F-19）・
+ * 「テンプレートとして保存」（名前を入れる。F-17）と、確認してからの「削除」
  */
 export function WorkoutOwnerMenu({ workoutId, onDeleted }: Props) {
   const [open, setOpen] = useState(false)
@@ -58,6 +58,16 @@ export function WorkoutOwnerMenu({ workoutId, onDeleted }: Props) {
               onClick={() => void navigate(`/workouts/${workoutId}/edit`)}
             >
               編集
+            </button>
+          </li>
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItemPlain}
+              onClick={() => void navigate(`/workouts/new?copy=${workoutId}`)}
+            >
+              この記録を複製
             </button>
           </li>
           <li role="none">

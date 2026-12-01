@@ -14,6 +14,7 @@ import {
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ExercisePicker } from '../components/ExercisePicker'
+import { RecentWorkoutPicker } from '../components/RecentWorkoutPicker'
 import { TemplatePicker } from '../components/TemplatePicker'
 import { type ImageItem, MAX_IMAGES, WorkoutImagesField } from '../components/WorkoutImagesField'
 import {
@@ -66,8 +67,9 @@ const FORM_FIELDS =
  * （`/templates/:templateId/edit`）。docs/screens.md。
  *
  * テンプレートは同じ部品で、名前・種目・セットだけを入力する（実施日・時間・ひとこと・画像・公開範囲・一時保存はない）。
- * 記録の作成では「📋 テンプレートから」でテンプレートの種目とセットを入れられる（`?template=ID` で開くと、はじめから入れる。F-19）。
- * 前回の記録の呼び出しは段階 4 の 3-4 で足す
+ * 記録の作成では「📋 テンプレートから」「⧉ 前回の記録」で、テンプレート・記録の種目とセットを入れられる（F-19）。
+ * `?template=ID`（テンプレート一覧の「使う」）・`?copy=ID`（「この記録を複製」）で開くと、はじめから入れる。
+ * 入れるのは種目とセットだけで、実施日・時間・ひとこと・画像・公開範囲はそのまま（作成のはじめの値）
  */
 export function WorkoutEditorPage({ kind = 'workout' }: { kind?: 'workout' | 'template' }) {
   const { workoutId, templateId } = useParams()
@@ -203,16 +205,12 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
   >(null)
   const username = user?.username ?? ''
   // 書きかけの一時保存（作成だけ）。前の書きかけがあれば、続けるか破棄するかを聞くまで保存しない（上書きしないように）
-  // テンプレート一覧の「使う」から開いたときのテンプレート（記録の作成だけ）
+  // テンプレート一覧の「使う」・「この記録を複製」から開いたときに入れるもの（記録の作成だけ）
   const [searchParams] = useSearchParams()
-  const templateParam = searchParams.get('template')
-  const initialTemplateId =
-    !editing && !isTemplate && templateParam !== null && /^\d+$/.test(templateParam)
-      ? Number(templateParam)
-      : null
-  // テンプレートを使って開いたときは、書きかけの記録を出さない（入れたテンプレートを上書きしないように）
+  const initialSource = !editing && !isTemplate ? sourceFromParams(searchParams) : null
+  // テンプレート・記録を入れて開いたときは、書きかけの記録を出さない（入れた内容を上書きしないように）
   const [pendingDraft, setPendingDraft] = useState(() =>
-    editing || isTemplate || initialTemplateId !== null ? null : loadDraft(username),
+    editing || isTemplate || initialSource !== null ? null : loadDraft(username),
   )
   // 一時保存するのは、記録の作成だけ
   const drafting = !editing && !isTemplate
@@ -224,9 +222,9 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
     }
   }, [values, drafting, pendingDraft, isDirty, username])
   const [confirmingClose, setConfirmingClose] = useState(false)
-  // テンプレートから：選ぶ一覧を開いているか、置き換えを確かめているテンプレート
-  const [pickingTemplate, setPickingTemplate] = useState(false)
-  const [replacingWith, setReplacingWith] = useState<number | null>(null)
+  // テンプレートから・前回の記録：選ぶ一覧を開いているか、置き換えを確かめているもの
+  const [picking, setPicking] = useState<'template' | 'workout' | null>(null)
+  const [replacingWith, setReplacingWith] = useState<Source | null>(null)
   const navigate = useNavigate()
   const goBack = useGoBack()
   const toast = useToast()
@@ -234,37 +232,49 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
 
   const bodyLength = countCharacters(normalizeBody(useWatch({ control, name: 'body' })))
 
-  /** テンプレートの種目とセットで、入力中の種目とセットを置き換える（実施日・ひとことなどはそのまま） */
-  async function applyTemplate(templateId: number) {
+  /** テンプレート・記録の種目とセットで、入力中の種目とセットを置き換える（実施日・ひとことなどはそのまま） */
+  async function applySource(source: Source) {
     try {
-      const loaded = await queryClient.fetchQuery({
-        queryKey: ['templates', templateId],
-        queryFn: () => fetchTemplate(templateId),
-      })
-      exercises.replace(formFromTemplate(loaded, units).exercises)
+      const loaded =
+        source.kind === 'template'
+          ? formFromTemplate(
+              await queryClient.fetchQuery({
+                queryKey: ['templates', source.id],
+                queryFn: () => fetchTemplate(source.id),
+              }),
+              units,
+            )
+          : formFromWorkout(
+              await queryClient.fetchQuery({
+                queryKey: ['workout', source.id],
+                queryFn: () => fetchWorkout(source.id),
+              }),
+              units,
+            )
+      exercises.replace(loaded.exercises)
     } catch (err) {
       toast(errorMessage(err))
     }
   }
 
-  // 「使う」から開いたときは、はじめに1回だけ入れる
+  // 「使う」・「この記録を複製」から開いたときは、はじめに1回だけ入れる
   const appliedInitial = useRef(false)
   useEffect(() => {
-    if (initialTemplateId !== null && !appliedInitial.current) {
+    if (initialSource !== null && !appliedInitial.current) {
       appliedInitial.current = true
-      void applyTemplate(initialTemplateId)
+      void applySource(initialSource)
     }
-    // applyTemplate は描くたびに作り直すが、はじめの1回だけ呼ぶ
+    // applySource・initialSource は描くたびに作り直すが、はじめの1回だけ呼ぶ
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTemplateId])
+  }, [])
 
-  /** 一覧で選んだテンプレートを入れる。入力中の種目があれば、置き換えることを確かめてから */
-  function selectTemplate(templateId: number) {
-    setPickingTemplate(false)
+  /** 一覧で選んだものを入れる。入力中の種目があれば、置き換えることを確かめてから */
+  function selectSource(source: Source) {
+    setPicking(null)
     if (getValues('exercises').length > 0) {
-      setReplacingWith(templateId)
+      setReplacingWith(source)
     } else {
-      void applyTemplate(templateId)
+      void applySource(source)
     }
   }
 
@@ -443,12 +453,11 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
 
       {!editing && !isTemplate && (
         <div className={styles.recall}>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => setPickingTemplate(true)}
-          >
+          <button type="button" className="button-secondary" onClick={() => setPicking('template')}>
             📋 テンプレートから
+          </button>
+          <button type="button" className="button-secondary" onClick={() => setPicking('workout')}>
+            ⧉ 前回の記録
           </button>
         </div>
       )}
@@ -580,10 +589,17 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
           onUpdated={renameExercise}
         />
       )}
-      {pickingTemplate && (
+      {picking === 'template' && (
         <TemplatePicker
-          onSelect={(picked) => selectTemplate(picked.id)}
-          onClose={() => setPickingTemplate(false)}
+          onSelect={(picked) => selectSource({ kind: 'template', id: picked.id })}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {picking === 'workout' && (
+        <RecentWorkoutPicker
+          username={username}
+          onSelect={(picked) => selectSource({ kind: 'workout', id: picked.id })}
+          onClose={() => setPicking(null)}
         />
       )}
       {replacingWith !== null && (
@@ -593,9 +609,9 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
           confirmLabel="置き換える"
           tone="primary"
           onConfirm={() => {
-            const templateId = replacingWith
+            const source = replacingWith
             setReplacingWith(null)
-            void applyTemplate(templateId)
+            void applySource(source)
           }}
           onCancel={() => setReplacingWith(null)}
         />
@@ -617,6 +633,26 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
       )}
     </>
   )
+}
+
+/** 種目とセットを入れる元（テンプレートか、自分の記録） */
+interface Source {
+  kind: 'template' | 'workout'
+  id: number
+}
+
+/** URL の `?template=ID`・`?copy=ID` から、はじめに入れる元を読む。なければ null */
+function sourceFromParams(params: URLSearchParams): Source | null {
+  for (const [key, kind] of [
+    ['template', 'template'],
+    ['copy', 'workout'],
+  ] as const) {
+    const value = params.get(key)
+    if (value !== null && /^\d+$/.test(value)) {
+      return { kind, id: Number(value) }
+    }
+  }
+  return null
 }
 
 /**
