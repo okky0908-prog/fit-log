@@ -9,7 +9,7 @@ vi.mock('../lib/api/client', (original) =>
   import('../test/apiMock').then((m) => m.mockApiClient(original)),
 )
 
-// S-14 テンプレート一覧（docs/screens.md、F-18）。「使う」は記録の作成の画面の「テンプレートから」と一緒に 3-3 で足す
+// S-14 テンプレート一覧（docs/screens.md、F-18・F-19）
 
 function summary(id: number, name: string, exerciseNames: string[]): TemplateSummary {
   return {
@@ -107,5 +107,21 @@ describe('メニュー', () => {
     await waitFor(() =>
       expect(screen.queryByRole('article', { name: '脚の日' })).not.toBeInTheDocument(),
     )
+  })
+})
+
+describe('使う', () => {
+  test('「使う」で、そのテンプレートを入れた状態の記録の作成の画面へ。種目がなければ使えない', async () => {
+    vi.mocked(api.fetchTemplates).mockResolvedValue([LEGS, summary(3, '空', [])])
+    renderApp('/templates')
+
+    const legs = await screen.findByRole('article', { name: '脚の日' })
+    expect(within(legs).getByRole('link', { name: '使う' })).toHaveAttribute(
+      'href',
+      '/workouts/new?template=1',
+    )
+    const empty = screen.getByRole('article', { name: '空' })
+    expect(within(empty).queryByRole('link', { name: '使う' })).not.toBeInTheDocument()
+    expect(within(empty).getByRole('button', { name: '使う' })).toBeDisabled()
   })
 })

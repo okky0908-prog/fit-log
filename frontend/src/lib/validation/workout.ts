@@ -151,14 +151,20 @@ export interface TemplateForm {
   exercises: ExerciseForm[]
 }
 
+/** テンプレートの名前の問題（前後の空白を除いて1〜30文字）。なければ null */
+export function templateNameProblem(name: string): string | null {
+  const length = countCharacters(name.trim())
+  return length < 1 || length > TEMPLATE_NAME_MAX_LENGTH ? MESSAGES.templateName : null
+}
+
 /** テンプレートの入力のチェック。名前は前後の空白を除いて1〜30文字、種目とセットの決まりは記録と同じ */
 export function templateFormSchema(units: Units) {
   return z.object({ name: z.string(), exercises: z.array(z.any()) }).superRefine((form, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message })
-    const length = countCharacters(form.name.trim())
-    if (length < 1 || length > TEMPLATE_NAME_MAX_LENGTH) {
-      issue(['name'], MESSAGES.templateName)
+    const nameProblem = templateNameProblem(form.name)
+    if (nameProblem !== null) {
+      issue(['name'], nameProblem)
     }
     checkExercises(form.exercises as ExerciseForm[], units, issue)
   })

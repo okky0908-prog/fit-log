@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../lib/api/client'
-import type { Exercise, Workout } from '../lib/api/types'
+import type { Exercise, Template, TemplateSummary, Workout } from '../lib/api/types'
 import { shrinkImage, UnusableImageError } from '../lib/image/shrink'
 import { ME, renderApp, startAs } from '../test/helpers'
 
@@ -780,4 +780,141 @@ test('入力中の記録で使っている自分専用の種目の名前・部�
 
   expect(screen.getByRole('region', { name: '新しい名前（背中）' })).toBeInTheDocument()
   expect(screen.getByLabelText('1セット目の回数')).toHaveValue('15')
+})
+
+describe('テンプレートから（F-19）', () => {
+  const LEGS: Template = {
+    id: 3,
+    name: '脚の日',
+    createdAt: '2026-11-20T09:00:00+09:00',
+    updatedAt: '2026-11-20T09:00:00+09:00',
+    exercises: [
+      {
+        exerciseId: 1,
+        name: 'ベンチプレス',
+        bodyPart: 'chest',
+        recordType: 'weight_reps',
+        isRunning: false,
+        sets: [
+          { weightKg: 60, reps: 10, durationSec: null, distanceKm: null },
+          { weightKg: 65, reps: 8, durationSec: null, distanceKm: null },
+        ],
+      },
+    ],
+  }
+  const SUMMARIES: TemplateSummary[] = [
+    {
+      id: 3,
+      name: '脚の日',
+      updatedAt: LEGS.updatedAt,
+      exerciseNames: ['ベンチプレス'],
+      exerciseCount: 1,
+    },
+    { id: 4, name: '空', updatedAt: LEGS.updatedAt, exerciseNames: [], exerciseCount: 0 },
+  ]
+
+  beforeEach(() => {
+    vi.mocked(api.fetchTemplates).mockReset()
+    vi.mocked(api.fetchTemplates).mockResolvedValue(SUMMARIES)
+    vi.mocked(api.fetchTemplate).mockReset()
+    vi.mocked(api.fetchTemplate).mockResolvedValue(LEGS)
+  })
+
+  test('テンプレートを選ぶと、種目とセットを入れる（種目がないテンプレートは選べない）', async () => {
+    renderApp('/workouts/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: '📋 テンプレートから' }))
+    const picker = screen.getByRole('dialog', { name: 'テンプレートから' })
+    expect(within(picker).getByRole('button', { name: /^空/ })).toBeDisabled()
+    expect(within(picker).getByRole('button', { name: /^空/ })).toHaveTextContent(
+      '種目がありません',
+    )
+    await userEvent.click(within(picker).getByRole('button', { name: /^脚の日/ }))
+
+    expect(await screen.findByLabelText('2セット目の重量（kg）')).toHaveValue('65')
+    expect(screen.getByLabelText('1セット目の回数')).toHaveValue('10')
+    expect(api.fetchTemplate).toHaveBeenCalledWith(3)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // 実施日・公開範囲は初期値のまま
+    expect(screen.getByLabelText('実施日')).toHaveValue('2026-11-22')
+  })
+
+  test('入力中の種目があれば、置き換えることを確かめる。キャンセルならそのまま', async () => {
+    renderApp('/workouts/new')
+    await screen.findByRole('heading', { name: '新しい記録' })
+    await addExercise('腕立て伏せ')
+    await fill('1セット目の回数', '20')
+
+    await userEvent.click(screen.getByRole('button', { name: '📋 テンプレートから' }))
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'テンプレートから' })).getByRole('button', {
+        name: /^脚の日/,
+      }),
+    )
+    const confirm = screen.getByRole('dialog', { name: '入力中の種目とセットを置き換えます' })
+    await userEvent.click(within(confirm).getByRole('button', { name: 'キャンセル' }))
+    expect(screen.getByLabelText('1セット目の回数')).toHaveValue('20')
+    expect(api.fetchTemplate).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: '📋 テンプレートから' }))
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'テンプレートから' })).getByRole('button', {
+        name: /^脚の日/,
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: '置き換える' }))
+    expect(await screen.findByLabelText('1セット目の重量（kg）')).toHaveValue('60')
+    expect(screen.queryByRole('region', { name: /^腕立て伏せ/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'ベンチプレス（胸）' })).toBeInTheDocument()
+  })
+
+  test('テンプレート一覧の「使う」から開くと、そのテンプレートを入れた状態で始める', async () => {
+    renderApp('/workouts/new?template=3')
+
+    expect(await screen.findByLabelText('2セット目の重量（kg）')).toHaveValue('65')
+    expect(api.fetchTemplate).toHaveBeenCalledWith(3)
+  })
+
+  test('「使う」から開いたときは、書きかけの記録があっても案内しない（入れたテンプレートを上書きしない）', async () => {
+    const first = renderApp('/workouts/new')
+    await screen.findByRole('heading', { name: '新しい記録' })
+    await addExercise('腕立て伏せ')
+    await fill('1セット目の回数', '20')
+    first.unmount()
+
+    renderApp('/workouts/new?template=3')
+
+    expect(await screen.findByLabelText('2セット目の重量（kg）')).toHaveValue('65')
+    expect(screen.queryByText(/書きかけの記録があります/)).not.toBeInTheDocument()
+  })
+
+  test('使うテンプレートが見つからなければ、お知らせを出して空のまま始める', async () => {
+    vi.mocked(api.fetchTemplate).mockRejectedValue(
+      new api.ApiError(404, 'TEMPLATE_NOT_FOUND', 'テンプレートが見つかりません'),
+    )
+    renderApp('/workouts/new?template=99')
+
+    expect(await screen.findByText('テンプレートが見つかりません')).toBeInTheDocument()
+    expect(screen.queryByLabelText('1セット目の回数')).not.toBeInTheDocument()
+  })
+
+  test('テンプレートがなければ、作ることを勧める', async () => {
+    vi.mocked(api.fetchTemplates).mockResolvedValue([])
+    renderApp('/workouts/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: '📋 テンプレートから' }))
+    const picker = screen.getByRole('dialog', { name: 'テンプレートから' })
+    expect(await within(picker).findByText('テンプレートはまだありません')).toBeInTheDocument()
+    expect(within(picker).getByRole('link', { name: 'テンプレートを作る' })).toHaveAttribute(
+      'href',
+      '/templates/new',
+    )
+  })
+
+  test('記録の編集とテンプレートの編集では出さない', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(SAVED)
+    renderApp('/workouts/5/edit')
+    expect(await screen.findByRole('heading', { name: '記録を編集' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '📋 テンプレートから' })).not.toBeInTheDocument()
+  })
 })

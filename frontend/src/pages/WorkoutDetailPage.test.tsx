@@ -734,3 +734,112 @@ describe('コメント欄', () => {
     })
   })
 })
+
+describe('テンプレートとして保存（F-17）', () => {
+  beforeEach(() => {
+    vi.mocked(api.createTemplate).mockReset()
+    vi.mocked(api.fetchWorkout).mockResolvedValue(MINE)
+  })
+
+  async function openDialog() {
+    renderApp('/workouts/1')
+    await userEvent.click(await screen.findByRole('button', { name: 'メニュー' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'テンプレートとして保存' }))
+    return screen.getByRole('dialog', { name: 'テンプレートとして保存' })
+  }
+
+  test('名前を入れて、その記録の種目とセットを保存する（名前の初期値は種目の名前）', async () => {
+    vi.mocked(api.createTemplate).mockResolvedValue({
+      id: 7,
+      name: '脚の日',
+      createdAt: '',
+      updatedAt: '',
+      exercises: [],
+    })
+    const dialog = await openDialog()
+
+    const name = within(dialog).getByLabelText('名前')
+    expect(name).toHaveValue('スクワット・ランニング')
+    await userEvent.clear(name)
+    await userEvent.type(name, '脚の日')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存する' }))
+
+    await waitFor(() =>
+      expect(api.createTemplate).toHaveBeenCalledWith({
+        name: '脚の日',
+        weightUnit: 'kg',
+        distanceUnit: 'km',
+        exercises: [
+          {
+            exerciseId: 16,
+            sets: [
+              { weight: 60, reps: 10 },
+              { weight: 100, reps: 5 },
+            ],
+          },
+          { exerciseId: 48, sets: [{ durationSec: 1800, distance: 5 }] },
+        ],
+      }),
+    )
+    expect(await screen.findByText('テンプレートを保存しました')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('重さの単位が lb の人は、lb にした値と単位を送る', async () => {
+    startAs({ ...ME, weightUnit: 'lb' })
+    vi.mocked(api.createTemplate).mockResolvedValue({
+      id: 7,
+      name: 'x',
+      createdAt: '',
+      updatedAt: '',
+      exercises: [],
+    })
+    const dialog = await openDialog()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存する' }))
+
+    await waitFor(() => expect(api.createTemplate).toHaveBeenCalled())
+    const input = vi.mocked(api.createTemplate).mock.calls[0][0]
+    expect(input.weightUnit).toBe('lb')
+    // 60kg・100kg を lb の刻み（0.5lb）に丸めた値
+    expect(input.exercises[0].sets).toEqual([
+      { weight: 132.5, reps: 10 },
+      { weight: 220.5, reps: 5 },
+    ])
+  })
+
+  test('名前は1〜30文字。合わなければ理由を出して保存できない', async () => {
+    const dialog = await openDialog()
+    const name = within(dialog).getByLabelText('名前')
+
+    await userEvent.clear(name)
+    expect(within(dialog).getByRole('button', { name: '保存する' })).toBeDisabled()
+    await userEvent.type(name, 'あ'.repeat(31))
+
+    expect(
+      within(dialog).getByText('テンプレートの名前は1〜30文字で入力してください'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '保存する' })).toBeDisabled()
+  })
+
+  test('20件あるときは、理由を出してダイアログは開いたまま', async () => {
+    vi.mocked(api.createTemplate).mockRejectedValue(
+      new api.ApiError(409, 'TEMPLATE_LIMIT_EXCEEDED', 'テンプレートは20件までです'),
+    )
+    const dialog = await openDialog()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存する' }))
+
+    expect(await screen.findByText('テンプレートは20件までです')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'テンプレートとして保存' })).toBeInTheDocument()
+  })
+
+  test('キャンセルなら何もしない', async () => {
+    const dialog = await openDialog()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.createTemplate).not.toHaveBeenCalled()
+  })
+})

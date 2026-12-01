@@ -293,3 +293,16 @@
   color: var(--color-text-muted);
   cursor: default;
 }
+
+/* テンプレート・前回の記録の呼び出し（記録の作成だけ） */
+.recall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.recall > button {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
