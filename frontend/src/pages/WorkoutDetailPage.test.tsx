@@ -843,3 +843,15 @@ describe('テンプレートとして保存（F-17）', () => {
     expect(api.createTemplate).not.toHaveBeenCalled()
   })
 })
+
+test('自分の記録の … メニューの「この記録を複製」で、種目とセットを入れた記録の作成の画面へ', async () => {
+  vi.mocked(api.fetchWorkout).mockResolvedValue(MINE)
+  const { router } = renderApp('/workouts/12')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'メニュー' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'この記録を複製' }))
+
+  expect(router.state.location.pathname).toBe('/workouts/new')
+  expect(router.state.location.search).toBe('?copy=12')
+  expect(await screen.findByLabelText('2セット目の重量（kg）')).toHaveValue('100')
+})

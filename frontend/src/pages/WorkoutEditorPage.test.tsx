@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../lib/api/client'
-import type { Exercise, Template, TemplateSummary, Workout } from '../lib/api/types'
+import type { Exercise, Template, TemplateSummary, Workout, WorkoutCard } from '../lib/api/types'
 import { shrinkImage, UnusableImageError } from '../lib/image/shrink'
 import { ME, renderApp, startAs } from '../test/helpers'
 
@@ -916,5 +916,155 @@ describe('テンプレートから（F-19）', () => {
     renderApp('/workouts/5/edit')
     expect(await screen.findByRole('heading', { name: '記録を編集' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '📋 テンプレートから' })).not.toBeInTheDocument()
+  })
+})
+
+describe('前回の記録・この記録を複製（F-19）', () => {
+  function card(id: number, performedOn: string, names: string[]): WorkoutCard {
+    return {
+      id,
+      author: SAVED.author,
+      performedOn,
+      createdAt: `${performedOn}T19:00:00+09:00`,
+      editedAt: null,
+      body: '',
+      visibility: 'public',
+      exerciseSummaries: names.map((name, i) => ({
+        exerciseId: i + 1,
+        name,
+        recordType: 'reps',
+        personalBest: false,
+        setCount: 1,
+        uniform: true,
+        weightKg: null,
+        reps: 10,
+        totalReps: null,
+        durationSec: null,
+        distanceKm: null,
+        paceSecPerKm: null,
+      })),
+      otherExerciseCount: 0,
+      images: [],
+      likeCount: 0,
+      likedByMe: false,
+      commentCount: 0,
+      mine: true,
+    }
+  }
+  // 前回の記録（id 5）：ベンチプレス 60kg × 10回
+  const PREVIOUS = {
+    ...SAVED,
+    body: '前回のひとこと',
+    durationMin: 60,
+    visibility: 'private' as const,
+  }
+
+  beforeEach(() => {
+    vi.mocked(api.fetchUserWorkouts).mockReset()
+    vi.mocked(api.fetchUserWorkouts).mockResolvedValue({
+      items: Array.from({ length: 12 }, (_, i) =>
+        card(i === 0 ? 5 : 100 + i, `2026-11-${String(21 - i).padStart(2, '0')}`, ['ベンチプレス']),
+      ),
+      nextCursor: 'next',
+      hasNext: true,
+    })
+    vi.mocked(api.fetchWorkout).mockResolvedValue(PREVIOUS)
+  })
+
+  test('直近の記録10件を実施日と種目の名前で出し、選ぶと種目とセットだけを入れる', async () => {
+    renderApp('/workouts/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: '⧉ 前回の記録' }))
+    const picker = screen.getByRole('dialog', { name: '前回の記録' })
+    const items = await within(picker).findAllByRole('button', { name: /ベンチプレス/ })
+    expect(items).toHaveLength(10)
+    expect(items[0]).toHaveTextContent('11/21（土）')
+    expect(api.fetchUserWorkouts).toHaveBeenCalledWith(ME.username)
+    await userEvent.click(items[0])
+
+    expect(await screen.findByLabelText('1セット目の重量（kg）')).toHaveValue('60')
+    expect(api.fetchWorkout).toHaveBeenCalledWith(5)
+    // 種目とセットだけ。ひとこと・時間・公開範囲は入れない
+    expect(screen.getByLabelText('ひとこと')).toHaveValue('')
+    expect(screen.getByLabelText('トレーニング時間（分）')).toHaveValue('')
+    expect(screen.getByRole('radio', { name: /公開/ })).toBeChecked()
+  })
+
+  test('入力中の種目があれば、置き換えることを確かめる', async () => {
+    renderApp('/workouts/new')
+    await screen.findByRole('heading', { name: '新しい記録' })
+    await addExercise('腕立て伏せ')
+
+    await userEvent.click(screen.getByRole('button', { name: '⧉ 前回の記録' }))
+    const items = await within(screen.getByRole('dialog', { name: '前回の記録' })).findAllByRole(
+      'button',
+      { name: /ベンチプレス/ },
+    )
+    await userEvent.click(items[0])
+    await userEvent.click(screen.getByRole('button', { name: '置き換える' }))
+
+    expect(await screen.findByLabelText('1セット目の重量（kg）')).toHaveValue('60')
+    expect(screen.queryByRole('region', { name: /^腕立て伏せ/ })).not.toBeInTheDocument()
+  })
+
+  test('6種目目からは「ほか N 種目」と出す', async () => {
+    vi.mocked(api.fetchUserWorkouts).mockResolvedValue({
+      items: [{ ...card(7, '2026-11-20', ['スクワット', 'ランニング']), otherExerciseCount: 2 }],
+      nextCursor: null,
+      hasNext: false,
+    })
+    renderApp('/workouts/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: '⧉ 前回の記録' }))
+
+    expect(
+      await within(screen.getByRole('dialog', { name: '前回の記録' })).findByRole('button', {
+        name: /スクワット・ランニング ほか 2 種目/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('記録がなければ、そう出す', async () => {
+    vi.mocked(api.fetchUserWorkouts).mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasNext: false,
+    })
+    renderApp('/workouts/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: '⧉ 前回の記録' }))
+
+    expect(
+      await within(screen.getByRole('dialog', { name: '前回の記録' })).findByText(
+        'まだ記録がありません',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  test('「この記録を複製」から開くと、その記録の種目とセットを入れた状態で始める', async () => {
+    renderApp('/workouts/new?copy=5')
+
+    expect(await screen.findByLabelText('1セット目の重量（kg）')).toHaveValue('60')
+    expect(api.fetchWorkout).toHaveBeenCalledWith(5)
+    // 実施日は今日、ひとことは空
+    expect(screen.getByLabelText('実施日')).toHaveValue('2026-11-22')
+    expect(screen.getByLabelText('ひとこと')).toHaveValue('')
+  })
+
+  test('複製する記録が見つからなければ、お知らせを出して空のまま始める', async () => {
+    vi.mocked(api.fetchWorkout).mockRejectedValue(
+      new api.ApiError(404, 'WORKOUT_NOT_FOUND', '記録が見つかりません'),
+    )
+    renderApp('/workouts/new?copy=99')
+
+    expect(await screen.findByText('記録が見つかりません')).toBeInTheDocument()
+    expect(screen.queryByLabelText('1セット目の回数')).not.toBeInTheDocument()
+  })
+
+  test('記録の編集では出さない', async () => {
+    renderApp('/workouts/5/edit')
+
+    expect(await screen.findByRole('heading', { name: '記録を編集' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '⧉ 前回の記録' })).not.toBeInTheDocument()
   })
 })
