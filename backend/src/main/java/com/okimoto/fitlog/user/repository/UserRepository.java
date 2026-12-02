@@ -1,6 +1,7 @@
 package com.okimoto.fitlog.user.repository;
 
 import static com.okimoto.fitlog.jooq.Tables.USERS;
+import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
 import static org.jooq.impl.DSL.lower;
 
 import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
@@ -140,6 +141,17 @@ public class UserRepository {
         .set(USERS.UPDATED_AT, now)
         .where(USERS.ID.eq(id))
         .execute();
+  }
+
+  /**
+   * ユーザーの行を消す（退会）。関係する行は、外部キーの ON DELETE CASCADE ですべて消える（ほかの人の返信の返信先だけは SET NULL）。
+   *
+   * <p>先に記録を消す。記録の種目は自分専用の種目を NO ACTION（使われている種目は消せない）で参照していて、ユーザーの行から連鎖で消すと、記録の種目（ユーザー → 記録 →
+   * 記録の種目の2段）より先に種目が消えて、外部キーの確認で止まるため。目標（ユーザーの直下）は種目より先に消えるので、連鎖のままでよい（自分専用の種目を使う目標を作った結合テストで確かめている）
+   */
+  public void delete(long id) {
+    dsl.deleteFrom(WORKOUTS).where(WORKOUTS.USER_ID.eq(id)).execute();
+    dsl.deleteFrom(USERS).where(USERS.ID.eq(id)).execute();
   }
 
   /** メールアドレスを確認済みにする。すでに確認済みなら、最初に確認した日時のままにする */

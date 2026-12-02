@@ -184,7 +184,8 @@ public class AuthService {
         .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
   }
 
-  private AuthResult issueTokens(UsersRecord user) {
+  /** アクセストークンとリフレッシュトークンを発行する（ログイン・パスワードの変更でこの端末をログインしたままにする） */
+  public AuthResult issueTokens(UsersRecord user) {
     return new AuthResult(
         jwtService.issue(user.getId()), refreshTokenService.issue(user.getId()), user);
   }

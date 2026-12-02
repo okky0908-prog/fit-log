@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** 本番（HTTPS）の設定では、リフレッシュトークンの Cookie に Secure 属性を付ける */
 @WebMvcTest(AuthController.class)
-@Import({SecurityConfig.class, JwtService.class, ClockConfig.class})
+@Import({SecurityConfig.class, JwtService.class, ClockConfig.class, RefreshTokenCookies.class})
 @ActiveProfiles("test")
 @TestPropertySource(properties = "app.refresh-token.cookie-secure=true")
 class AuthControllerSecureCookieTest {
