@@ -1,17 +1,14 @@
 package com.okimoto.fitlog.auth.controller;
 
 import com.okimoto.fitlog.auth.config.AuthenticatedUser;
-import com.okimoto.fitlog.auth.config.RefreshTokenProperties;
 import com.okimoto.fitlog.auth.service.AuthResult;
 import com.okimoto.fitlog.auth.service.AuthService;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.image.service.ImageUrls;
 import jakarta.validation.Valid;
-import java.time.Duration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -30,18 +27,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-  static final String REFRESH_TOKEN_COOKIE = "refresh_token";
-  private static final String COOKIE_PATH = "/api/auth";
+  static final String REFRESH_TOKEN_COOKIE = RefreshTokenCookies.NAME;
 
   private final AuthService authService;
-  private final RefreshTokenProperties refreshTokenProperties;
+  private final RefreshTokenCookies refreshTokenCookies;
   private final ImageUrls imageUrls;
 
   public AuthController(
-      AuthService authService, RefreshTokenProperties refreshTokenProperties, ImageUrls imageUrls) {
+      AuthService authService, RefreshTokenCookies refreshTokenCookies, ImageUrls imageUrls) {
     this.imageUrls = imageUrls;
     this.authService = authService;
-    this.refreshTokenProperties = refreshTokenProperties;
+    this.refreshTokenCookies = refreshTokenCookies;
   }
 
   /** A-01 新規登録。登録のあとはそのままログイン状態にするので、トークンも返す */
@@ -91,35 +87,13 @@ public class AuthController {
       authService.logout(refreshToken);
     }
     return ResponseEntity.noContent()
-        .header(HttpHeaders.SET_COOKIE, refreshTokenCookie("", Duration.ZERO).toString())
+        .header(HttpHeaders.SET_COOKIE, refreshTokenCookies.clear().toString())
         .build();
   }
 
   private ResponseEntity<AuthResponse> withRefreshToken(HttpStatus status, AuthResult result) {
-    ResponseCookie cookie =
-        refreshTokenCookie(result.refreshToken(), refreshTokenProperties.expiration());
     return ResponseEntity.status(status)
-        .header(HttpHeaders.SET_COOKIE, cookie.toString())
+        .header(HttpHeaders.SET_COOKIE, refreshTokenCookies.issue(result.refreshToken()).toString())
         .body(AuthResponse.from(result, imageUrls));
-  }
-
-  /**
-   * リフレッシュトークンの Cookie。
-   *
-   * <ul>
-   *   <li>HttpOnly：JavaScript から読めない（XSS で盗まれにくい）
-   *   <li>SameSite=Strict：ほかのサイトからのリクエストには付かない（CSRF の対策）
-   *   <li>Secure：HTTPS のときだけ送る（本番。手元の開発は HTTP なので、設定で切り替える）
-   *   <li>Path=/api/auth：再発行・ログアウトにだけ送る
-   * </ul>
-   */
-  private ResponseCookie refreshTokenCookie(String value, Duration maxAge) {
-    return ResponseCookie.from(REFRESH_TOKEN_COOKIE, value)
-        .httpOnly(true)
-        .secure(refreshTokenProperties.cookieSecure())
-        .sameSite("Strict")
-        .path(COOKIE_PATH)
-        .maxAge(maxAge)
-        .build();
   }
 }

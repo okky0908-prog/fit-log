@@ -65,6 +65,16 @@ public class WorkoutRepository {
     insert.execute();
   }
 
+  /** そのユーザーのすべての記録の画像の S3 のキー（退会で S3 から消すため） */
+  public List<String> findImageKeysOfUser(long userId) {
+    return dsl.select(WORKOUT_IMAGES.IMAGE_KEY)
+        .from(WORKOUT_IMAGES)
+        .join(WORKOUTS)
+        .on(WORKOUTS.ID.eq(WORKOUT_IMAGES.WORKOUT_ID))
+        .where(WORKOUTS.USER_ID.eq(userId))
+        .fetch(WORKOUT_IMAGES.IMAGE_KEY);
+  }
+
   /** 記録の画像（並び順のとおり）。編集で残す画像を確かめるときと、削除・編集で使わなくなった画像を S3 から消すときに使う */
   public List<WorkoutDetail.Image> findImages(long workoutId) {
     return dsl.select(WORKOUT_IMAGES.ID, WORKOUT_IMAGES.IMAGE_KEY, WORKOUT_IMAGES.SORT_ORDER)

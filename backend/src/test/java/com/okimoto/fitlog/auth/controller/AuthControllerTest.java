@@ -43,7 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** 認証の API（A-01〜A-03）の入口。Service は偽物、認証の設定は本物（docs/test-plan.md 3.1） */
 @WebMvcTest(AuthController.class)
-@Import({SecurityConfig.class, JwtService.class, ClockConfig.class})
+@Import({SecurityConfig.class, JwtService.class, ClockConfig.class, RefreshTokenCookies.class})
 @ActiveProfiles("test")
 class AuthControllerTest {
 

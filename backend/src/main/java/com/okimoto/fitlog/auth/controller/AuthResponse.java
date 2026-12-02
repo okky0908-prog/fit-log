@@ -11,7 +11,7 @@ import com.okimoto.fitlog.image.service.ImageUrls;
  */
 public record AuthResponse(String accessToken, MeResponse user) {
 
-  static AuthResponse from(AuthResult result, ImageUrls imageUrls) {
+  public static AuthResponse from(AuthResult result, ImageUrls imageUrls) {
     return new AuthResponse(result.accessToken(), MeResponse.from(result.user(), imageUrls));
   }
 }
