@@ -51,6 +51,10 @@ app:
     expiration: 24h
     # 確認の画面（S-05）の URL。メールのリンクは、これに ?token=… を付けたもの
     link-url: ${APP_BASE_URL:http://localhost:5173}/verify-email
+  password-reset:
+    expiration: 30m
+    # 再設定の画面（S-04）の URL。メールのリンクは、これに ?token=… を付けたもの
+    link-url: ${APP_BASE_URL:http://localhost:5173}/password-reset/confirm
   mail:
     # 送信元のアドレス
     from: ${MAIL_FROM:noreply@fitlog.local}

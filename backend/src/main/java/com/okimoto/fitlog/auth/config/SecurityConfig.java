@@ -34,20 +34,23 @@ import tools.jackson.databind.ObjectMapper;
   RefreshTokenProperties.class,
   LoginAttemptProperties.class,
   PasswordHashingProperties.class,
-  EmailVerificationProperties.class
+  EmailVerificationProperties.class,
+  PasswordResetProperties.class
 })
 public class SecurityConfig {
 
   /**
    * ログインなしで呼べる API（すべて POST）。再発行・ログアウトは、アクセストークンの代わりにリフレッシュトークンの Cookie を使う。
-   * メールアドレスの確認は、別の端末でメールを開くことがあるため
+   * メールアドレスの確認は、別の端末でメールを開くことがあるため。パスワードのリセットは、ログインできない人が使うため
    */
   static final String[] PUBLIC_POST_PATHS = {
     "/api/auth/signup",
     "/api/auth/login",
     "/api/auth/refresh",
     "/api/auth/logout",
-    "/api/auth/email-verification"
+    "/api/auth/email-verification",
+    "/api/auth/password-reset",
+    "/api/auth/password-reset/confirm"
   };
 
   @Bean
