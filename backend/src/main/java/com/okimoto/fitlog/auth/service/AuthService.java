@@ -194,7 +194,7 @@ public class AuthService {
   }
 
   /** メールアドレスは前後の空白を除き、小文字にそろえる（docs/api.md A-01） */
-  private static String normalizeEmail(String email) {
+  static String normalizeEmail(String email) {
     return email.strip().toLowerCase(Locale.ROOT);
   }
 }

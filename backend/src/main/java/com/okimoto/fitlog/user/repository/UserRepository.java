@@ -119,6 +119,15 @@ public class UserRepository {
     update.where(USERS.ID.eq(id)).execute();
   }
 
+  /** パスワード（bcrypt のハッシュ）を変える */
+  public void updatePasswordHash(long id, String passwordHash, OffsetDateTime now) {
+    dsl.update(USERS)
+        .set(USERS.PASSWORD_HASH, passwordHash)
+        .set(USERS.UPDATED_AT, now)
+        .where(USERS.ID.eq(id))
+        .execute();
+  }
+
   /** メールアドレスを確認済みにする。すでに確認済みなら、最初に確認した日時のままにする */
   public void markEmailVerified(long id, OffsetDateTime now) {
     dsl.update(USERS)

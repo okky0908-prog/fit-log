@@ -89,6 +89,11 @@ public class RefreshTokenService {
     return Optional.empty();
   }
 
+  /** そのユーザーの有効なトークンをすべて無効にする（パスワードのリセット・変更のあと。ほかの端末をログアウトさせる） */
+  public void revokeAll(long userId) {
+    repository.revokeAllByUserId(userId, OffsetDateTime.now(clock));
+  }
+
   /** ログアウト。知らないトークンなら何もしない */
   public void revoke(String token) {
     repository
