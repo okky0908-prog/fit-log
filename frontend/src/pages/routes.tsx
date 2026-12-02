@@ -1,12 +1,15 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { AppLayout } from '../components/AppLayout'
+import { AccountDeletionPage } from './AccountDeletionPage'
 import { PublicOnly, RequireAuth } from '../components/RouteGuards'
+import { EmailChangePage } from './EmailChangePage'
 import { ErrorPage } from './ErrorPage'
 import { FollowListPage } from './FollowListPage'
 import { FollowRequestsPage } from './FollowRequestsPage'
 import { HomePage } from './HomePage'
 import { LoginPage } from './LoginPage'
 import { NotificationsPage } from './NotificationsPage'
+import { PasswordChangePage } from './PasswordChangePage'
 import { PasswordResetConfirmPage } from './PasswordResetConfirmPage'
 import { PasswordResetRequestPage } from './PasswordResetRequestPage'
 import { ProfileEditPage } from './ProfileEditPage'
@@ -82,6 +85,9 @@ export const routes: RouteObject[] = [
               { path: '/users/:username', element: <ProfilePage /> },
               { path: '/settings', element: <SettingsPage /> },
               { path: '/settings/profile', element: <ProfileEditPage /> },
+              { path: '/settings/email', element: <EmailChangePage /> },
+              { path: '/settings/password', element: <PasswordChangePage /> },
+              { path: '/settings/delete-account', element: <AccountDeletionPage /> },
               { path: '/follow-requests', element: <FollowRequestsPage /> },
               {
                 path: '/users/:username/following',

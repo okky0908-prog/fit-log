@@ -439,6 +439,35 @@ export function rejectFollowRequest(username: string): Promise<void> {
   })
 }
 
+/** A-10 メールアドレスの変更の申請。新しいアドレスに確認のリンクが届き、開くまでは今のアドレスのまま */
+export function changeEmail(newEmail: string, password: string): Promise<void> {
+  return apiFetch('/api/account/email', {
+    method: 'POST',
+    body: { newEmail, password },
+    auth: true,
+  })
+}
+
+/** A-11 パスワードの変更。ほかの端末はログアウトされ、この端末は返った新しいアクセストークンでログインしたまま */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthResponse> {
+  return keepAccessToken(
+    await apiFetch('/api/account/password', {
+      method: 'PUT',
+      body: { currentPassword, newPassword },
+      auth: true,
+    }),
+  )
+}
+
+/** A-12 退会（DELETE に本文を付ける）。成功したら手元のアクセストークンも捨てる */
+export async function deleteAccount(password: string): Promise<void> {
+  await apiFetch('/api/account', { method: 'DELETE', body: { password }, auth: true })
+  accessToken = null
+}
+
 /** A-13 設定の変更で送る項目。送った項目だけが変わる */
 export interface SettingsInput {
   weightUnit?: Me['weightUnit']

@@ -3,6 +3,9 @@ import {
   type SignupForm,
   validateLogin,
   validateSignup,
+  validateAccountDeletion,
+  validateEmailChange,
+  validatePasswordChange,
   validatePasswordReset,
   validatePasswordResetRequest,
 } from './auth'
@@ -142,5 +145,53 @@ describe('パスワードの再設定（S-04）', () => {
     expect(
       validatePasswordReset({ newPassword: 'password123', newPasswordConfirm: 'password124' }),
     ).toEqual({ newPasswordConfirm: 'パスワードが一致しません' })
+  })
+})
+
+describe('メールアドレスの変更（S-50）', () => {
+  test('形が合い、パスワードが空でなければエラーはない（前後の空白は除いて確かめる）', () => {
+    expect(validateEmailChange({ newEmail: ' new@example.com ', password: 'p' })).toEqual({})
+  })
+
+  test('形が違う・パスワードが空ならエラー', () => {
+    expect(validateEmailChange({ newEmail: 'yamada', password: '' })).toEqual({
+      newEmail: 'メールアドレスの形式が正しくありません',
+      password: 'パスワードを入力してください',
+    })
+  })
+})
+
+describe('パスワードの変更（S-50）', () => {
+  test('今のパスワードがあり、新しいパスワードが決まりに合い、確認と同じならエラーはない', () => {
+    expect(
+      validatePasswordChange({
+        currentPassword: 'old',
+        newPassword: 'new-password',
+        newPasswordConfirm: 'new-password',
+      }),
+    ).toEqual({})
+  })
+
+  test('今のパスワードが空・新しいパスワードが短い・確認が違えば、それぞれにエラー', () => {
+    expect(
+      validatePasswordChange({
+        currentPassword: '',
+        newPassword: '1234567',
+        newPasswordConfirm: '7654321',
+      }),
+    ).toEqual({
+      currentPassword: '今のパスワードを入力してください',
+      newPassword: 'パスワードは8文字以上で入力してください',
+      newPasswordConfirm: 'パスワードが一致しません',
+    })
+  })
+})
+
+describe('退会（S-50）', () => {
+  test('パスワードが空ならエラー', () => {
+    expect(validateAccountDeletion({ password: '' })).toEqual({
+      password: 'パスワードを入力してください',
+    })
+    expect(validateAccountDeletion({ password: ' ' })).toEqual({})
   })
 })

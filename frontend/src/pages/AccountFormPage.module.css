@@ -1,0 +1,74 @@
+/* 設定の下の、アカウントの画面（メールアドレスの変更・パスワードの変更・退会）で共通の見た目 */
+.title {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* 退会の注意書き。色だけでなく、太字と枠でも目立たせる */
+.warning {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+.message {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 取り消せない操作（退会）のボタン */
+.danger {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-danger);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.danger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.danger:focus-visible {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
