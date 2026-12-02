@@ -766,6 +766,17 @@ describe('フォローのリクエスト・設定（A-74〜A-76・A-13）', () =
     expect(call(1).init.method).toBe('PATCH')
     expect(JSON.parse(String(call(1).init.body))).toEqual({ isPrivate: true })
   })
+
+  test('単位だけを送ることもできる', async () => {
+    await loggedIn()
+    fetchMock.mockResolvedValueOnce(json(200, { ...ME, weightUnit: 'lb' }))
+
+    await expect(client.updateSettings({ weightUnit: 'lb' })).resolves.toMatchObject({
+      weightUnit: 'lb',
+      distanceUnit: 'km',
+    })
+    expect(JSON.parse(String(call(1).init.body))).toEqual({ weightUnit: 'lb' })
+  })
 })
 
 describe('テンプレート（A-40〜A-44）', () => {

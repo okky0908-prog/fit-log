@@ -1,14 +1,41 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { errorMessage, fetchUnreadCount, updateSettings } from '../lib/api/client'
+import {
+  errorMessage,
+  fetchUnreadCount,
+  type SettingsInput,
+  updateSettings,
+} from '../lib/api/client'
+import type { Me } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { useToast } from '../lib/toast'
 import styles from './SettingsPage.module.css'
 
+/** 単位の選択肢。値は API の値、名前は画面に出す文言 */
+const WEIGHT_UNITS: { value: Me['weightUnit']; label: string }[] = [
+  { value: 'kg', label: 'kg' },
+  { value: 'lb', label: 'lb' },
+]
+const DISTANCE_UNITS: { value: Me['distanceUnit']; label: string }[] = [
+  { value: 'km', label: 'km' },
+  { value: 'mi', label: 'マイル' },
+]
+
+/** 単位を変えたときのお知らせ。変えた項目の名前と、選んだ単位の名前を出す */
+function unitChangedMessage(input: SettingsInput): string {
+  if (input.weightUnit) {
+    return `重量の単位を ${input.weightUnit} にしました`
+  }
+  return `距離の単位を${DISTANCE_UNITS.find((u) => u.value === input.distanceUnit)?.label}にしました`
+}
+
 /**
- * S-50 設定（/settings。docs/screens.md）。今はプライバシー（鍵アカウントの切り替え。F-53）だけ。
- * 単位（F-63）・メールアドレスとパスワードの変更・退会は段階 5 で足す。
+ * S-50 設定（/settings。docs/screens.md）。単位（F-63）とプライバシー（鍵アカウントの切り替え。F-53）。
+ * メールアドレスとパスワードの変更・退会は段階 5 の 3-3 で足す。
+ *
+ * 単位は、選んだらすぐ保存する。保存したらログイン中のユーザーの情報を取り直す（ほかの画面はそこから単位を読むので、すぐ切り替わる）。
+ * 保存している間は、選んだ単位を出し、ほかの単位を選べないようにする。
  *
  * 鍵アカウントは、オン・オフのどちらも確認してから保存する。オフにするときは、承認待ちのリクエストがすべて承認されることと、その数を出す
  */
@@ -26,6 +53,20 @@ export function SettingsPage() {
     queryFn: fetchUnreadCount,
   })
   const requestCount = counts.data?.followRequestCount ?? 0
+
+  const unitMutation = useMutation({
+    mutationFn: (input: SettingsInput) => updateSettings(input),
+    onSuccess: async (_me, input) => {
+      await reloadUser()
+      toast(unitChangedMessage(input))
+    },
+    onError: (err) => toast(errorMessage(err)),
+  })
+  // 保存している間は選んだ単位、それ以外は今の設定の単位を選んだ状態にする
+  const pendingUnits = unitMutation.isPending ? unitMutation.variables : undefined
+  const weightUnit = pendingUnits?.weightUnit ?? user?.weightUnit ?? 'kg'
+  const distanceUnit = pendingUnits?.distanceUnit ?? user?.distanceUnit ?? 'km'
+  const unitsDisabled = unitMutation.isPending || !user
 
   const mutation = useMutation({
     mutationFn: (next: boolean) => updateSettings({ isPrivate: next }),
@@ -47,6 +88,25 @@ export function SettingsPage() {
   return (
     <>
       <h1 className={styles.title}>設定</h1>
+      <section aria-labelledby={`${switchId}-units`} className={styles.card}>
+        <h2 id={`${switchId}-units`} className={styles.cardTitle}>
+          単位
+        </h2>
+        <UnitChoices
+          name="重量"
+          choices={WEIGHT_UNITS}
+          value={weightUnit}
+          disabled={unitsDisabled}
+          onChange={(value) => unitMutation.mutate({ weightUnit: value })}
+        />
+        <UnitChoices
+          name="距離"
+          choices={DISTANCE_UNITS}
+          value={distanceUnit}
+          disabled={unitsDisabled}
+          onChange={(value) => unitMutation.mutate({ distanceUnit: value })}
+        />
+      </section>
       <section aria-labelledby={`${switchId}-heading`} className={styles.card}>
         <h2 id={`${switchId}-heading`} className={styles.cardTitle}>
           プライバシー
@@ -95,5 +155,44 @@ export function SettingsPage() {
           />
         ))}
     </>
+  )
+}
+
+/** 単位の選択肢（ラジオボタンの組）。選んだらすぐ onChange を呼ぶ */
+function UnitChoices<T extends string>({
+  name,
+  choices,
+  value,
+  disabled,
+  onChange,
+}: {
+  name: string
+  choices: { value: T; label: string }[]
+  value: T
+  disabled: boolean
+  onChange: (value: T) => void
+}) {
+  const id = useId()
+  return (
+    <div className={styles.row}>
+      <span id={id} className={styles.label}>
+        {name}
+      </span>
+      <div role="radiogroup" aria-labelledby={id} className={styles.choices}>
+        {choices.map((choice) => (
+          <label key={choice.value} className={styles.choice}>
+            <input
+              type="radio"
+              name={id}
+              value={choice.value}
+              checked={choice.value === value}
+              disabled={disabled}
+              onChange={() => onChange(choice.value)}
+            />
+            {choice.label}
+          </label>
+        ))}
+      </div>
+    </div>
   )
 }
