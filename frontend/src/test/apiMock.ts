@@ -27,6 +27,7 @@ export async function mockApiClient(importOriginal: () => Promise<typeof api>) {
     resendVerificationEmail: vi.fn<typeof actual.resendVerificationEmail>(),
     setUnauthorizedHandler: vi.fn<typeof actual.setUnauthorizedHandler>(),
     fetchWorkout: vi.fn<typeof actual.fetchWorkout>(),
+    fetchWorkoutCalories: vi.fn<typeof actual.fetchWorkoutCalories>(),
     deleteWorkout: vi.fn<typeof actual.deleteWorkout>(),
     likeWorkout: vi.fn<typeof actual.likeWorkout>(),
     unlikeWorkout: vi.fn<typeof actual.unlikeWorkout>(),

@@ -19,7 +19,10 @@ export interface Diff {
 export interface SummaryItem {
   label: string
   value: string
-  diff: Diff
+  /** 前の期間との差。比べられないとき（消費カロリーをどちらかの期間で計算できない）は null */
+  diff: Diff | null
+  /** 値に書き添えること（消費カロリーで、体重の記録がない日の記録を除いたとき） */
+  note?: string
 }
 
 export interface ChartPoint {
@@ -35,7 +38,9 @@ export interface BodyPartRow {
 
 const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日']
 
-/** 集計値（トレーニング日数・総挙上量・運動時間・距離）と、それぞれの前の期間との差（表示の桁に丸めた値どうしで引く） */
+/**
+ * 集計値（トレーニング日数・総挙上量・運動時間・距離・消費カロリー）と、それぞれの前の期間との差（表示の桁に丸めた値どうしで引く）
+ */
 export function summaryItems(
   summary: StatsSummary,
   previous: StatsSummary,
@@ -69,7 +74,28 @@ export function summaryItems(
         2,
       ),
     },
+    caloriesItem(summary, previous),
   ]
+}
+
+/**
+ * 消費カロリー（F-86）。計算できた記録の合計で、計算できた記録がなければ「—」。体重の記録がない日の記録を除いたときは書き添える。
+ * どちらかの期間が計算できなければ、差は出さない（「—」と比べられないため）
+ */
+function caloriesItem(summary: StatsSummary, previous: StatsSummary): SummaryItem {
+  const current = summary.caloriesKcal
+  const item: SummaryItem = {
+    label: '消費カロリー',
+    value: current === null ? '—' : `約 ${current.toLocaleString('ja-JP')}kcal`,
+    diff:
+      current === null || previous.caloriesKcal === null
+        ? null
+        : formatDiff(current, previous.caloriesKcal),
+  }
+  if (summary.caloriesExcludedWorkoutCount > 0) {
+    item.note = '※ 体重の記録がない日を除く'
+  }
+  return item
 }
 
 /** 前の期間との差。「+800」「−10」「±0」（3桁ごとに区切り、小数は digits 桁） */

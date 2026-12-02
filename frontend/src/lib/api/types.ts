@@ -294,7 +294,18 @@ export interface UnreadCount {
   followRequestCount: number
 }
 
-/** 集計の期間の値（A-90・A-91。kg・km・秒）。消費カロリーは段階 5 で作るので、今は null・0 */
+/** A-24 記録の消費カロリー（本人だけ）。体重の記録がなければ status が no_body_record で、数値の項目は null */
+export interface WorkoutCalories {
+  status: 'ok' | 'no_body_record'
+  totalKcal: number | null
+  aerobicKcal: number | null
+  strengthKcal: number | null
+  /** 筋トレの部分を計算したか（トレーニング時間がない・筋トレの種目がない記録は false） */
+  strengthIncluded: boolean | null
+  bodyWeightRecordedOn: string | null
+}
+
+/** 集計の期間の値（A-90・A-91。kg・km・秒）。消費カロリーは計算できた記録の合計（なければ null）と、除いた記録の数 */
 export interface StatsSummary {
   trainingDays: number
   totalVolumeKg: number

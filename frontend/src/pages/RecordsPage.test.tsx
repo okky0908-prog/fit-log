@@ -175,6 +175,37 @@ describe('週間', () => {
     ).toEqual(['胸12セット（30%）', '脚9セット（23%）', '有酸素19セット（48%）'])
   })
 
+  test('消費カロリーの合計と前の週との差を出し、体重の記録がない日の記録を除いたら書き添える', async () => {
+    vi.mocked(api.fetchWeeklyStats).mockResolvedValue(
+      weekly('2026-11-09', {
+        summary: summary({ caloriesKcal: 2150, caloriesExcludedWorkoutCount: 1 }),
+        previous: summary({ caloriesKcal: 1850 }),
+      }),
+    )
+    renderApp('/records')
+
+    const stats = await screen.findByRole('region', { name: '集計' })
+    expect(await within(stats).findByText('約 2,150kcal')).toBeInTheDocument()
+    expect(within(stats).getByText('+300')).toBeInTheDocument()
+    expect(within(stats).getByText('※ 体重の記録がない日を除く')).toBeInTheDocument()
+  })
+
+  test('消費カロリーを計算できなければ「—」で、差は出さない', async () => {
+    vi.mocked(api.fetchWeeklyStats).mockResolvedValue(
+      weekly('2026-11-09', {
+        summary: summary({ trainingDays: 2, caloriesExcludedWorkoutCount: 2 }),
+        previous: summary({ trainingDays: 2 }),
+      }),
+    )
+    renderApp('/records')
+
+    const stats = await screen.findByRole('region', { name: '集計' })
+    const calories = (await within(stats).findByText('消費カロリー')).closest('div') as HTMLElement
+    expect(within(calories).getByText('—')).toBeInTheDocument()
+    expect(within(calories).queryByText(/との差/)).not.toBeInTheDocument()
+    expect(within(calories).getByText('※ 体重の記録がない日を除く')).toBeInTheDocument()
+  })
+
   test('曜日ごとのグラフは「表で見る」で同じ値を表で読め、運動時間に切り替えられる', async () => {
     const user = userEvent.setup()
     renderApp('/records')

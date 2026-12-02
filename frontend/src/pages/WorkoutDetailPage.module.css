@@ -67,3 +67,19 @@
   align-items: center;
   margin: 16px 0 0;
 }
+
+/* 消費カロリーの目安（本人だけ） */
+.calories {
+  margin: 16px 0 0;
+  font-size: 0.875rem;
+}
+
+.caloriesValue {
+  margin: 0;
+  font-weight: 700;
+}
+
+.caloriesNote {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+}

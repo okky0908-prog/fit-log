@@ -318,3 +318,12 @@
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* 消費カロリーの「※ 体重の記録がない日を除く」。値の下に小さく出す */
+.statNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}

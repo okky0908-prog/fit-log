@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../lib/api/client'
-import type { Comment, Reply, Workout } from '../lib/api/types'
+import type { Comment, Reply, Workout, WorkoutCalories } from '../lib/api/types'
 import { ME, renderApp, startAs } from '../test/helpers'
 
 vi.mock('../lib/api/client', (original) =>
@@ -56,6 +56,15 @@ const WORKOUT: Workout = {
   mine: false,
 }
 
+const OK_CALORIES: WorkoutCalories = {
+  status: 'ok',
+  totalKcal: 520,
+  aerobicKcal: 210,
+  strengthKcal: 310,
+  strengthIncluded: true,
+  bodyWeightRecordedOn: '2026-11-13',
+}
+
 const MINE: Workout = {
   ...WORKOUT,
   author: { ...WORKOUT.author, username: ME.username },
@@ -74,6 +83,8 @@ beforeEach(() => {
   vi.mocked(api.postComment).mockReset()
   vi.mocked(api.deleteComment).mockReset()
   vi.mocked(api.fetchReplies).mockReset()
+  vi.mocked(api.fetchWorkoutCalories).mockReset()
+  vi.mocked(api.fetchWorkoutCalories).mockResolvedValue(OK_CALORIES)
   startAs(ME)
 })
 
@@ -854,4 +865,85 @@ test('自分の記録の … メニューの「この記録を複製」で、種
   expect(router.state.location.pathname).toBe('/workouts/new')
   expect(router.state.location.search).toBe('?copy=12')
   expect(await screen.findByLabelText('2セット目の重量（kg）')).toHaveValue('100')
+})
+
+describe('消費カロリー（F-86。本人の記録だけ）', () => {
+  test('本人の記録なら、消費カロリーの目安を出す', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(MINE)
+    renderApp('/workouts/12')
+
+    expect(await screen.findByText('🔥 消費カロリーの目安 約 520kcal')).toBeInTheDocument()
+    expect(api.fetchWorkoutCalories).toHaveBeenCalledWith(12)
+    expect(screen.queryByText(/有酸素の分だけの目安です/)).not.toBeInTheDocument()
+  })
+
+  test('他人の記録では、問い合わせもしない', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(WORKOUT)
+    renderApp('/workouts/12')
+
+    expect(await screen.findByText('佐藤花子')).toBeInTheDocument()
+    expect(screen.queryByText(/消費カロリー/)).not.toBeInTheDocument()
+    expect(api.fetchWorkoutCalories).not.toHaveBeenCalled()
+  })
+
+  test('トレーニング時間がなければ、有酸素の分だけの目安で、時間を入れると筋トレの分も計算すると書き添える', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue({ ...MINE, durationMin: null })
+    vi.mocked(api.fetchWorkoutCalories).mockResolvedValue({
+      ...OK_CALORIES,
+      totalKcal: 210,
+      strengthKcal: 0,
+      strengthIncluded: false,
+    })
+    renderApp('/workouts/12')
+
+    expect(await screen.findByText('🔥 消費カロリーの目安 約 210kcal')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        '有酸素の分だけの目安です。トレーニング時間を入れると筋トレの分も計算します',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  test('トレーニング時間があっても筋トレの種目がなければ、有酸素の分だけの目安とだけ書き添える', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(MINE)
+    vi.mocked(api.fetchWorkoutCalories).mockResolvedValue({
+      ...OK_CALORIES,
+      strengthKcal: 0,
+      strengthIncluded: false,
+    })
+    renderApp('/workouts/12')
+
+    expect(await screen.findByText('有酸素の分だけの目安です')).toBeInTheDocument()
+  })
+
+  test('体重の記録がなければ、記録するよう案内し、体重の画面へのリンクを出す', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(MINE)
+    vi.mocked(api.fetchWorkoutCalories).mockResolvedValue({
+      status: 'no_body_record',
+      totalKcal: null,
+      aerobicKcal: null,
+      strengthKcal: null,
+      strengthIncluded: null,
+      bodyWeightRecordedOn: null,
+    })
+    renderApp('/workouts/12')
+
+    expect(
+      await screen.findByText('体重を記録すると消費カロリーの目安が表示されます'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '体重を記録する' })).toHaveAttribute('href', '/body')
+  })
+
+  test('読み込めなければ、理由を出す（記録の表示は続ける）', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(MINE)
+    vi.mocked(api.fetchWorkoutCalories).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/workouts/12')
+
+    expect(
+      await screen.findByText(
+        `消費カロリーの目安を読み込めませんでした：${api.NETWORK_ERROR_MESSAGE}`,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('60kg × 10回')).toBeInTheDocument()
+  })
 })
