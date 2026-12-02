@@ -111,9 +111,9 @@ class StatsIntegrationTest {
           .andExpect(jsonPath("$.summary.totalVolumeKg").value(2300.0))
           .andExpect(jsonPath("$.summary.totalDurationSec").value(1800))
           .andExpect(jsonPath("$.summary.totalDistanceKm").value(5.0))
-          // 消費カロリーは段階 5 で作る
+          // 体重の記録がないので、消費カロリーは計算できず、3件とも除く（計算は CalorieIntegrationTest で確かめる）
           .andExpect(jsonPath("$.summary.caloriesKcal").value(nullValue()))
-          .andExpect(jsonPath("$.summary.caloriesExcludedWorkoutCount").value(0))
+          .andExpect(jsonPath("$.summary.caloriesExcludedWorkoutCount").value(3))
           .andExpect(jsonPath("$.previous.trainingDays").value(1))
           .andExpect(jsonPath("$.previous.totalVolumeKg").value(500.0))
           .andExpect(jsonPath("$.previous.totalDurationSec").value(0))

@@ -4,6 +4,7 @@ import com.okimoto.fitlog.common.calc.JapanTime;
 import com.okimoto.fitlog.goal.calc.GoalProgressRules;
 import com.okimoto.fitlog.goal.repository.GoalRepository;
 import com.okimoto.fitlog.goal.repository.GoalRepository.WeeklyFrequencyGoal;
+import com.okimoto.fitlog.stats.calc.CalorieRules;
 import com.okimoto.fitlog.stats.calc.DayTotal;
 import com.okimoto.fitlog.stats.calc.RunningRules;
 import com.okimoto.fitlog.stats.calc.RunningRules.MonthDistance;
@@ -33,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 週間・月間の集計（F-80・F-81、docs/api.md
  * A-90・A-91）、カレンダー（F-82、A-92・A-93）、ランニングの集計（F-83、A-94）、今週のひとこと（A-97）。本人の記録だけを、公開範囲に関係なく集計する。
  *
- * <p>消費カロリーの合計（F-86）は段階 5 で足す
+ * <p>週間・月間には、消費カロリーの合計（F-86。{@link CalorieService}）も入れる
  */
 @Service
 public class StatsService {
@@ -43,6 +44,7 @@ public class StatsService {
   private final WorkoutCardRepository workoutCardRepository;
   private final PersonalBestRepository personalBestRepository;
   private final GoalRepository goalRepository;
+  private final CalorieService calorieService;
   private final Clock clock;
 
   public StatsService(
@@ -51,12 +53,14 @@ public class StatsService {
       WorkoutCardRepository workoutCardRepository,
       PersonalBestRepository personalBestRepository,
       GoalRepository goalRepository,
+      CalorieService calorieService,
       Clock clock) {
     this.repository = repository;
     this.runningRepository = runningRepository;
     this.workoutCardRepository = workoutCardRepository;
     this.personalBestRepository = personalBestRepository;
     this.goalRepository = goalRepository;
+    this.calorieService = calorieService;
     this.clock = clock;
   }
 
@@ -164,6 +168,8 @@ public class StatsService {
    * @param period 集計した週
    * @param summary その週の集計値
    * @param previous 前の週の集計値
+   * @param summaryCalories その週の消費カロリーの合計
+   * @param previousCalories 前の週の消費カロリーの合計
    * @param daily 曜日ごとの値（月曜から7日分）
    * @param bodyParts 部位別のセット数（多い順）
    */
@@ -171,6 +177,8 @@ public class StatsService {
       Period period,
       Totals summary,
       Totals previous,
+      CalorieRules.Total summaryCalories,
+      CalorieRules.Total previousCalories,
       List<Daily> daily,
       List<BodyPartCount> bodyParts) {}
 
@@ -180,6 +188,8 @@ public class StatsService {
    * @param period 集計した月
    * @param summary その月の集計値
    * @param previous 前の月の集計値
+   * @param summaryCalories その月の消費カロリーの合計
+   * @param previousCalories 前の月の消費カロリーの合計
    * @param weekly 週ごとの値（その月の日だけを数える）
    * @param bodyParts 部位別のセット数（多い順）
    */
@@ -187,6 +197,8 @@ public class StatsService {
       Period period,
       Totals summary,
       Totals previous,
+      CalorieRules.Total summaryCalories,
+      CalorieRules.Total previousCalories,
       List<StatsRules.Weekly> weekly,
       List<BodyPartCount> bodyParts) {}
 
@@ -204,6 +216,8 @@ public class StatsService {
         week,
         StatsRules.totals(days),
         StatsRules.totals(repository.dailyTotals(me, previous)),
+        calorieService.total(me, week),
+        calorieService.total(me, previous),
         StatsRules.daily(week, days),
         repository.bodyParts(me, week));
   }
@@ -217,11 +231,14 @@ public class StatsService {
   public Monthly monthly(long me, YearMonth month) {
     YearMonth target = month == null ? YearMonth.from(JapanTime.today(clock)) : month;
     Period period = StatsRules.month(target);
+    Period previous = StatsRules.month(target.minusMonths(1));
     List<DayTotal> days = repository.dailyTotals(me, period);
     return new Monthly(
         period,
         StatsRules.totals(days),
-        StatsRules.totals(repository.dailyTotals(me, StatsRules.month(target.minusMonths(1)))),
+        StatsRules.totals(repository.dailyTotals(me, previous)),
+        calorieService.total(me, period),
+        calorieService.total(me, previous),
         StatsRules.weekly(target, days),
         repository.bodyParts(me, period));
   }

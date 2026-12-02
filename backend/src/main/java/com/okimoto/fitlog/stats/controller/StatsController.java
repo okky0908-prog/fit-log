@@ -4,6 +4,7 @@ import com.okimoto.fitlog.auth.config.AuthenticatedUser;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.image.service.ImageUrls;
+import com.okimoto.fitlog.stats.calc.CalorieRules;
 import com.okimoto.fitlog.stats.calc.RunningRules;
 import com.okimoto.fitlog.stats.calc.RunningRules.Unit;
 import com.okimoto.fitlog.stats.calc.StatsRules;
@@ -71,9 +72,6 @@ public class StatsController {
   /**
    * 期間の集計値（kg・km・秒）。
    *
-   * <p>まだ作っていない機能の項目は、決まった値を返す：{@code caloriesKcal} は null、{@code caloriesExcludedWorkoutCount} は
-   * 0（段階 5）
-   *
    * @param trainingDays トレーニング日数
    * @param totalVolumeKg 総挙上量
    * @param totalDurationSec 運動時間
@@ -89,14 +87,14 @@ public class StatsController {
       Integer caloriesKcal,
       int caloriesExcludedWorkoutCount) {
 
-    static Summary of(Totals totals) {
+    static Summary of(Totals totals, CalorieRules.Total calories) {
       return new Summary(
           totals.trainingDays(),
           totals.totalVolumeKg(),
           totals.totalDurationSec(),
           totals.totalDistanceKm(),
-          null,
-          0);
+          calories.kcal(),
+          calories.excludedWorkoutCount());
     }
   }
 
@@ -226,8 +224,8 @@ public class StatsController {
     return new WeeklyResponse(
         stats.period().from(),
         stats.period().to(),
-        Summary.of(stats.summary()),
-        Summary.of(stats.previous()),
+        Summary.of(stats.summary(), stats.summaryCalories()),
+        Summary.of(stats.previous(), stats.previousCalories()),
         stats.daily(),
         stats.bodyParts());
   }
@@ -241,8 +239,8 @@ public class StatsController {
     return new MonthlyResponse(
         stats.period().from(),
         stats.period().to(),
-        Summary.of(stats.summary()),
-        Summary.of(stats.previous()),
+        Summary.of(stats.summary(), stats.summaryCalories()),
+        Summary.of(stats.previous(), stats.previousCalories()),
         stats.weekly(),
         stats.bodyParts());
   }
