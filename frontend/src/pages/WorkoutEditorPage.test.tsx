@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../lib/api/client'
 import type { Exercise, Template, TemplateSummary, Workout, WorkoutCard } from '../lib/api/types'
+import type { Units } from '../lib/format/workout'
 import { shrinkImage, UnusableImageError } from '../lib/image/shrink'
+import type { WorkoutForm } from '../lib/validation/workout'
 import { ME, renderApp, startAs } from '../test/helpers'
 
 vi.mock('../lib/api/client', (original) =>
@@ -558,6 +560,11 @@ describe('画像', () => {
 describe('書きかけの一時保存', () => {
   const KEY = `fitlog:workout-draft:${ME.username}`
 
+  /** 端末に保存した書きかけの中身（入力の内容と、入力した単位） */
+  function draftJson(form: WorkoutForm, units: Units = { weightUnit: 'kg', distanceUnit: 'km' }) {
+    return JSON.stringify({ form, units })
+  }
+
   async function writeSomething() {
     await addExercise('ベンチプレス')
     await fill('1セット目の重量（kg）', '60')
@@ -569,7 +576,11 @@ describe('書きかけの一時保存', () => {
     const first = renderApp('/workouts/new')
     await screen.findByRole('heading', { name: '新しい記録' })
     await writeSomething()
-    expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toMatchObject({ body: '書きかけ' })
+    // 入力した単位（設定の単位）も一緒に保存する
+    expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toMatchObject({
+      form: { body: '書きかけ' },
+      units: { weightUnit: 'kg', distanceUnit: 'km' },
+    })
     first.unmount()
 
     renderApp('/workouts/new')
@@ -590,7 +601,7 @@ describe('書きかけの一時保存', () => {
   test('「続ける」で戻したあとは、何も変えずに × を押しても確かめる（書きかけは入力中の内容）', async () => {
     localStorage.setItem(
       KEY,
-      JSON.stringify({
+      draftJson({
         performedOn: '2026-11-21',
         durationMin: '',
         body: '前の書きかけ',
@@ -611,7 +622,7 @@ describe('書きかけの一時保存', () => {
   test('「破棄する」で消し、空のまま始める', async () => {
     localStorage.setItem(
       KEY,
-      JSON.stringify({
+      draftJson({
         performedOn: '2026-11-21',
         durationMin: '',
         body: '前の書きかけ',
@@ -629,7 +640,7 @@ describe('書きかけの一時保存', () => {
   })
 
   test('案内に答えるまでは、入力しても前の書きかけを上書きしない', async () => {
-    const saved = JSON.stringify({
+    const saved = draftJson({
       performedOn: '2026-11-21',
       durationMin: '',
       body: '前の書きかけ',
@@ -672,7 +683,7 @@ describe('書きかけの一時保存', () => {
   test('編集では一時保存しない（案内も出さない）', async () => {
     localStorage.setItem(
       KEY,
-      JSON.stringify({
+      draftJson({
         performedOn: '2026-11-21',
         durationMin: '',
         body: '作成の書きかけ',
@@ -687,14 +698,57 @@ describe('書きかけの一時保存', () => {
 
     expect(screen.queryByText(/書きかけの記録があります/)).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toMatchObject({
-      body: '作成の書きかけ',
+      form: { body: '作成の書きかけ' },
     })
+  })
+
+  test('設定の単位を変える前に書きかけた記録は、そのときの単位のまま入力し、投稿する（値が別の単位にならない）', async () => {
+    vi.mocked(api.createWorkout).mockResolvedValue(SAVED)
+    // 設定が kg・km のときに書きかけた。そのあと設定を lb・マイルに変えた
+    startAs({ ...ME, weightUnit: 'lb', distanceUnit: 'mi' })
+    localStorage.setItem(
+      KEY,
+      draftJson(
+        {
+          performedOn: '2026-11-21',
+          durationMin: '',
+          body: '',
+          visibility: 'public',
+          exercises: [
+            {
+              exerciseId: 1,
+              name: 'ベンチプレス',
+              bodyPart: 'chest',
+              recordType: 'weight_reps',
+              isRunning: false,
+              sets: [{ weight: '60', reps: '10', duration: '', distance: '' }],
+            },
+          ],
+        },
+        { weightUnit: 'kg', distanceUnit: 'km' },
+      ),
+    )
+    renderApp('/workouts/new')
+
+    await userEvent.click(await screen.findByRole('button', { name: '続ける' }))
+
+    expect(screen.getByLabelText('1セット目の重量（kg）')).toHaveValue('60')
+    await userEvent.click(screen.getByRole('button', { name: '投稿する' }))
+    await screen.findByText('記録を投稿しました')
+    expect(api.createWorkout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        weightUnit: 'kg',
+        distanceUnit: 'km',
+        exercises: [{ exerciseId: 1, sets: [{ weight: 60, reps: 10 }] }],
+      }),
+      [],
+    )
   })
 
   test('ほかのユーザーの書きかけは出さない', async () => {
     localStorage.setItem(
       'fitlog:workout-draft:sato',
-      JSON.stringify({
+      draftJson({
         performedOn: '2026-11-21',
         durationMin: '',
         body: '佐藤さんの書きかけ',

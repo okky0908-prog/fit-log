@@ -1,3 +1,4 @@
+import type { Units } from '../format/workout'
 import type { WorkoutForm } from '../validation/workout'
 
 /*
@@ -5,13 +6,22 @@ import type { WorkoutForm } from '../validation/workout'
  * - 作成中の内容を、入力のたびに端末（localStorage）に保存する。画像は保存しない
  * - ユーザーごとに分けて保存する（同じ端末で別のアカウントにログインしても、ほかの人の書きかけを出さない）
  * - 保存できない端末（プライベートモード・容量いっぱいなど）では、何もしない。一時保存は便利のためのもので、なくても記録はできる
- * - 読めない中身・形の違う中身（古い版で保存したものなど）は捨てる
+ * - 入力した単位も一緒に保存する。あとで設定の単位を変えても、続きはそのときの単位のまま入力し、投稿する（入力した値が別の単位にならない）
+ * - 読めない中身・形の違う中身（古い版で保存したもの・単位がないものなど）は捨てる
  */
 
 const KEY_PREFIX = 'fitlog:workout-draft:'
 
 const RECORD_TYPES = new Set(['weight_reps', 'reps', 'time_distance'])
 const VISIBILITIES = new Set(['public', 'followers', 'private'])
+const WEIGHT_UNITS = new Set(['kg', 'lb'])
+const DISTANCE_UNITS = new Set(['km', 'mi'])
+
+/** 保存する書きかけ：入力の内容と、入力した単位 */
+export interface WorkoutDraft {
+  form: WorkoutForm
+  units: Units
+}
 
 function key(username: string): string {
   return `${KEY_PREFIX}${username}`
@@ -19,18 +29,18 @@ function key(username: string): string {
 
 export function saveDraft(
   username: string,
-  form: WorkoutForm,
+  draft: WorkoutDraft,
   storage: Storage = localStorage,
 ): void {
   try {
-    storage.setItem(key(username), JSON.stringify(form))
+    storage.setItem(key(username), JSON.stringify(draft))
   } catch {
     // 保存できない端末。一時保存なしで続ける
   }
 }
 
 /** 保存した書きかけ。なければ・読めなければ null */
-export function loadDraft(username: string, storage: Storage = localStorage): WorkoutForm | null {
+export function loadDraft(username: string, storage: Storage = localStorage): WorkoutDraft | null {
   let text: string | null
   try {
     text = storage.getItem(key(username))
@@ -42,8 +52,8 @@ export function loadDraft(username: string, storage: Storage = localStorage): Wo
   }
   try {
     const value: unknown = JSON.parse(text)
-    if (isWorkoutForm(value)) {
-      return value
+    if (isObject(value) && isUnits(value.units) && isWorkoutForm(value.form)) {
+      return { form: value.form, units: value.units }
     }
   } catch {
     // 読めない中身。下で捨てる
@@ -66,6 +76,14 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function isStrings(value: Record<string, unknown>, names: string[]): boolean {
   return names.every((name) => typeof value[name] === 'string')
+}
+
+function isUnits(value: unknown): value is Units {
+  return (
+    isObject(value) &&
+    WEIGHT_UNITS.has(value.weightUnit as string) &&
+    DISTANCE_UNITS.has(value.distanceUnit as string)
+  )
 }
 
 /** 入力の形（validation/workout.ts の WorkoutForm）になっているか。値の範囲は、入力のチェックが確かめる */

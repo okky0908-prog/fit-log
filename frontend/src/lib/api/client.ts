@@ -426,8 +426,15 @@ export function rejectFollowRequest(username: string): Promise<void> {
   })
 }
 
-/** A-13 設定の変更（今は鍵アカウントだけ。単位は段階 5）。送った項目だけを変え、変えたあとの Me を返す */
-export function updateSettings(input: { isPrivate?: boolean }): Promise<Me> {
+/** A-13 設定の変更で送る項目。送った項目だけが変わる */
+export interface SettingsInput {
+  weightUnit?: Me['weightUnit']
+  distanceUnit?: Me['distanceUnit']
+  isPrivate?: boolean
+}
+
+/** A-13 設定の変更（単位・鍵アカウント）。送った項目だけを変え、変えたあとの Me を返す */
+export function updateSettings(input: SettingsInput): Promise<Me> {
   return apiFetch('/api/account/settings', { method: 'PATCH', body: input, auth: true })
 }
 

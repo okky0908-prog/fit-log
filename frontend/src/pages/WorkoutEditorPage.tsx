@@ -160,10 +160,12 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
   // 保存し直す（編集）か
   const editing = isTemplate ? template !== undefined : workout !== undefined
   const { user } = useAuth()
-  const units: Units = useMemo(
-    () => ({ weightUnit: user?.weightUnit ?? 'kg', distanceUnit: user?.distanceUnit ?? 'km' }),
-    [user?.weightUnit, user?.distanceUnit],
-  )
+  // 入力する単位。開いたときの設定の単位で決め、入力の途中で設定が変わっても変えない（入力した値が別の単位にならないように）。
+  // 書きかけを続けるときは、書きかけを入力したときの単位にする
+  const [units, setUnits] = useState<Units>(() => ({
+    weightUnit: user?.weightUnit ?? 'kg',
+    distanceUnit: user?.distanceUnit ?? 'km',
+  }))
   // 未来の日付の判定と、実施日の初期値（日本時間の今日）。開いたときの日付で決める
   const [today] = useState(() => tokyoDate(new Date()))
   const resolver = useMemo(
@@ -218,9 +220,9 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
   const values = useWatch({ control }) as WorkoutForm
   useEffect(() => {
     if (drafting && pendingDraft === null && isDirty) {
-      saveDraft(username, values)
+      saveDraft(username, { form: values, units })
     }
-  }, [values, drafting, pendingDraft, isDirty, username])
+  }, [values, units, drafting, pendingDraft, isDirty, username])
   const [confirmingClose, setConfirmingClose] = useState(false)
   // テンプレートから・前回の記録：選ぶ一覧を開いているか、置き換えを確かめているもの
   const [picking, setPicking] = useState<'template' | 'workout' | null>(null)
@@ -431,7 +433,8 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
               className="button-primary"
               onClick={() => {
                 // 初期値は空のままにして、書きかけを「入力した内容」として入れる（閉じるときに確かめるため）
-                reset(pendingDraft, { keepDefaultValues: true })
+                reset(pendingDraft.form, { keepDefaultValues: true })
+                setUnits(pendingDraft.units)
                 setPendingDraft(null)
               }}
             >
