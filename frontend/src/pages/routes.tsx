@@ -7,6 +7,8 @@ import { FollowRequestsPage } from './FollowRequestsPage'
 import { HomePage } from './HomePage'
 import { LoginPage } from './LoginPage'
 import { NotificationsPage } from './NotificationsPage'
+import { PasswordResetConfirmPage } from './PasswordResetConfirmPage'
+import { PasswordResetRequestPage } from './PasswordResetRequestPage'
 import { ProfileEditPage } from './ProfileEditPage'
 import { ProfilePage } from './ProfilePage'
 import { RecordsPage } from './RecordsPage'
@@ -38,10 +40,12 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/login', element: <LoginPage /> },
           { path: '/signup', element: <SignupPage /> },
+          { path: '/password-reset', element: <PasswordResetRequestPage /> },
         ],
       },
       // ログインしていてもしていなくても開ける（別の端末でメールを開くことがあるため）
       { path: '/verify-email', element: <VerifyEmailPage /> },
+      { path: '/password-reset/confirm', element: <PasswordResetConfirmPage /> },
       {
         // ログインが必要な画面（ナビゲーション付き）
         element: <RequireAuth />,

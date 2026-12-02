@@ -296,6 +296,25 @@ describe('メールアドレスの確認（A-06・A-07）', () => {
     expect(JSON.parse(String(call(0).init.body))).toEqual({ token: 'token-1' })
   })
 
+  test('パスワードのリセットの申請はアドレスを、再設定はトークンと新しいパスワードを本文で送る（ログインなし）', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 202 }))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await expect(client.requestPasswordReset('yamada@example.com')).resolves.toBeUndefined()
+    await expect(client.resetPassword('token-1', 'new-password')).resolves.toBeUndefined()
+
+    expect(call(0).url).toBe('/api/auth/password-reset')
+    expect(call(0).init.method).toBe('POST')
+    expect(JSON.parse(String(call(0).init.body))).toEqual({ email: 'yamada@example.com' })
+    expect(call(1).url).toBe('/api/auth/password-reset/confirm')
+    expect(call(1).init.method).toBe('POST')
+    expect(JSON.parse(String(call(1).init.body))).toEqual({
+      token: 'token-1',
+      newPassword: 'new-password',
+    })
+    expect(new Headers(call(1).init.headers).has('Authorization')).toBe(false)
+  })
+
   test('再送は本文のない 202 を受け取る', async () => {
     await loggedIn()
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 202 }))
