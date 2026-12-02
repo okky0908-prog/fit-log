@@ -64,7 +64,7 @@ describe('集計値', () => {
       KG,
     )
 
-    expect(items).toEqual([
+    expect(items.slice(0, 4)).toEqual([
       { label: 'トレーニング日数', value: '4日', diff: { text: '+1', sign: 'up' } },
       { label: '総挙上量', value: '12,450kg', diff: { text: '+800', sign: 'up' } },
       { label: '運動時間', value: '95分', diff: { text: '−10', sign: 'down' } },
@@ -86,6 +86,57 @@ describe('集計値', () => {
       diff: { text: '+2,205', sign: 'up' },
     })
     expect(items[3].value).toBe('10.00mi')
+  })
+
+  describe('消費カロリー（F-86）', () => {
+    test('「約 N kcal」と前の期間との差。除いた記録がなければ書き添えない', () => {
+      const item = summaryItems(
+        summary({ caloriesKcal: 2150 }),
+        summary({ caloriesKcal: 1850 }),
+        KG,
+      )[4]
+
+      expect(item).toEqual({
+        label: '消費カロリー',
+        value: '約 2,150kcal',
+        diff: { text: '+300', sign: 'up' },
+      })
+    })
+
+    test('体重の記録がない日の記録を除いたときは「※ 体重の記録がない日を除く」と書き添える', () => {
+      const item = summaryItems(
+        summary({ caloriesKcal: 900, caloriesExcludedWorkoutCount: 2 }),
+        summary({ caloriesKcal: 900 }),
+        KG,
+      )[4]
+
+      expect(item).toEqual({
+        label: '消費カロリー',
+        value: '約 900kcal',
+        diff: { text: '±0', sign: 'same' },
+        note: '※ 体重の記録がない日を除く',
+      })
+    })
+
+    test('計算できた記録がなければ「—」。どちらかの期間が計算できなければ、差は出さない', () => {
+      expect(
+        summaryItems(
+          summary({ caloriesExcludedWorkoutCount: 1 }),
+          summary({ caloriesKcal: 500 }),
+          KG,
+        )[4],
+      ).toEqual({
+        label: '消費カロリー',
+        value: '—',
+        diff: null,
+        note: '※ 体重の記録がない日を除く',
+      })
+      expect(summaryItems(summary({ caloriesKcal: 500 }), summary(), KG)[4]).toEqual({
+        label: '消費カロリー',
+        value: '約 500kcal',
+        diff: null,
+      })
+    })
   })
 
   test('運動時間は分に四捨五入する', () => {

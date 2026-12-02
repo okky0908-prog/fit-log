@@ -823,6 +823,17 @@ describe('フォローのリクエスト・設定（A-74〜A-76・A-13）', () =
     expect(new Headers(call(5).init.headers).has('Authorization')).toBe(false)
   })
 
+  test('記録の消費カロリーは、記録の ID の下を GET する', async () => {
+    await loggedIn()
+    fetchMock.mockResolvedValueOnce(json(200, { status: 'no_body_record' }))
+
+    await expect(client.fetchWorkoutCalories(12)).resolves.toMatchObject({
+      status: 'no_body_record',
+    })
+    expect(call(1).url).toBe('/api/workouts/12/calories')
+    expect(call(1).init.method ?? 'GET').toBe('GET')
+  })
+
   test('単位だけを送ることもできる', async () => {
     await loggedIn()
     fetchMock.mockResolvedValueOnce(json(200, { ...ME, weightUnit: 'lb' }))

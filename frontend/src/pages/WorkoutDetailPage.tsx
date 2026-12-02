@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BackButton } from '../components/BackButton'
 import { CommentCount } from '../components/CommentCount'
 import { CommentSection } from '../components/CommentSection'
@@ -8,7 +8,7 @@ import { EmojiIcon } from '../components/EmojiIcon'
 import { LikeButton } from '../components/LikeButton'
 import { WorkoutHeader } from '../components/WorkoutHeader'
 import { WorkoutImages } from '../components/WorkoutImages'
-import { ApiError, errorMessage, fetchWorkout } from '../lib/api/client'
+import { ApiError, errorMessage, fetchWorkout, fetchWorkoutCalories } from '../lib/api/client'
 import type { Workout, WorkoutExercise } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { bodyPartLabel, formatSet, type Units } from '../lib/format/workout'
@@ -16,10 +16,7 @@ import styles from './WorkoutDetailPage.module.css'
 import { BodyText } from '../components/BodyText'
 
 /**
- * S-12 投稿詳細（docs/screens.md）。
- *
- * 消費カロリー（段階 5）、ハッシュタグのリンク（段階 4）、
- * 投稿者へのリンク（11）、`…` メニューの「複製」「テンプレートとして保存」（段階 4）は、それぞれの PR で足す
+ * S-12 投稿詳細（docs/screens.md）。本人の記録のときだけ、消費カロリーの目安（F-86）を出す
  */
 export function WorkoutDetailPage() {
   const { workoutId } = useParams()
@@ -96,6 +93,10 @@ function WorkoutView({ workout }: { workout: Workout }) {
 
         {workout.images.length > 0 && <WorkoutImages urls={workout.images.map((i) => i.url)} />}
 
+        {workout.mine && (
+          <WorkoutCaloriesView workoutId={workout.id} hasDuration={workout.durationMin !== null} />
+        )}
+
         <p className={styles.counts}>
           <CommentCount
             count={workout.commentCount}
@@ -133,5 +134,54 @@ function ExerciseView({ exercise, units }: { exercise: WorkoutExercise; units: U
         ))}
       </ol>
     </section>
+  )
+}
+
+/**
+ * 消費カロリーの目安（F-86・A-24）。本人の記録のときだけ出す（他人の記録では問い合わせもしない）。
+ * 体重の記録がなければ、記録するよう案内する。筋トレの部分を計算しなかったら（トレーニング時間がない・筋トレの種目がない）、有酸素の分だけと書き添える
+ */
+function WorkoutCaloriesView({
+  workoutId,
+  hasDuration,
+}: {
+  workoutId: number
+  hasDuration: boolean
+}) {
+  const query = useQuery({
+    queryKey: ['workout', workoutId, 'calories'],
+    queryFn: () => fetchWorkoutCalories(workoutId),
+  })
+  if (query.isPending) {
+    return null
+  }
+  if (query.isError) {
+    return (
+      <p className={styles.calories}>
+        消費カロリーの目安を読み込めませんでした：{errorMessage(query.error)}
+      </p>
+    )
+  }
+  const calories = query.data
+  if (calories.status === 'no_body_record') {
+    return (
+      <p className={styles.calories}>
+        体重を記録すると消費カロリーの目安が表示されます <Link to="/body">体重を記録する</Link>
+      </p>
+    )
+  }
+  return (
+    <div className={styles.calories}>
+      <p className={styles.caloriesValue}>
+        {`🔥 消費カロリーの目安 約 ${(calories.totalKcal ?? 0).toLocaleString('ja-JP')}kcal`}
+      </p>
+      {!calories.strengthIncluded && (
+        <p className={styles.caloriesNote}>
+          {hasDuration
+            ? '有酸素の分だけの目安です'
+            : '有酸素の分だけの目安です。トレーニング時間を入れると筋トレの分も計算します'}
+        </p>
+      )}
+    </div>
   )
 }

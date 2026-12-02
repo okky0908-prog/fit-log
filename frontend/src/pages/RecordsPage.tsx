@@ -67,7 +67,7 @@ interface PeriodStats {
  *
  * カレンダーの月と記録を出す日は `?cal=`・`?day=` に入れる（週間・月間の期間とは別に動かせる）。
  *
- * 集計とカレンダーの間に目標の欄（達成済み以外を最大3件）を出す。消費カロリーは段階 5 で足す
+ * 集計とカレンダーの間に目標の欄（達成済み以外を最大3件）を出す。集計値には消費カロリーの合計（F-86）も出す
  */
 export function RecordsPage({ kind }: { kind: RecordsKind }) {
   const { user } = useAuth()
@@ -337,10 +337,13 @@ function StatsView({ kind, stats, metric, units, onMetric }: StatsViewProps) {
               <dt className={styles.statLabel}>{item.label}</dt>
               <dd className={styles.statValue}>
                 <span>{item.value}</span>{' '}
-                <span className={`${styles.diff} ${styles[item.diff.sign]}`}>
-                  <span className="visually-hidden">{previousName}との差 </span>
-                  <span>{item.diff.text}</span>
-                </span>
+                {item.diff && (
+                  <span className={`${styles.diff} ${styles[item.diff.sign]}`}>
+                    <span className="visually-hidden">{previousName}との差 </span>
+                    <span>{item.diff.text}</span>
+                  </span>
+                )}
+                {item.note && <span className={styles.statNote}>{item.note}</span>}
               </dd>
             </div>
           ))}
