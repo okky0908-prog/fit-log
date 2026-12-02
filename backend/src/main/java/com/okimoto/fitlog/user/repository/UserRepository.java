@@ -91,6 +91,16 @@ public class UserRepository {
     dsl.update(USERS).set(USERS.IS_PRIVATE, isPrivate).where(USERS.ID.eq(id)).execute();
   }
 
+  /** 重さの単位（kg・lb）を変える */
+  public void updateWeightUnit(long id, String weightUnit) {
+    dsl.update(USERS).set(USERS.WEIGHT_UNIT, weightUnit).where(USERS.ID.eq(id)).execute();
+  }
+
+  /** 距離の単位（km・mi）を変える */
+  public void updateDistanceUnit(long id, String distanceUnit) {
+    dsl.update(USERS).set(USERS.DISTANCE_UNIT, distanceUnit).where(USERS.ID.eq(id)).execute();
+  }
+
   /**
    * プロフィール（表示名・自己紹介・アイコン）を変える。
    *

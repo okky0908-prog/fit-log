@@ -24,17 +24,23 @@ public class AccountController {
   }
 
   /**
-   * A-13 のリクエスト。送った項目だけを変える。
+   * A-13 のリクエスト。送った項目だけを変える（null の項目は変えない）。
    *
-   * @param isPrivate 鍵アカウントにするか。なければ変えない
+   * @param weightUnit 重さの単位（kg・lb）
+   * @param distanceUnit 距離の単位（km・mi）
+   * @param isPrivate 鍵アカウントにするか
    */
-  public record SettingsRequest(Boolean isPrivate) {}
+  public record SettingsRequest(String weightUnit, String distanceUnit, Boolean isPrivate) {}
 
   /** A-13 設定の変更。変えたあとの Me を返す */
   @PatchMapping("/settings")
   public MeResponse updateSettings(
       @AuthenticationPrincipal AuthenticatedUser user, @RequestBody SettingsRequest request) {
     return MeResponse.from(
-        accountService.updateSettings(user.id(), request.isPrivate()), imageUrls);
+        accountService.updateSettings(
+            user.id(),
+            new AccountService.Settings(
+                request.weightUnit(), request.distanceUnit(), request.isPrivate())),
+        imageUrls);
   }
 }
