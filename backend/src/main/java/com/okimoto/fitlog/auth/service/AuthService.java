@@ -26,7 +26,7 @@ public class AuthService {
 
   static final String USERNAME_RESERVED = "このユーザー名は使えません";
   static final String USERNAME_TAKEN = "このユーザー名はすでに使われています";
-  static final String EMAIL_TAKEN = "このメールアドレスはすでに登録されています";
+  public static final String EMAIL_TAKEN = "このメールアドレスはすでに登録されています";
 
   /**
    * 使えないユーザー名（小文字）。API の URL とぶつかるもの（/api/users/search はユーザー検索なので、search という人のプロフィールを取れなくなる）。
@@ -35,7 +35,7 @@ public class AuthService {
   static final Set<String> RESERVED_USERNAMES = Set.of("search");
 
   /** メールアドレスの一意制約の名前（V1 のマイグレーションで UNIQUE にした列。PostgreSQL が付ける名前） */
-  private static final String EMAIL_UNIQUE_CONSTRAINT = "users_email_key";
+  static final String EMAIL_UNIQUE_CONSTRAINT = "users_email_key";
 
   /** BCrypt が扱えるのは72バイトまで */
   private static final int PASSWORD_MAX_BYTES = 72;
@@ -189,12 +189,12 @@ public class AuthService {
         jwtService.issue(user.getId()), refreshTokenService.issue(user.getId()), user);
   }
 
-  private static boolean fitsBcrypt(String password) {
+  static boolean fitsBcrypt(String password) {
     return password.getBytes(StandardCharsets.UTF_8).length <= PASSWORD_MAX_BYTES;
   }
 
   /** メールアドレスは前後の空白を除き、小文字にそろえる（docs/api.md A-01） */
-  static String normalizeEmail(String email) {
+  public static String normalizeEmail(String email) {
     return email.strip().toLowerCase(Locale.ROOT);
   }
 }

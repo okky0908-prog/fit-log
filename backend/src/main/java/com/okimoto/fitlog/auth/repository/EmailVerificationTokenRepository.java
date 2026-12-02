@@ -47,6 +47,13 @@ public class EmailVerificationTokenRepository {
         .fetchOptional();
   }
 
+  /** そのユーザーのトークンの行（1人に1行）。送り先の決め方（A-07）に使う */
+  public Optional<EmailVerificationTokensRecord> findByUserId(long userId) {
+    return dsl.selectFrom(EMAIL_VERIFICATION_TOKENS)
+        .where(EMAIL_VERIFICATION_TOKENS.USER_ID.eq(userId))
+        .fetchOptional();
+  }
+
   /** 期限切れ（期限ちょうどを含む）の行を消し、消した件数を返す */
   public int deleteExpired(OffsetDateTime now) {
     return dsl.deleteFrom(EMAIL_VERIFICATION_TOKENS)
