@@ -104,3 +104,33 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
+
+/* アカウントの項目（名前・値・再送のボタン）。スマートフォン幅では折り返す */
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.value {
+  overflow-wrap: anywhere;
+}
+
+.small {
+  padding: 4px 10px;
+  font-size: 0.875rem;
+}
+
+.accountActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.deleteLink {
+  color: var(--color-danger);
+}

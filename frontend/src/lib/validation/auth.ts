@@ -25,6 +25,23 @@ export interface PasswordResetForm {
   newPasswordConfirm: string
 }
 
+export interface EmailChangeForm {
+  newEmail: string
+  /** 今のパスワード */
+  password: string
+}
+
+export interface PasswordChangeForm {
+  currentPassword: string
+  newPassword: string
+  /** 新しいパスワード（確認）。画面だけでチェックし、サーバーには送らない */
+  newPasswordConfirm: string
+}
+
+export interface AccountDeletionForm {
+  password: string
+}
+
 /** 項目ごとのエラーの文言。エラーのない項目は入らない */
 export type FormErrors<T> = Partial<Record<keyof T, string>>
 
@@ -102,4 +119,32 @@ export function validatePasswordReset(form: PasswordResetForm): FormErrors<Passw
     errors.newPasswordConfirm = 'パスワードが一致しません'
   }
   return errors
+}
+
+/** S-50 のメールアドレスの変更。新しいアドレスの形は新規登録と同じ（前後の空白は除いて確かめる。サーバーの A-10 と同じ） */
+export function validateEmailChange(form: EmailChangeForm): FormErrors<EmailChangeForm> {
+  const errors: FormErrors<EmailChangeForm> = {}
+  if (!EMAIL.test(form.newEmail.trim())) {
+    errors.newEmail = 'メールアドレスの形式が正しくありません'
+  }
+  if (form.password === '') {
+    errors.password = 'パスワードを入力してください'
+  }
+  return errors
+}
+
+/** S-50 のパスワードの変更。新しいパスワードの決まりは新規登録と同じ */
+export function validatePasswordChange(form: PasswordChangeForm): FormErrors<PasswordChangeForm> {
+  const errors: FormErrors<PasswordChangeForm> = {}
+  if (form.currentPassword === '') {
+    errors.currentPassword = '今のパスワードを入力してください'
+  }
+  return { ...errors, ...validatePasswordReset(form) }
+}
+
+/** S-50 の退会。パスワードが空かどうかだけを確かめる */
+export function validateAccountDeletion(
+  form: AccountDeletionForm,
+): FormErrors<AccountDeletionForm> {
+  return form.password === '' ? { password: 'パスワードを入力してください' } : {}
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
+import { Link } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import {
   errorMessage,
@@ -9,6 +10,7 @@ import {
 } from '../lib/api/client'
 import type { Me } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
+import { useResendVerification } from '../lib/auth/useResendVerification'
 import { useToast } from '../lib/toast'
 import styles from './SettingsPage.module.css'
 
@@ -31,8 +33,9 @@ function unitChangedMessage(input: SettingsInput): string {
 }
 
 /**
- * S-50 設定（/settings。docs/screens.md）。単位（F-63）とプライバシー（鍵アカウントの切り替え。F-53）。
- * メールアドレスとパスワードの変更・退会は段階 5 の 3-3 で足す。
+ * S-50 設定（/settings。docs/screens.md）。単位（F-63）・プライバシー（鍵アカウントの切り替え。F-53）・アカウント
+ * （メールアドレスの変更・パスワードの変更・プロフィールの編集・ログアウト・退会。F-05〜F-07・F-09）。
+ * メールアドレスの変更・パスワードの変更・退会は、設定の下の画面（/settings/email など）で行う。
  *
  * 単位は、選んだらすぐ保存する。保存したらログイン中のユーザーの情報を取り直す（ほかの画面はそこから単位を読むので、すぐ切り替わる）。
  * 保存している間は、選んだ単位を出し、ほかの単位を選べないようにする。
@@ -132,6 +135,7 @@ export function SettingsPage() {
           オンにすると、フォローを承認制にします。
         </p>
       </section>
+      <AccountSection />
       {confirming &&
         (isPrivate ? (
           <ConfirmDialog
@@ -194,5 +198,61 @@ function UnitChoices<T extends string>({
         ))}
       </div>
     </div>
+  )
+}
+
+/** 設定の「アカウント」。メールアドレス（確認済みか）・パスワード・プロフィールの各画面へのリンクと、ログアウト・退会 */
+function AccountSection() {
+  const { user, logout } = useAuth()
+  const resend = useResendVerification()
+  const headingId = useId()
+  return (
+    <>
+      <section aria-labelledby={headingId} className={styles.card}>
+        <h2 id={headingId} className={styles.cardTitle}>
+          アカウント
+        </h2>
+        <div className={styles.row}>
+          <div className={styles.item}>
+            <span className={styles.label}>メールアドレス</span>
+            <span className={styles.value}>{user?.email}</span>
+            <span>{user?.emailVerified ? '（確認済み）' : '（未確認）'}</span>
+            {user && !user.emailVerified && (
+              <button
+                type="button"
+                className={`button-secondary ${styles.small}`}
+                disabled={resend.isPending}
+                onClick={() => resend.mutate()}
+              >
+                確認メールを再送
+              </button>
+            )}
+          </div>
+          <Link to="/settings/email" aria-label="メールアドレスを変更">
+            変更
+          </Link>
+        </div>
+        <div className={styles.row}>
+          <span className={styles.label}>パスワード</span>
+          <Link to="/settings/password" aria-label="パスワードを変更">
+            変更
+          </Link>
+        </div>
+        <div className={styles.row}>
+          <span className={styles.label}>プロフィール</span>
+          <Link to="/settings/profile" aria-label="プロフィールを編集">
+            編集 ›
+          </Link>
+        </div>
+      </section>
+      <div className={styles.accountActions}>
+        <button type="button" className="button-secondary" onClick={() => void logout()}>
+          ログアウト
+        </button>
+        <Link to="/settings/delete-account" className={styles.deleteLink}>
+          退会する
+        </Link>
+      </div>
+    </>
   )
 }

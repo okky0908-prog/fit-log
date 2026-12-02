@@ -8,7 +8,7 @@ vi.mock('../lib/api/client', (original) =>
   import('../test/apiMock').then((m) => m.mockApiClient(original)),
 )
 
-// S-50 設定（docs/screens.md、F-63・F-53）。単位とプライバシー（鍵アカウント）。アカウントは段階 5 の 3-3 で足す
+// S-50 設定（docs/screens.md、F-63・F-53・F-05〜F-07・F-09）。単位・プライバシー（鍵アカウント）・アカウント
 
 const LOCKED_ME = { ...ME, isPrivate: true }
 
@@ -159,5 +159,57 @@ describe('鍵アカウント', () => {
     expect(await screen.findByText(api.NETWORK_ERROR_MESSAGE)).toBeInTheDocument()
     expect(toggle).not.toBeChecked()
     expect(api.fetchMe).not.toHaveBeenCalled()
+  })
+})
+
+describe('アカウント', () => {
+  test('メールアドレスと確認済みかを出し、変更・編集・退会の画面へのリンクを出す', async () => {
+    renderApp('/settings')
+
+    const account = await screen.findByRole('region', { name: 'アカウント' })
+    expect(within(account).getByText(ME.email)).toBeInTheDocument()
+    expect(within(account).getByText('（確認済み）')).toBeInTheDocument()
+    expect(
+      within(account).queryByRole('button', { name: '確認メールを再送' }),
+    ).not.toBeInTheDocument()
+    expect(within(account).getByRole('link', { name: 'メールアドレスを変更' })).toHaveAttribute(
+      'href',
+      '/settings/email',
+    )
+    expect(within(account).getByRole('link', { name: 'パスワードを変更' })).toHaveAttribute(
+      'href',
+      '/settings/password',
+    )
+    expect(within(account).getByRole('link', { name: 'プロフィールを編集' })).toHaveAttribute(
+      'href',
+      '/settings/profile',
+    )
+    expect(screen.getByRole('link', { name: '退会する' })).toHaveAttribute(
+      'href',
+      '/settings/delete-account',
+    )
+  })
+
+  test('未確認なら「（未確認）」と「確認メールを再送」を出す', async () => {
+    startAs({ ...ME, emailVerified: false })
+    vi.mocked(api.resendVerificationEmail).mockResolvedValue(undefined)
+    renderApp('/settings')
+
+    const account = await screen.findByRole('region', { name: 'アカウント' })
+    expect(within(account).getByText('（未確認）')).toBeInTheDocument()
+    await userEvent.click(within(account).getByRole('button', { name: '確認メールを再送' }))
+
+    expect(api.resendVerificationEmail).toHaveBeenCalled()
+    expect(await screen.findByText('確認メールを送りました')).toBeInTheDocument()
+  })
+
+  test('ログアウトすると、ログイン画面へ移る', async () => {
+    vi.mocked(api.logout).mockResolvedValue(undefined)
+    renderApp('/settings')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'ログイン' })).toBeInTheDocument()
+    expect(api.logout).toHaveBeenCalled()
   })
 })

@@ -786,6 +786,43 @@ describe('フォローのリクエスト・設定（A-74〜A-76・A-13）', () =
     expect(JSON.parse(String(call(1).init.body))).toEqual({ isPrivate: true })
   })
 
+  test('メールアドレスの変更は POST、パスワードの変更は PUT で新しいアクセストークンを持ち直し、退会は DELETE に本文を付けてトークンを捨てる', async () => {
+    await loggedIn()
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 202 }))
+    fetchMock.mockResolvedValueOnce(json(200, { accessToken: 'changed', user: ME }))
+    fetchMock.mockResolvedValueOnce(json(200, ME))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await expect(client.changeEmail('new@example.com', 'password123')).resolves.toBeUndefined()
+    await expect(client.changePassword('password123', 'new-password')).resolves.toMatchObject({
+      accessToken: 'changed',
+    })
+    await client.fetchMe()
+    await expect(client.deleteAccount('new-password')).resolves.toBeUndefined()
+
+    expect(call(1).url).toBe('/api/account/email')
+    expect(call(1).init.method).toBe('POST')
+    expect(JSON.parse(String(call(1).init.body))).toEqual({
+      newEmail: 'new@example.com',
+      password: 'password123',
+    })
+    expect(call(2).url).toBe('/api/account/password')
+    expect(call(2).init.method).toBe('PUT')
+    expect(JSON.parse(String(call(2).init.body))).toEqual({
+      currentPassword: 'password123',
+      newPassword: 'new-password',
+    })
+    // 変更のあとは、返った新しいアクセストークンで呼ぶ
+    expect(new Headers(call(3).init.headers).get('Authorization')).toBe('Bearer changed')
+    expect(call(4).url).toBe('/api/account')
+    expect(call(4).init.method).toBe('DELETE')
+    expect(JSON.parse(String(call(4).init.body))).toEqual({ password: 'new-password' })
+    // 退会のあとは、アクセストークンを捨てている（次の呼び出しにトークンを付けない）
+    fetchMock.mockResolvedValueOnce(json(200, ME))
+    await client.fetchMe().catch(() => undefined)
+    expect(new Headers(call(5).init.headers).has('Authorization')).toBe(false)
+  })
+
   test('単位だけを送ることもできる', async () => {
     await loggedIn()
     fetchMock.mockResolvedValueOnce(json(200, { ...ME, weightUnit: 'lb' }))
