@@ -128,6 +128,20 @@ public class UserRepository {
         .execute();
   }
 
+  /**
+   * メールアドレスを変えて、確認済みにする（メールアドレスの変更の確認。新しいアドレスのリンクを開いたので、確認も済んでいる）。
+   *
+   * @throws org.springframework.dao.DuplicateKeyException ほかの人がそのアドレスを使っている（users.email の一意制約）
+   */
+  public void changeEmail(long id, String email, OffsetDateTime now) {
+    dsl.update(USERS)
+        .set(USERS.EMAIL, email)
+        .set(USERS.EMAIL_VERIFIED_AT, now)
+        .set(USERS.UPDATED_AT, now)
+        .where(USERS.ID.eq(id))
+        .execute();
+  }
+
   /** メールアドレスを確認済みにする。すでに確認済みなら、最初に確認した日時のままにする */
   public void markEmailVerified(long id, OffsetDateTime now) {
     dsl.update(USERS)

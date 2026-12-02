@@ -39,7 +39,7 @@ import org.springframework.transaction.support.TransactionOperations;
 /**
  * メールアドレスの確認（A-01 の確認メールの送信・A-06・A-07）。状態遷移は docs/test-plan.md 5.7「確認用のトークン」。
  *
- * <p>メールアドレスの変更（A-10）にかかわる行（変更の確認待ち・email_changed）は、段階 5 で A-10 と一緒に作る
+ * <p>メールアドレスの変更（A-10）にかかわる行（変更の確認待ち・email_changed）は、結合テスト（EmailChangeIntegrationTest）で確かめる
  */
 class EmailVerificationServiceTest {
 
@@ -136,8 +136,9 @@ class EmailVerificationServiceTest {
   void 期限の1秒前のトークンで確認でき_確認済みにして_アドレスを返す() {
     given(tokenRepository.takeByTokenHash(OpaqueTokens.hash("t")))
         .willReturn(Optional.of(token(NOW_ODT.plusSeconds(1))));
+    given(userRepository.findById(USER_ID)).willReturn(Optional.of(user(null)));
 
-    assertThat(service.verify("t")).isEqualTo(EMAIL);
+    assertThat(service.verify("t")).isEqualTo(new EmailVerificationService.Verified(false, EMAIL));
 
     verify(userRepository).markEmailVerified(USER_ID, NOW_ODT);
   }

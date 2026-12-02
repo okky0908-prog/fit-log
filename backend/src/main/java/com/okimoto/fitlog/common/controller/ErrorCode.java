@@ -16,6 +16,8 @@ public enum ErrorCode {
   VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "入力内容に誤りがあります"),
   /** JSON が壊れているなど、リクエストを読めない */
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "リクエストの形式が正しくありません"),
+  /** メールアドレスの変更・パスワードの変更・退会で、今のパスワードが違う。401 にしないのは、画面が 401 を「トークンの再発行」として扱うため */
+  INCORRECT_PASSWORD(HttpStatus.BAD_REQUEST, "パスワードが正しくありません"),
   /** 確認用のリンクのトークンが、期限切れ（期限ちょうども含む）・使用済み・不正 */
   INVALID_TOKEN(HttpStatus.BAD_REQUEST, "このリンクは使えません"),
   /** 自分自身をフォロー・フォロー解除しようとした */

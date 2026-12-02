@@ -26,7 +26,7 @@ public class EmailVerificationController {
    */
   @PostMapping("/api/auth/email-verification")
   public VerifyEmailResponse verify(@RequestBody VerifyEmailRequest request) {
-    return VerifyEmailResponse.verified(emailVerificationService.verify(request.token()));
+    return VerifyEmailResponse.from(emailVerificationService.verify(request.token()));
   }
 
   /** A-07 確認メールの再送 */

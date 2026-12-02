@@ -43,7 +43,8 @@ class EmailVerificationControllerTest {
   /** 別の端末でメールを開くことがあるので、ログインしていなくても呼べる */
   @Test
   void ログインしていなくても確認でき_結果とアドレスを返す() throws Exception {
-    given(emailVerificationService.verify("abc")).willReturn("yamada@example.com");
+    given(emailVerificationService.verify("abc"))
+        .willReturn(new EmailVerificationService.Verified(false, "yamada@example.com"));
 
     mockMvc
         .perform(
@@ -53,6 +54,21 @@ class EmailVerificationControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.result").value("verified"))
         .andExpect(jsonPath("$.email").value("yamada@example.com"));
+  }
+
+  @Test
+  void メールアドレスの変更の確認なら_email_changedと新しいアドレスを返す() throws Exception {
+    given(emailVerificationService.verify("abc"))
+        .willReturn(new EmailVerificationService.Verified(true, "new@example.com"));
+
+    mockMvc
+        .perform(
+            post("/api/auth/email-verification")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\": \"abc\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.result").value("email_changed"))
+        .andExpect(jsonPath("$.email").value("new@example.com"));
   }
 
   @Test
