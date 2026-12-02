@@ -57,3 +57,10 @@
   gap: 8px;
   font-size: 0.875rem;
 }
+
+/* 入力欄の上の説明（S-03） */
+.lead {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

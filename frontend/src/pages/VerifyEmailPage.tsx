@@ -6,21 +6,8 @@ import { ApiError, errorMessage, verifyEmail } from '../lib/api/client'
 import type { VerifyEmailResult } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { useResendVerification } from '../lib/auth/useResendVerification'
+import { useNoReferrer } from '../lib/useNoReferrer'
 import styles from './AuthPage.module.css'
-
-/**
- * トークンを含む URL が、リンク先などのほかのサイトに渡らないようにする（docs/screens.md「画面一覧」の下の決まり）。
- * この画面を開いている間だけ、ページの Referrer-Policy を no-referrer にする
- */
-function useNoReferrer() {
-  useEffect(() => {
-    const meta = document.createElement('meta')
-    meta.name = 'referrer'
-    meta.content = 'no-referrer'
-    document.head.append(meta)
-    return () => meta.remove()
-  }, [])
-}
 
 function successMessage(result: VerifyEmailResult): string {
   return result.result === 'email_changed'

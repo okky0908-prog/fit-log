@@ -6,10 +6,7 @@ import { type FormErrors, type LoginForm, validateLogin } from '../lib/validatio
 import { FormField } from '../components/FormField'
 import styles from './AuthPage.module.css'
 
-/**
- * S-01 ログイン（docs/screens.md）。ログインできたら、画面の守り（PublicOnly）がホームか、もとの画面へ移動する。
- * 「パスワードを忘れた方」（S-03）は、パスワードのリセットを作る段階 5 で足す
- */
+/** S-01 ログイン（docs/screens.md）。ログインできたら、画面の守り（PublicOnly）がホームか、もとの画面へ移動する */
 export function LoginPage() {
   const { login } = useAuth()
   const [form, setForm] = useState<LoginForm>({ email: '', password: '' })
@@ -64,6 +61,9 @@ export function LoginPage() {
             {submitting ? 'ログイン中…' : 'ログイン'}
           </button>
         </form>
+        <div className={styles.links}>
+          <Link to="/password-reset">パスワードを忘れた方</Link>
+        </div>
         <div className={styles.links}>
           <span>アカウントをお持ちでない方は</span>
           <Link to="/signup">新規登録はこちら</Link>

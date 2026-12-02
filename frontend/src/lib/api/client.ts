@@ -231,6 +231,19 @@ export function verifyEmail(token: string): Promise<VerifyEmailResult> {
   return apiFetch('/api/auth/email-verification', { method: 'POST', body: { token } })
 }
 
+/** A-08 パスワードのリセットの申請。登録されているかどうかに関係なく、成功（202）になる */
+export function requestPasswordReset(email: string): Promise<void> {
+  return apiFetch('/api/auth/password-reset', { method: 'POST', body: { email } })
+}
+
+/** A-09 パスワードの再設定。トークンは URL ではなく本文で送る（サーバーのアクセスログに残さない） */
+export function resetPassword(token: string, newPassword: string): Promise<void> {
+  return apiFetch('/api/auth/password-reset/confirm', {
+    method: 'POST',
+    body: { token, newPassword },
+  })
+}
+
 /** A-07 確認メールの再送 */
 export function resendVerificationEmail(): Promise<void> {
   return apiFetch('/api/account/email-verification', { method: 'POST', auth: true })

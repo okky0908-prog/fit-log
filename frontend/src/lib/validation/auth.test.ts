@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { type SignupForm, validateLogin, validateSignup } from './auth'
+import {
+  type SignupForm,
+  validateLogin,
+  validateSignup,
+  validatePasswordReset,
+  validatePasswordResetRequest,
+} from './auth'
 
 // 入力チェック（docs/test-plan.md 5.1 の境界値）。画面のチェックは使いやすさのためで、サーバーでも同じチェックをする。
 // 文言はサーバー（SignupRequest）と同じにする
@@ -94,5 +100,47 @@ describe('ログイン（S-01）', () => {
       email: 'メールアドレスを入力してください',
       password: 'パスワードを入力してください',
     })
+  })
+})
+
+describe('パスワードのリセットの申請（S-03）', () => {
+  test('空でなければエラーはない（形は確かめない。サーバーと同じ）', () => {
+    expect(validatePasswordResetRequest({ email: 'yamada' })).toEqual({})
+  })
+
+  test('空白だけなら、入力するよう伝える', () => {
+    expect(validatePasswordResetRequest({ email: '  ' })).toEqual({
+      email: 'メールアドレスを入力してください',
+    })
+  })
+})
+
+describe('パスワードの再設定（S-04）', () => {
+  test('8文字・72文字で、確認と同じならエラーはない', () => {
+    for (const password of ['a'.repeat(8), 'a'.repeat(72)]) {
+      expect(
+        validatePasswordReset({ newPassword: password, newPasswordConfirm: password }),
+      ).toEqual({})
+    }
+  })
+
+  test('新しいパスワードは新規登録と同じ決まり（7文字・73文字・72バイトを超える）', () => {
+    expect(
+      validatePasswordReset({ newPassword: '1234567', newPasswordConfirm: '1234567' }),
+    ).toEqual({ newPassword: 'パスワードは8文字以上で入力してください' })
+    expect(
+      validatePasswordReset({ newPassword: 'a'.repeat(73), newPasswordConfirm: 'a'.repeat(73) }),
+    ).toEqual({ newPassword: 'パスワードは72文字以内で入力してください' })
+    expect(
+      validatePasswordReset({ newPassword: 'あ'.repeat(25), newPasswordConfirm: 'あ'.repeat(25) }),
+    ).toEqual({
+      newPassword: 'パスワードが長すぎます（全角文字は1文字を3バイトとして、72バイトまで）',
+    })
+  })
+
+  test('確認が違えば、確認の欄にエラーを出す', () => {
+    expect(
+      validatePasswordReset({ newPassword: 'password123', newPasswordConfirm: 'password124' }),
+    ).toEqual({ newPasswordConfirm: 'パスワードが一致しません' })
   })
 })

@@ -1,4 +1,4 @@
-// 認証の画面の入力チェック（docs/screens.md S-01・S-02、docs/test-plan.md 5.1）。
+// 認証の画面の入力チェック（docs/screens.md S-01〜S-04、docs/test-plan.md 5.1）。
 // 画面のチェックは使いやすさのためで、サーバーでも同じチェックをする。文言はサーバー（SignupRequest・LoginRequest）と同じにする
 
 export interface SignupForm {
@@ -13,6 +13,16 @@ export interface SignupForm {
 export interface LoginForm {
   email: string
   password: string
+}
+
+export interface PasswordResetRequestForm {
+  email: string
+}
+
+export interface PasswordResetForm {
+  newPassword: string
+  /** 新しいパスワード（確認）。画面だけでチェックし、サーバーには送らない */
+  newPasswordConfirm: string
 }
 
 /** 項目ごとのエラーの文言。エラーのない項目は入らない */
@@ -70,6 +80,26 @@ export function validateLogin(form: LoginForm): FormErrors<LoginForm> {
   }
   if (form.password === '') {
     errors.password = 'パスワードを入力してください'
+  }
+  return errors
+}
+
+/** S-03 の申請。ログインと同じく、空かどうかだけを確かめる（サーバーの A-08 と同じ） */
+export function validatePasswordResetRequest(
+  form: PasswordResetRequestForm,
+): FormErrors<PasswordResetRequestForm> {
+  return form.email.trim() === '' ? { email: 'メールアドレスを入力してください' } : {}
+}
+
+/** S-04 の再設定。新しいパスワードの決まりは新規登録と同じ */
+export function validatePasswordReset(form: PasswordResetForm): FormErrors<PasswordResetForm> {
+  const errors: FormErrors<PasswordResetForm> = {}
+  const passwordError = validatePassword(form.newPassword)
+  if (passwordError) {
+    errors.newPassword = passwordError
+  }
+  if (form.newPasswordConfirm !== form.newPassword) {
+    errors.newPasswordConfirm = 'パスワードが一致しません'
   }
   return errors
 }
