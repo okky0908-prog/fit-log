@@ -115,6 +115,21 @@ export async function verificationLinkFor(
   request: APIRequestContext,
   email: string,
 ): Promise<string> {
+  return linkInMail(request, email, '/verify-email')
+}
+
+/**
+ * その宛先に届いたメールのうち、画面のパス（例：`/password-reset/confirm`）へのリンクを含む一番新しいものから、リンクを取り出す。
+ * 届くまで待つ（新規登録の確認メールなど、ほかのメールも届いているので、新しい順に見てリンクのあるものを使う）
+ */
+export async function linkInMail(
+  request: APIRequestContext,
+  email: string,
+  path: string,
+): Promise<string> {
+  const pattern = new RegExp(
+    `http://localhost:5173${path.replace(/[/.]/g, '\\$&')}\\?token=[\\w-]+`,
+  )
   let link: string | undefined
   await expect
     .poll(
@@ -122,16 +137,37 @@ export async function verificationLinkFor(
         const query = encodeURIComponent(`to:"${email}"`)
         const search = await request.get(`${mailpitUrl()}/api/v1/search?query=${query}`)
         const messages = ((await search.json()) as { messages: { ID: string }[] }).messages
-        if (messages.length === 0) return undefined
-        const message = await request.get(`${mailpitUrl()}/api/v1/message/${messages[0].ID}`)
-        const text = ((await message.json()) as { Text: string }).Text
-        link = text.match(/http:\/\/localhost:5173\/verify-email\?token=[\w-]+/)?.[0]
-        return link
+        for (const { ID } of messages) {
+          const message = await request.get(`${mailpitUrl()}/api/v1/message/${ID}`)
+          const text = ((await message.json()) as { Text: string }).Text
+          link = text.match(pattern)?.[0]
+          if (link) return link
+        }
+        return undefined
       },
-      { timeout: 10_000, message: `${email} に確認メールが届くのを待つ` },
+      { timeout: 10_000, message: `${email} に ${path} のリンクのメールが届くのを待つ` },
     )
     .toBeDefined()
   return link as string
+}
+
+/** API で体重を記録する（下準備）。date は YYYY-MM-DD、重さは kg */
+export async function bodyRecordByApi(
+  request: APIRequestContext,
+  token: string,
+  date: string,
+  weightKg: number,
+): Promise<void> {
+  const res = await request.put(`/api/body-records/${date}`, {
+    headers: auth(token),
+    data: { weight: weightKg, weightUnit: 'kg' },
+  })
+  expect(res.ok(), await res.text()).toBe(true)
+}
+
+/** 日本時間の今日（YYYY-MM-DD） */
+export function todayInTokyo(): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date())
 }
 
 /**
