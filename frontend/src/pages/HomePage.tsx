@@ -12,6 +12,7 @@ import {
 } from '../lib/api/client'
 import { newPostsLabel } from '../lib/timeline/timeline'
 import { useRefreshTimeline } from '../lib/timeline/useRefreshTimeline'
+import { stillWaiting, thisWeekQuery } from '../lib/queries'
 import styles from './HomePage.module.css'
 
 /** 新しい投稿の件数を確かめる間隔（F-24）。ブラウザのタブが裏にある間は確かめない（TanStack Query の既定） */
@@ -37,6 +38,10 @@ export function HomePage({ kind }: { kind: TimelineKind }) {
     getNextPageParam: (last) => last.nextCursor,
   })
   const items = query.data?.pages.flatMap((page) => page.items) ?? []
+  // 「今週のひとこと」（一覧の上に出る）と同じ問い合わせ。両方がそろうまで読み込み中にする（あとから上に割り込んで、一覧を押し下げないように。
+  // 読み込めなかったら待たない。ひとことは出さず、一覧はそのまま使える）
+  const thisWeek = useQuery(thisWeekQuery)
+  const ready = query.data !== undefined && !stillWaiting(thisWeek)
   // 「◯分前に投稿」の基準。描き直すたびに変わらないよう、開いたときの時刻を持つ
   const [now] = useState(() => new Date())
 
@@ -59,44 +64,54 @@ export function HomePage({ kind }: { kind: TimelineKind }) {
           </Link>
         ))}
       </div>
-      <ThisWeekLink />
-      <div role="tabpanel" aria-label={TABS.find((tab) => tab.kind === kind)?.label}>
-        {query.error ? (
-          <div className={styles.message}>
-            <p>{errorMessage(query.error)}</p>
-            <button type="button" className="button-secondary" onClick={() => void query.refetch()}>
-              もう一度読み込む
-            </button>
-          </div>
-        ) : !query.data ? (
-          <p className={styles.message}>読み込み中…</p>
-        ) : (
-          <>
-            <NewPostsButton kind={kind} since={items[0]?.id ?? 0} onShow={refresh} />
-            {items.length === 0 ? (
-              <EmptyTimeline kind={kind} />
+      {!ready && !query.error ? (
+        // 読み込み中は、一覧の入れ物を出さない。そろったら「今週のひとこと」と一覧の入れ物を一緒に新しく出す（すでにある入れ物が、
+        // 上に入った「今週のひとこと」で下がると、レイアウトのずれになるため。#202）
+        <p className={styles.message}>読み込み中…</p>
+      ) : (
+        <>
+          {ready && <ThisWeekLink />}
+          <div role="tabpanel" aria-label={TABS.find((tab) => tab.kind === kind)?.label}>
+            {query.error ? (
+              <div className={styles.message}>
+                <p>{errorMessage(query.error)}</p>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => void query.refetch()}
+                >
+                  もう一度読み込む
+                </button>
+              </div>
             ) : (
               <>
-                <ul className={styles.list}>
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <WorkoutCard workout={item} now={now} />
-                    </li>
-                  ))}
-                </ul>
-                {query.hasNextPage ? (
-                  <LoadMore
-                    loading={query.isFetchingNextPage}
-                    onLoad={() => void query.fetchNextPage()}
-                  />
+                <NewPostsButton kind={kind} since={items[0]?.id ?? 0} onShow={refresh} />
+                {items.length === 0 ? (
+                  <EmptyTimeline kind={kind} />
                 ) : (
-                  <p className={styles.message}>これ以上の投稿はありません</p>
+                  <>
+                    <ul className={styles.list}>
+                      {items.map((item) => (
+                        <li key={item.id}>
+                          <WorkoutCard workout={item} now={now} />
+                        </li>
+                      ))}
+                    </ul>
+                    {query.hasNextPage ? (
+                      <LoadMore
+                        loading={query.isFetchingNextPage}
+                        onLoad={() => void query.fetchNextPage()}
+                      />
+                    ) : (
+                      <p className={styles.message}>これ以上の投稿はありません</p>
+                    )}
+                  </>
                 )}
               </>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </>
   )
 }

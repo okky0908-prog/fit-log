@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { fetchThisWeek } from '../lib/api/client'
+import { thisWeekQuery } from '../lib/queries'
 import { GoalBar } from './GoalBar'
 import styles from './ThisWeekLink.module.css'
 
@@ -9,7 +9,8 @@ import styles from './ThisWeekLink.module.css'
  * その達成率のバーを出す。押すと記録（ダッシュボード。S-20）へ。読み込めないときは出さない（タイムラインはそのまま使える）
  */
 export function ThisWeekLink() {
-  const query = useQuery({ queryKey: ['stats', 'this-week'], queryFn: fetchThisWeek })
+  // ホームは、これがそろうまで一覧を出さない（lib/queries.ts）
+  const query = useQuery(thisWeekQuery)
   if (!query.data) {
     return null
   }

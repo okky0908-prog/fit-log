@@ -149,6 +149,43 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('読み込み中から中身に替わるとき（レイアウトのずれ。#202）', () => {
+  test('目標の欄がそろうまで、目標の欄とカレンダーを出さない（あとから目標の欄が割り込んで、カレンダーを押し下げないように）', async () => {
+    let finish: (value: Awaited<ReturnType<typeof api.fetchGoals>>) => void = () => {}
+    vi.mocked(api.fetchGoals).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    renderApp('/records')
+
+    expect(await screen.findByRole('region', { name: '集計' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'カレンダー' })).not.toBeInTheDocument()
+
+    finish([])
+    expect(await screen.findByRole('region', { name: 'カレンダー' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '目標' })).toBeInTheDocument()
+  })
+
+  test('集計がそろうまでも、目標の欄とカレンダーを出さない（集計の読み込み中の表示が中身に替わって、下を押し下げないように）', async () => {
+    vi.mocked(api.fetchWeeklyStats).mockReturnValue(new Promise(() => {}))
+    renderApp('/records')
+
+    await waitFor(() => expect(api.fetchGoals).toHaveBeenCalled())
+    expect(await screen.findByText('読み込み中…')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'カレンダー' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '目標' })).not.toBeInTheDocument()
+  })
+
+  test('目標の欄が読み込めなくても、カレンダーは出す', async () => {
+    vi.mocked(api.fetchGoals).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/records')
+
+    expect(await screen.findByRole('region', { name: 'カレンダー' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '目標' })).not.toBeInTheDocument()
+  })
+})
+
 describe('週間', () => {
   test('今週の集計値と前の週との差、部位別のセット数を出す', async () => {
     renderApp('/records')

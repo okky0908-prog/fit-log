@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
-import { cheerGoal, errorMessage, fetchPublicGoals, uncheerGoal } from '../lib/api/client'
+import { cheerGoal, errorMessage, uncheerGoal } from '../lib/api/client'
 import type { CheerState, PublicGoal } from '../lib/api/types'
 import { goalTerm } from '../lib/goal/goal'
 import { useToast } from '../lib/toast'
 import { GoalBar } from './GoalBar'
+import { publicGoalsKey, publicGoalsQuery } from '../lib/queries'
 import styles from './PublicGoals.module.css'
 
 /** はじめに出す件数。残りは「すべて見る」で出す */
@@ -24,10 +25,8 @@ interface Props {
 export function PublicGoals({ username, me }: Props) {
   const titleId = useId()
   const [showAll, setShowAll] = useState(false)
-  const query = useQuery({
-    queryKey: publicGoalsKey(username),
-    queryFn: () => fetchPublicGoals(username),
-  })
+  // プロフィールは、これがそろうまで目標と記録の一覧を出さない（lib/queries.ts）
+  const query = useQuery(publicGoalsQuery(username))
   const goals = query.data ?? []
   if (goals.length === 0) {
     return null
@@ -52,10 +51,6 @@ export function PublicGoals({ username, me }: Props) {
       )}
     </section>
   )
-}
-
-function publicGoalsKey(username: string) {
-  return ['users', username, 'goals'] as const
 }
 
 function GoalRow({ goal, username, me }: { goal: PublicGoal; username: string; me: boolean }) {

@@ -10,6 +10,7 @@ import { PublicGoals } from '../components/PublicGoals'
 import { WorkoutCard } from '../components/WorkoutCard'
 import { ApiError, errorMessage, fetchProfile, fetchUserWorkouts } from '../lib/api/client'
 import type { Profile } from '../lib/api/types'
+import { publicGoalsQuery, stillWaiting } from '../lib/queries'
 import styles from './ProfilePage.module.css'
 
 /**
@@ -92,10 +93,7 @@ function ProfileView({ profile }: { profile: Profile }) {
         </p>
       </section>
       {profile.canViewRecords ? (
-        <>
-          <PublicGoals username={profile.username} me={profile.me} />
-          <UserWorkouts username={profile.username} />
-        </>
+        <RecordsArea username={profile.username} me={profile.me} />
       ) : (
         <p className={styles.locked}>
           <span aria-hidden="true">🔒 </span>
@@ -163,5 +161,22 @@ function UserWorkouts({ username }: { username: string }) {
         </>
       )}
     </section>
+  )
+}
+
+/**
+ * 公開している目標と記録の一覧。目標（あとから読み込む。件数で高さが変わる）がそろうまで読み込み中にして、目標が記録の一覧の上に
+ * 割り込んで押し下げないようにする。目標が読み込めなかったら待たない（目標は出さず、記録の一覧はそのまま使える）
+ */
+function RecordsArea({ username, me }: { username: string; me: boolean }) {
+  const goals = useQuery(publicGoalsQuery(username))
+  if (stillWaiting(goals)) {
+    return <p className={styles.message}>読み込み中…</p>
+  }
+  return (
+    <>
+      <PublicGoals username={username} me={me} />
+      <UserWorkouts username={username} />
+    </>
   )
 }

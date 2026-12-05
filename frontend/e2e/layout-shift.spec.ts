@@ -47,18 +47,6 @@ async function layoutShifts(page: Page): Promise<{ shifts: string[]; total: numb
   })
 }
 
-/**
- * 既知のずれ（Issue #202。中身の件数で高さが変わるので、段階 6 のあとに直す）。この画面は「ずれが1つもない」ではなく、
- * ずれの量の合計が上限（見つけたときの量に少し余裕を足したもの）を超えないことを確かめる（ずれが増えたら落ちる）。直したら消す
- */
-const KNOWN: Record<string, number> = {
-  '/': 0.03,
-  '/all': 0.03,
-  '/records': 0.15,
-  '/records/month': 0.15,
-  profile: 0.04,
-}
-
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(recordLayoutShifts)
 })
@@ -77,7 +65,6 @@ test('ログインした状態で主な画面を開き直すとき（読み込�
   const { me, workoutId } = await seedUser(request, 'shift')
   await login(page, me)
   const shifts: string[] = []
-  const known: string[] = []
   for (const [path, ready] of [
     ['/', '胸の日'],
     ['/all', '相手の記録'],
@@ -93,14 +80,7 @@ test('ログインした状態で主な画面を開き直すとき（読み込�
     await page.goto(path)
     await page.reload()
     await expect(page.getByText(ready).first()).toBeVisible()
-    const result = await layoutShifts(page)
-    const limit = KNOWN[path.startsWith('/users/') ? 'profile' : path]
-    if (limit === undefined) {
-      shifts.push(...result.shifts.map((s) => `${path}：${s}`))
-    } else if (result.total > limit) {
-      known.push(`${path}：既知のずれの量 ${result.total.toFixed(4)} が上限 ${limit} を超えた`)
-    }
+    shifts.push(...(await layoutShifts(page)).shifts.map((s) => `${path}：${s}`))
   }
   expect(shifts).toEqual([])
-  expect(known).toEqual([])
 })

@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
 import { Link } from 'react-router'
-import { fetchGoals } from '../lib/api/client'
 import type { Units } from '../lib/format/workout'
 import { progressText } from '../lib/goal/goal'
 import { GoalBar } from './GoalBar'
+import { activeGoalsQuery } from '../lib/queries'
 import styles from './GoalsSummary.module.css'
 
 /** 出す件数 */
@@ -16,7 +16,8 @@ const MAX_SHOWN = 3
  */
 export function GoalsSummary({ units }: { units: Units }) {
   const titleId = useId()
-  const query = useQuery({ queryKey: ['goals', 'active'], queryFn: () => fetchGoals('active') })
+  // 記録の画面は、これがそろうまで目標の欄とカレンダーを出さない（lib/queries.ts）
+  const query = useQuery(activeGoalsQuery)
   if (!query.data) {
     return null
   }
