@@ -3,7 +3,7 @@ package com.okimoto.fitlog.stats.calc;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.okimoto.fitlog.stats.calc.RunningRules.MonthDistance;
-import com.okimoto.fitlog.stats.calc.RunningRules.Summary;
+import com.okimoto.fitlog.stats.calc.RunningRules.RunningSummary;
 import com.okimoto.fitlog.stats.calc.RunningRules.Unit;
 import com.okimoto.fitlog.stats.calc.StatsRules.Period;
 import java.math.BigDecimal;
@@ -78,15 +78,15 @@ class RunningRulesTest {
     @Test
     void 平均ペースは_距離のあるセットの時間の合計を距離の合計で割る() {
       // 距離のあるセットが 1800秒 5km と 1500秒 4km、距離のないセットが 600秒 → 3300 ÷ 9 = 366.66… → 367
-      Summary summary = RunningRules.summary(new RunningTotals(km("9.000"), 3900, 3, 3300));
+      RunningSummary summary = RunningRules.summary(new RunningTotals(km("9.000"), 3900, 3, 3300));
 
-      assertThat(summary).isEqualTo(new Summary(km("9.000"), 3900, 3, 367));
+      assertThat(summary).isEqualTo(new RunningSummary(km("9.000"), 3900, 3, 367));
     }
 
     @Test
     void 距離のある記録がなければ_平均ペースはnull() {
       assertThat(RunningRules.summary(new RunningTotals(km("0.000"), 600, 1, 0)))
-          .isEqualTo(new Summary(km("0.000"), 600, 1, null));
+          .isEqualTo(new RunningSummary(km("0.000"), 600, 1, null));
     }
   }
 

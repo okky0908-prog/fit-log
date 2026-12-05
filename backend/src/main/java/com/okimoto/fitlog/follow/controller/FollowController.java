@@ -75,10 +75,10 @@ public class FollowController {
    * @param nextCursor 続きのカーソル。続きがなければ null
    * @param hasNext 続きがあるか
    */
-  public record PageResponse(List<UserListItem> items, String nextCursor, boolean hasNext) {
+  public record UserListPage(List<UserListItem> items, String nextCursor, boolean hasNext) {
 
-    public static PageResponse from(FollowService.Page page, Function<String, String> iconUrlOf) {
-      return new PageResponse(
+    public static UserListPage from(FollowService.Page page, Function<String, String> iconUrlOf) {
+      return new UserListPage(
           page.items().stream().map(row -> UserListItem.from(row, iconUrlOf)).toList(),
           page.nextCursor(),
           page.nextCursor() != null);
@@ -101,21 +101,21 @@ public class FollowController {
 
   /** A-72 フォロー中一覧 */
   @GetMapping("/following")
-  public PageResponse following(
+  public UserListPage following(
       @AuthenticationPrincipal AuthenticatedUser user,
       @PathVariable String username,
       @RequestParam(required = false) String cursor) {
-    return PageResponse.from(
+    return UserListPage.from(
         followService.following(user.id(), username, cursor), imageUrls::iconUrlOf);
   }
 
   /** A-73 フォロワー一覧 */
   @GetMapping("/followers")
-  public PageResponse followers(
+  public UserListPage followers(
       @AuthenticationPrincipal AuthenticatedUser user,
       @PathVariable String username,
       @RequestParam(required = false) String cursor) {
-    return PageResponse.from(
+    return UserListPage.from(
         followService.followers(user.id(), username, cursor), imageUrls::iconUrlOf);
   }
 }

@@ -4,6 +4,7 @@ import com.okimoto.fitlog.auth.config.AuthenticatedUser;
 import com.okimoto.fitlog.body.repository.BodyRecord;
 import com.okimoto.fitlog.body.repository.BodyRecordRepository;
 import com.okimoto.fitlog.body.service.BodyRecordService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -50,15 +51,19 @@ public class BodyRecordController {
    * @param nextCursor 続きのカーソル。続きがなければ null
    * @param hasNext 続きがあるか
    */
-  public record PageResponse(List<BodyRecordResponse> items, String nextCursor, boolean hasNext) {}
+  public record BodyRecordPage(
+      List<BodyRecordResponse> items, String nextCursor, boolean hasNext) {}
 
   /** A-103 の点 */
   public record TrendPoint(LocalDate date, BigDecimal weightKg, BigDecimal bodyFatPct) {}
 
   /** A-103 の応答 */
-  public record TrendResponse(List<TrendPoint> points) {}
+  public record BodyTrendResponse(List<TrendPoint> points) {}
 
   /** A-100 その日の体重を記録・上書きする。作ったら 201、上書きしたら 200 */
+  // ResponseEntity でステータスを決めているので、API 仕様書には実際のステータスを明示する
+  @ApiResponse(responseCode = "200", description = "上書きした", useReturnTypeSchema = true)
+  @ApiResponse(responseCode = "201", description = "作った", useReturnTypeSchema = true)
   @PutMapping("/{date}")
   public ResponseEntity<BodyRecordResponse> record(
       @AuthenticationPrincipal AuthenticatedUser user,
@@ -76,11 +81,11 @@ public class BodyRecordController {
 
   /** A-101 体重の一覧（日付の新しい順に30件ずつ） */
   @GetMapping
-  public PageResponse list(
+  public BodyRecordPage list(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String cursor) {
     BodyRecordService.Page page = service.list(user.id(), cursor);
-    return new PageResponse(
+    return new BodyRecordPage(
         page.items().stream().map(BodyRecordResponse::from).toList(),
         page.nextCursor(),
         page.nextCursor() != null);
@@ -97,10 +102,10 @@ public class BodyRecordController {
 
   /** A-103 体重・体脂肪率の推移。range は 3m・1y（なければ 3m） */
   @GetMapping("/trend")
-  public TrendResponse trend(
+  public BodyTrendResponse trend(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(defaultValue = "3m") String range) {
-    return new TrendResponse(
+    return new BodyTrendResponse(
         service.trend(user.id(), range).stream()
             .map(r -> new TrendPoint(r.recordedOn(), r.weightKg(), r.bodyFatPct()))
             .toList());

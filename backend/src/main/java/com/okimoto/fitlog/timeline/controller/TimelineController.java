@@ -30,7 +30,8 @@ public class TimelineController {
    * @param nextCursor 続きのカーソル。続きがなければ null
    * @param hasNext 続きがあるか
    */
-  public record PageResponse(List<WorkoutCardResponse> items, String nextCursor, boolean hasNext) {}
+  public record WorkoutCardPage(
+      List<WorkoutCardResponse> items, String nextCursor, boolean hasNext) {}
 
   /**
    * 新しい投稿の件数。
@@ -41,7 +42,7 @@ public class TimelineController {
 
   /** A-50 フォロー中タイムライン */
   @GetMapping("/api/timeline")
-  public PageResponse following(
+  public WorkoutCardPage following(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String cursor) {
     return response(timelineService.timeline(user.id(), true, cursor), user.id());
@@ -49,7 +50,7 @@ public class TimelineController {
 
   /** A-51 全体タイムライン */
   @GetMapping("/api/timeline/all")
-  public PageResponse all(
+  public WorkoutCardPage all(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String cursor) {
     return response(timelineService.timeline(user.id(), false, cursor), user.id());
@@ -71,7 +72,7 @@ public class TimelineController {
 
   /** A-81 そのユーザーの記録一覧（実施日の新しい順） */
   @GetMapping("/api/users/{username}/workouts")
-  public PageResponse userWorkouts(
+  public WorkoutCardPage userWorkouts(
       @AuthenticationPrincipal AuthenticatedUser user,
       @PathVariable String username,
       @RequestParam(required = false) String cursor) {
@@ -79,8 +80,8 @@ public class TimelineController {
   }
 
   /** 1ページを応答の形にする（投稿の検索 A-54 も同じ形で返す） */
-  public PageResponse response(TimelineService.Page page, long me) {
-    return new PageResponse(
+  public WorkoutCardPage response(TimelineService.Page page, long me) {
+    return new WorkoutCardPage(
         page.items().stream()
             .map(row ->
                 WorkoutCardResponse.from(

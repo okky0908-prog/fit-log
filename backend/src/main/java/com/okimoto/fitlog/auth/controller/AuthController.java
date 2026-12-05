@@ -6,6 +6,7 @@ import com.okimoto.fitlog.auth.service.AuthService;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.image.service.ImageUrls;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,8 @@ public class AuthController {
   }
 
   /** A-01 新規登録。登録のあとはそのままログイン状態にするので、トークンも返す */
+  // ResponseEntity でステータスを決めているので、API 仕様書には実際のステータスを明示する
+  @ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true)
   @PostMapping("/signup")
   public ResponseEntity<AuthResponse> signup(@Valid @RequestBody SignupRequest request) {
     return withRefreshToken(
@@ -80,6 +83,8 @@ public class AuthController {
    *
    * @param refreshToken リフレッシュトークン（なくてもエラーにしない）
    */
+  // ResponseEntity でステータスを決めているので、API 仕様書には実際のステータスを明示する
+  @ApiResponse(responseCode = "204", description = "No Content")
   @PostMapping("/logout")
   public ResponseEntity<Void> logout(
       @CookieValue(name = REFRESH_TOKEN_COOKIE, required = false) String refreshToken) {

@@ -196,6 +196,7 @@ cd frontend && npm ci && npm run dev
 ```
 
 - 送ったメール（新規登録の確認メールなど）は、Mailpit の画面 http://localhost:8025 で見る
+- API 仕様書（Swagger UI）は http://localhost:8080/swagger-ui/index.html で見る。仕様書のファイルは [docs/openapi.yaml](docs/openapi.yaml)（バックエンドのテストが書き出す）
 - ポートは固定（PostgreSQL 5432・Mailpit 1025／8025・LocalStack 4566・バックエンド 8080・フロントエンド 5173）。使われていたら、別のポートに逃がさず、使っているプロセスを止める（[CLAUDE.md](CLAUDE.md)）
 - 詳しい手順と、ポートが競合したときの対応は `.claude/skills/run/SKILL.md`
 - DB を作り直すとき：`docker compose down -v`（データがすべて消える）

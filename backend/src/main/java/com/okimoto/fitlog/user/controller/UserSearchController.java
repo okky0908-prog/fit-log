@@ -26,11 +26,11 @@ public class UserSearchController {
 
   /** A-83 ユーザー検索。q が空なら最近参加したユーザー。行の形はフォロー一覧と同じ */
   @GetMapping("/api/users/search")
-  public FollowController.PageResponse search(
+  public FollowController.UserListPage search(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String cursor) {
-    return FollowController.PageResponse.from(
+    return FollowController.UserListPage.from(
         userSearchService.search(user.id(), q, cursor), imageUrls::iconUrlOf);
   }
 }

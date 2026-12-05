@@ -12,4 +12,7 @@ import java.util.List;
  * @param exercises 種目とセット
  */
 public record TemplateInput(
-    String name, String weightUnit, String distanceUnit, List<WorkoutInput.Exercise> exercises) {}
+    String name,
+    String weightUnit,
+    String distanceUnit,
+    List<WorkoutInput.ExerciseInput> exercises) {}

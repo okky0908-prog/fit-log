@@ -27,7 +27,7 @@ public record WorkoutInput(
     String visibility,
     String weightUnit,
     String distanceUnit,
-    List<Exercise> exercises,
+    List<ExerciseInput> exercises,
     List<Long> keepImageIds) {
 
   /**
@@ -36,5 +36,5 @@ public record WorkoutInput(
    * @param exerciseId 種目
    * @param sets セット（入力した単位のまま）
    */
-  public record Exercise(Long exerciseId, List<SetInput> sets) {}
+  public record ExerciseInput(Long exerciseId, List<SetInput> sets) {}
 }

@@ -49,6 +49,7 @@ public class CalorieController {
     }
   }
 
+  /** A-24 記録の消費カロリーの目安。本人の記録だけ（他人の記録は公開でも 404） */
   @GetMapping("/api/workouts/{workoutId}/calories")
   public CaloriesResponse calories(
       @AuthenticationPrincipal AuthenticatedUser user, @PathVariable long workoutId) {

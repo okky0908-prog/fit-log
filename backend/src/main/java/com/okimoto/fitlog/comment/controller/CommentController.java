@@ -61,21 +61,21 @@ public class CommentController {
    * @param nextCursor 続きのカーソル。続きがなければ null
    * @param hasNext 続きがあるか
    */
-  public record PageResponse<T>(List<T> items, String nextCursor, boolean hasNext) {
+  public record CommentPage<T>(List<T> items, String nextCursor, boolean hasNext) {
 
-    static <R, T> PageResponse<T> from(CommentService.Page<R> page, Function<R, T> mapper) {
-      return new PageResponse<>(
+    static <R, T> CommentPage<T> from(CommentService.Page<R> page, Function<R, T> mapper) {
+      return new CommentPage<>(
           page.items().stream().map(mapper).toList(), page.nextCursor(), page.nextCursor() != null);
     }
   }
 
   /** A-60 コメント一覧 */
   @GetMapping("/api/workouts/{workoutId}/comments")
-  public PageResponse<CommentResponse> list(
+  public CommentPage<CommentResponse> list(
       @AuthenticationPrincipal AuthenticatedUser user,
       @PathVariable long workoutId,
       @RequestParam(required = false) String cursor) {
-    return PageResponse.from(
+    return CommentPage.from(
         commentService.list(user.id(), workoutId, cursor),
         row -> CommentResponse.from(row, imageUrls::iconUrlOf));
   }
@@ -105,11 +105,11 @@ public class CommentController {
 
   /** A-65 返信の続き */
   @GetMapping("/api/comments/{commentId}/replies")
-  public PageResponse<ReplyResponse> replies(
+  public CommentPage<ReplyResponse> replies(
       @AuthenticationPrincipal AuthenticatedUser user,
       @PathVariable long commentId,
       @RequestParam(required = false) String cursor) {
-    return PageResponse.from(
+    return CommentPage.from(
         commentService.replies(user.id(), commentId, cursor),
         row -> ReplyResponse.from(row, imageUrls::iconUrlOf));
   }

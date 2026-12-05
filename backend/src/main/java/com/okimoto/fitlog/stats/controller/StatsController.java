@@ -156,8 +156,8 @@ public class StatsController {
   public record RunningResponse(
       LocalDate from,
       LocalDate to,
-      RunningRules.Summary summary,
-      RunningRules.Summary previous,
+      RunningRules.RunningSummary summary,
+      RunningRules.RunningSummary previous,
       Run bestPace,
       Run longestRun,
       List<MonthlyDistance> monthly) {}

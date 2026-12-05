@@ -11,6 +11,8 @@ import com.okimoto.fitlog.auth.controller.RefreshTokenCookies;
 import com.okimoto.fitlog.auth.service.AuthResult;
 import com.okimoto.fitlog.common.controller.MaxBytes;
 import com.okimoto.fitlog.image.service.ImageUrls;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -63,7 +65,9 @@ public class AccountController {
    */
   public record PasswordChangeRequest(
       @NotEmpty(message = "今のパスワードを入力してください") String currentPassword,
-      @NotNull(message = PASSWORD_MIN_MESSAGE)
+      // @Size を2つ重ねると、仕様書には片方しか載らないので補う
+      @Schema(minLength = 8, maxLength = 72)
+          @NotNull(message = PASSWORD_MIN_MESSAGE)
           @Size(min = 8, message = PASSWORD_MIN_MESSAGE)
           @Size(max = 72, message = "パスワードは72文字以内で入力してください")
           @MaxBytes(value = 72, message = "パスワードが長すぎます（全角文字は1文字を3バイトとして、72バイトまで）")
@@ -91,6 +95,8 @@ public class AccountController {
   public record AccountDeletionRequest(@NotEmpty(message = "パスワードを入力してください") String password) {}
 
   /** A-12 退会。204 と、リフレッシュトークンの Cookie を消す Set-Cookie を返す */
+  // ResponseEntity でステータスを決めているので、API 仕様書には実際のステータスを明示する
+  @ApiResponse(responseCode = "204", description = "No Content")
   @DeleteMapping
   public ResponseEntity<Void> deleteAccount(
       @AuthenticationPrincipal AuthenticatedUser user,

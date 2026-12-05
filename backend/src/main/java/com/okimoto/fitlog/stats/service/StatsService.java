@@ -8,7 +8,7 @@ import com.okimoto.fitlog.stats.calc.CalorieRules;
 import com.okimoto.fitlog.stats.calc.DayTotal;
 import com.okimoto.fitlog.stats.calc.RunningRules;
 import com.okimoto.fitlog.stats.calc.RunningRules.MonthDistance;
-import com.okimoto.fitlog.stats.calc.RunningRules.Summary;
+import com.okimoto.fitlog.stats.calc.RunningRules.RunningSummary;
 import com.okimoto.fitlog.stats.calc.RunningRules.Unit;
 import com.okimoto.fitlog.stats.calc.StatsRules;
 import com.okimoto.fitlog.stats.calc.StatsRules.Daily;
@@ -96,8 +96,8 @@ public class StatsService {
    */
   public record Running(
       Period period,
-      Summary summary,
-      Summary previous,
+      RunningSummary summary,
+      RunningSummary previous,
       RunRecord bestPace,
       RunRecord longestRun,
       List<MonthDistance> monthly) {}
