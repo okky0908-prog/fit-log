@@ -48,6 +48,37 @@ beforeEach(() => {
   startAs(ME)
 })
 
+describe('読み込み中から中身に替わるとき（レイアウトのずれ。#202）', () => {
+  test('公開した目標がそろうまで、目標と記録の一覧を出さない（あとから目標が割り込んで、記録の一覧を押し下げないように）', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(SATO)
+    let finish: (value: Awaited<ReturnType<typeof api.fetchPublicGoals>>) => void = () => {}
+    vi.mocked(api.fetchPublicGoals).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    renderApp('/users/sato')
+
+    // プロフィール本体の読み込みが済んでから、目標と記録の一覧の場所を見る
+    expect(
+      await screen.findByRole('heading', { level: 1, name: SATO.displayName }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('読み込み中…')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '記録' })).not.toBeInTheDocument()
+
+    finish([])
+    expect(await screen.findByRole('region', { name: '記録' })).toBeInTheDocument()
+  })
+
+  test('公開した目標が読み込めなくても、記録の一覧は出す', async () => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(SATO)
+    vi.mocked(api.fetchPublicGoals).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/users/sato')
+
+    expect(await screen.findByRole('region', { name: '記録' })).toBeInTheDocument()
+  })
+})
+
 describe('表示', () => {
   test('アイコン・表示名・ユーザー名・自己紹介・数を出し、数を押すとフォロー一覧へ', async () => {
     vi.mocked(api.fetchProfile).mockResolvedValue(SATO)

@@ -65,6 +65,49 @@ beforeEach(() => {
   startAs(ME)
 })
 
+describe('読み込み中から中身に替わるとき（レイアウトのずれ。#202）', () => {
+  test('一覧と「今週のひとこと」の両方がそろうまで、読み込み中だけを出す（あとから上に割り込んで、一覧を押し下げないように）', async () => {
+    let finish: (value: Awaited<ReturnType<typeof api.fetchThisWeek>>) => void = () => {}
+    vi.mocked(api.fetchThisWeek).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([card({})]))
+    renderApp('/')
+
+    await waitFor(() => expect(api.fetchTimeline).toHaveBeenCalled())
+    expect(await screen.findByText('読み込み中…')).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    // 一覧の入れ物もまだ出さない（あとから上に「今週のひとこと」が入ると、すでにある入れ物が下がって、ずれになるため）
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+
+    finish({ trainingDays: 2, frequencyGoal: null })
+    expect(await screen.findByRole('article')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /今週 2日/ })).toBeInTheDocument()
+  })
+
+  test('「今週のひとこと」がやり直す種類の失敗（サーバーの 503）でも、やり直しを待たずに一覧を出す', async () => {
+    vi.mocked(api.fetchThisWeek).mockRejectedValue(
+      new api.ApiError(503, 'SERVICE_UNAVAILABLE', '一時的に使えません'),
+    )
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([card({})]))
+    renderApp('/')
+
+    // やり直し（1秒以上あと）を待つと、ここで見つからずに落ちる
+    expect(await screen.findByRole('article', {}, { timeout: 800 })).toBeInTheDocument()
+  })
+
+  test('「今週のひとこと」が読み込めなくても、一覧は出す', async () => {
+    vi.mocked(api.fetchThisWeek).mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.mocked(api.fetchTimeline).mockResolvedValue(page([card({})]))
+    renderApp('/')
+
+    expect(await screen.findByRole('article')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /今週/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('投稿カード', () => {
   test('投稿者・実施日・ひとこと・種目の要約・「ほか N 種目」・画像・数を出す', async () => {
     vi.mocked(api.fetchTimeline).mockResolvedValue(

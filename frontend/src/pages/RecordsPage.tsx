@@ -39,6 +39,7 @@ import {
   summaryItems,
   weeklyPoints,
 } from '../lib/stats/stats'
+import { activeGoalsQuery, stillWaiting } from '../lib/queries'
 import styles from './RecordsPage.module.css'
 
 export type RecordsKind = 'week' | 'month'
@@ -87,6 +88,7 @@ export function RecordsPage({ kind }: { kind: RecordsKind }) {
     queryFn: async () => (await fetchUserWorkouts(user?.username ?? '')).items.length > 0,
   })
 
+  const goals = useQuery(activeGoalsQuery)
   const stats = useQuery({
     queryKey: ['stats', kind, period.key],
     queryFn: async (): Promise<PeriodStats> => {
@@ -163,7 +165,9 @@ export function RecordsPage({ kind }: { kind: RecordsKind }) {
           />
         )}
       </div>
-      {hasAny.data !== false && (
+      {/* 目標の欄（あとから読み込む。件数で高さが変わる）は、集計と目標の両方がそろってから、カレンダーと一緒に出す（集計の読み込み中の
+          表示や、目標の欄が割り込んで、カレンダーを押し下げないように。目標が読み込めなかったら待たない） */}
+      {hasAny.data !== false && stats.data !== undefined && !stillWaiting(goals) && (
         <>
           <GoalsSummary units={units} />
           <CalendarSection kind={kind} params={searchParams} today={today} />
