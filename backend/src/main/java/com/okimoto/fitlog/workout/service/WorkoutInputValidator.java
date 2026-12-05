@@ -1,6 +1,7 @@
 package com.okimoto.fitlog.workout.service;
 
 import com.okimoto.fitlog.common.calc.JapanTime;
+import com.okimoto.fitlog.common.calc.Units;
 import com.okimoto.fitlog.common.controller.ApiError.FieldError;
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.image.calc.ImageRules;
@@ -30,8 +31,6 @@ public class WorkoutInputValidator {
   static final int MAX_SETS = 20;
 
   private static final Set<String> VISIBILITIES = Set.of("public", "followers", "private");
-  private static final Set<String> WEIGHT_UNITS = Set.of("kg", "lb");
-  private static final Set<String> DISTANCE_UNITS = Set.of("km", "mi");
 
   private final ExerciseRepository exerciseRepository;
   private final Clock clock;
@@ -124,11 +123,11 @@ public class WorkoutInputValidator {
       long me, String weightUnit, String distanceUnit, List<WorkoutInput.ExerciseInput> exercises) {
     List<FieldError> errors = new ArrayList<>();
     boolean unitsValid = true;
-    if (!isOneOf(WEIGHT_UNITS, weightUnit)) {
+    if (!Units.isWeightUnit(weightUnit)) {
       errors.add(new FieldError("weightUnit", "重量の単位を選んでください"));
       unitsValid = false;
     }
-    if (!isOneOf(DISTANCE_UNITS, distanceUnit)) {
+    if (!Units.isDistanceUnit(distanceUnit)) {
       errors.add(new FieldError("distanceUnit", "距離の単位を選んでください"));
       unitsValid = false;
     }

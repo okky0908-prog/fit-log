@@ -4,7 +4,7 @@ package com.okimoto.fitlog.mail.repository;
 public enum MailType {
   /** メールアドレスの確認 */
   VERIFY_EMAIL("verify_email"),
-  /** パスワードの再設定（段階 5） */
+  /** パスワードの再設定 */
   PASSWORD_RESET("password_reset");
 
   private final String value;

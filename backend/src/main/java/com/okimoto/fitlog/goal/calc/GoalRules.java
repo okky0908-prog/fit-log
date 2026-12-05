@@ -1,7 +1,7 @@
 package com.okimoto.fitlog.goal.calc;
 
+import com.okimoto.fitlog.common.calc.Units;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,12 +48,7 @@ public final class GoalRules {
   private static final Set<String> BODY_PARTS =
       Set.of("chest", "back", "legs", "shoulders", "arms", "abs", "full_body", "cardio");
 
-  private static final BigDecimal KG_PER_LB = new BigDecimal("0.45359237");
-  private static final BigDecimal KM_PER_MILE = new BigDecimal("1.609344");
   private static final BigDecimal MAX_DISTANCE_KM = new BigDecimal("15500");
-
-  /** 保存する目標値の小数の桁 */
-  private static final int STORED_SCALE = 3;
 
   private GoalRules() {}
 
@@ -101,17 +96,18 @@ public final class GoalRules {
   public static BigDecimal storedTarget(GoalInput input) {
     BigDecimal target = input.targetValue();
     boolean weightInLb =
-        "lb".equals(input.weightUnit())
+        Units.isLb(input.weightUnit())
             && ("weight".equals(input.goalType())
                 || "body_weight".equals(input.goalType())
                 || "volume".equals(input.metric()));
-    boolean distanceInMile = "distance".equals(input.metric()) && "mi".equals(input.distanceUnit());
+    boolean distanceInMile =
+        "distance".equals(input.metric()) && Units.isMile(input.distanceUnit());
     if (weightInLb) {
-      target = target.multiply(KG_PER_LB);
+      target = Units.toKg(target, input.weightUnit());
     } else if (distanceInMile) {
-      target = target.multiply(KM_PER_MILE);
+      target = Units.toKm(target, input.distanceUnit());
     }
-    return target.setScale(STORED_SCALE, RoundingMode.HALF_UP);
+    return Units.stored(target);
   }
 
   private static void checkFrequency(GoalInput input, Map<String, String> errors) {
@@ -142,7 +138,7 @@ public final class GoalRules {
     switch (input.metric()) {
       case "volume" -> {
         if (checkWeightUnit(input, errors) && !inSteps(target, "1", "999999", "1")) {
-          errors.put("targetValue", "lb".equals(input.weightUnit()) ? VOLUME_LB : VOLUME_KG);
+          errors.put("targetValue", Units.isLb(input.weightUnit()) ? VOLUME_LB : VOLUME_KG);
         }
       }
       case "duration" -> {
@@ -151,10 +147,10 @@ public final class GoalRules {
         }
       }
       default -> {
-        if (!isOneOf(Set.of("km", "mi"), input.distanceUnit())) {
+        if (!Units.isDistanceUnit(input.distanceUnit())) {
           errors.put("distanceUnit", DISTANCE_UNIT);
         } else if (!validDistance(target, input.distanceUnit())) {
-          errors.put("targetValue", "mi".equals(input.distanceUnit()) ? DISTANCE_MI : DISTANCE_KM);
+          errors.put("targetValue", Units.isMile(input.distanceUnit()) ? DISTANCE_MI : DISTANCE_KM);
         }
       }
     }
@@ -170,7 +166,7 @@ public final class GoalRules {
     if (!checkWeightUnit(input, errors)) {
       return;
     }
-    boolean lb = "lb".equals(input.weightUnit());
+    boolean lb = Units.isLb(input.weightUnit());
     if (!inSteps(
         input.targetValue(), lb ? "0.5" : "0.25", lb ? "1100" : "500", lb ? "0.5" : "0.25")) {
       errors.put("targetValue", lb ? WEIGHT_LB : WEIGHT_KG);
@@ -188,7 +184,7 @@ public final class GoalRules {
     if (!checkWeightUnit(input, errors)) {
       return;
     }
-    boolean lb = "lb".equals(input.weightUnit());
+    boolean lb = Units.isLb(input.weightUnit());
     if (!inSteps(
         input.targetValue(), lb ? "44.0" : "20.0", lb ? "661.0" : "300.0", lb ? "0.2" : "0.1")) {
       errors.put("targetValue", lb ? BODY_WEIGHT_LB : BODY_WEIGHT_KG);
@@ -206,7 +202,7 @@ public final class GoalRules {
 
   /** 重量の単位。正しければ true */
   private static boolean checkWeightUnit(GoalInput input, Map<String, String> errors) {
-    if (!isOneOf(Set.of("kg", "lb"), input.weightUnit())) {
+    if (!Units.isWeightUnit(input.weightUnit())) {
       errors.put("weightUnit", WEIGHT_UNIT);
       return false;
     }
@@ -218,7 +214,7 @@ public final class GoalRules {
     if (distance == null) {
       return false;
     }
-    BigDecimal km = "mi".equals(unit) ? distance.multiply(KM_PER_MILE) : distance;
+    BigDecimal km = Units.toKm(distance, unit);
     return distance.stripTrailingZeros().scale() <= 2
         && distance.compareTo(new BigDecimal("0.01")) >= 0
         && km.compareTo(MAX_DISTANCE_KM) <= 0;

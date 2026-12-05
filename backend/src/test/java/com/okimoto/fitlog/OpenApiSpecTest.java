@@ -227,9 +227,17 @@ class OpenApiSpecTest {
         .andExpect(jsonPath(signup + ".properties.displayName.minLength").value(1))
         .andExpect(jsonPath(signup + ".properties.displayName.maxLength").value(50))
         .andExpect(jsonPath(signup + ".required", hasItem("displayName")))
-        // @Size を重ねたパスワードの文字数
+        // パスワード（@Password。新規登録・再設定・変更で同じ）
         .andExpect(jsonPath(signup + ".properties.password.minLength").value(8))
         .andExpect(jsonPath(signup + ".properties.password.maxLength").value(72))
+        .andExpect(jsonPath(signup + ".required", hasItem("password")))
+        .andExpect(
+            jsonPath("$.components.schemas.PasswordChangeRequest.properties.newPassword.maxLength")
+                .value(72))
+        .andExpect(
+            jsonPath(
+                    "$.components.schemas.PasswordResetConfirmRequest.properties.newPassword.minLength")
+                .value(8))
         // ステータス（@ResponseStatus・ResponseEntity）
         .andExpect(jsonPath("$.paths['/api/auth/signup'].post.responses", hasKey("201")))
         .andExpect(jsonPath("$.paths['/api/client-errors'].post.responses", hasKey("204")))

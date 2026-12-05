@@ -41,7 +41,10 @@ import org.jooq.SortField;
 import org.jooq.impl.SQLDataType;
 import org.springframework.stereotype.Repository;
 
-/** 目標（docs/database.md「goals」、F-100〜F-102）。本人の目標だけを扱う（公開した目標・応援は段階 3 の 4-1 で足す） */
+/**
+ * 目標（docs/database.md「goals」、F-100〜F-106）。本人の目標と、他人の公開した目標（{@link #findPublic}）を扱う。応援は {@link
+ * GoalCheerRepository}
+ */
 @Repository
 public class GoalRepository {
 

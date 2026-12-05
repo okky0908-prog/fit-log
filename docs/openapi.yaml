@@ -3068,7 +3068,7 @@ components:
           description: 時間・距離：1セットで距離があるときだけ、1km あたりの秒数
         personalBest:
           type: boolean
-          description: 自己ベストを更新したか（段階 2 で作る。今は false）
+          description: その記録で、その種目の自己ベストを更新したか（重量 × 回数の種目だけ true になりうる）
         recordType:
           type: string
           description: 記録方式
@@ -3169,8 +3169,7 @@ components:
       description: |-
         自分の目標（docs/api.md「Goal」）。目標値は保存した単位（日数・kg・分・km）。
 
-        まだ作っていない項目は、決まった値を返す：`progress`・`history`・`bodyWeight` は null（段階 3 の 1-2
-         で計算する）
+        `history` はくり返しの目標だけ、`bodyWeight` は体重の目標だけで、ほかは null（docs/api.md「Goal」）
       properties:
         achievedOn:
           type: string

@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 自分の目標（docs/api.md A-110〜A-115）。公開した目標・応援は段階 3 の 4-1 で足す */
+/** 自分の目標（docs/api.md A-110〜A-115）。公開した目標と応援は {@link GoalCheerController} */
 @RestController
 @RequestMapping("/api/goals")
 public class GoalController {
