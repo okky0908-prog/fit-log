@@ -33,6 +33,8 @@ export function FollowListPage({ kind }: { kind: Kind }) {
   return (
     <>
       <BackButton fallback={base}>{`@${username}`}</BackButton>
+      {/* 見出しで画面の中を移動する読み上げのために、誰のどちらの一覧かを伝える（見た目はタブが見出しの役をしている） */}
+      <h1 className="visually-hidden">{`@${username} の${tab.label}`}</h1>
       <div role="tablist" className={styles.tabs}>
         {TABS.map((t) => (
           <Link
