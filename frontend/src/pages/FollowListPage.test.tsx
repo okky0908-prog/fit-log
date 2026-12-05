@@ -43,6 +43,19 @@ beforeEach(() => {
 })
 
 describe('表示', () => {
+  test.each([
+    ['/users/sato/following', '@sato のフォロー中'],
+    ['/users/sato/followers', '@sato のフォロワー'],
+  ])(
+    '画面の見出し（h1）は、誰のどちらの一覧か（%s。見た目はタブが見出しの役をするので出さない）',
+    async (path, name) => {
+      renderApp(path)
+
+      const heading = await screen.findByRole('heading', { level: 1, name })
+      expect(heading).toHaveClass('visually-hidden')
+    },
+  )
+
   test('一覧の行に、名前・ユーザー名・自己紹介と、自分から見た状態のボタンを出す。自分の行にはボタンがない', async () => {
     vi.mocked(api.fetchFollowing).mockResolvedValue({
       items: [SUZUKI, TANAKA, KATO, MYSELF],

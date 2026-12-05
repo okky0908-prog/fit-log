@@ -174,6 +174,80 @@ export function todayInTokyo(): string {
  * 画面にアクセシビリティの違反（axe。WCAG 2.1 AA）がないことを確かめる（docs/test-plan.md 8章：画面を作る段階から axe を入れる）。
  * 違反があれば、どの規則のどの要素かを失敗の内容に出す。画面の要素が出るのを待ってから呼ぶ
  */
+/**
+ * 画面のアクセシビリティの問題を、止めずにまとめて返す（たくさんの画面を順に開いて、最後にまとめて確かめるため）。
+ *
+ * - axe（WCAG 2.1 A・AA）の違反
+ * - 読み上げから外した文字（`aria-hidden`）のコントラスト：axe は読み上げから外した要素の色を調べないので、文字の色と、後ろの背景の色から
+ *   計算する（4.5:1 以上。大きな文字は 3:1 以上）。絵文字は色を持たないので除く。押せない状態の部品は WCAG の対象外なので除く
+ */
+export async function a11yProblems(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  const violations = results.violations.map(
+    (v) => `axe ${v.id}：${v.help}（${v.nodes.map((node) => node.target.join(' ')).join('、')}）`,
+  )
+  const hidden = await page.evaluate(() => {
+    type Rgba = { r: number; g: number; b: number; a: number }
+    const parse = (color: string): Rgba | null => {
+      const m = /rgba?\(([^)]+)\)/.exec(color)
+      if (!m) return null
+      const [r, g, b, a = 1] = m[1].split(',').map((v) => parseFloat(v))
+      return { r, g, b, a }
+    }
+    const channel = (v: number) => {
+      const c = v / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    }
+    const luminance = (c: Rgba) =>
+      0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+    const backgroundOf = (element: Element | null): Rgba => {
+      for (let e = element; e; e = e.parentElement) {
+        const color = parse(getComputedStyle(e).backgroundColor)
+        if (color && color.a > 0) return color
+      }
+      return { r: 255, g: 255, b: 255, a: 1 }
+    }
+    const problems: string[] = []
+    for (const root of document.querySelectorAll('[aria-hidden="true"]')) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = (node.textContent ?? '').replace(
+          /[\p{Extended_Pictographic}\uFE0F\u200D\s]/gu,
+          '',
+        )
+        const element = node.parentElement
+        if (!text || !element || element.getClientRects().length === 0) continue
+        if (element.closest('[disabled], [aria-disabled="true"]')) continue
+        const style = getComputedStyle(element)
+        if (style.visibility === 'hidden') continue
+        const fg = parse(style.color)
+        if (!fg) continue
+        const bg = backgroundOf(element)
+        const mixed = {
+          r: fg.r * fg.a + bg.r * (1 - fg.a),
+          g: fg.g * fg.a + bg.g * (1 - fg.a),
+          b: fg.b * fg.a + bg.b * (1 - fg.a),
+          a: 1,
+        }
+        const [light, dark] = [luminance(mixed), luminance(bg)].sort((x, y) => y - x)
+        const ratio = (light + 0.05) / (dark + 0.05)
+        const size = parseFloat(style.fontSize)
+        const large = size >= 24 || (size >= 18.66 && parseInt(style.fontWeight, 10) >= 700)
+        const needed = large ? 3 : 4.5
+        if (ratio < needed) {
+          problems.push(
+            `読み上げから外した文字「${text.slice(0, 20)}」のコントラストが ${ratio.toFixed(2)}:1（${needed}:1 以上が必要）`,
+          )
+        }
+      }
+    }
+    return problems
+  })
+  return [...violations, ...hidden]
+}
+
 export async function expectNoA11yViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

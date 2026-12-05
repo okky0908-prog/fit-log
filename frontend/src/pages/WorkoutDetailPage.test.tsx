@@ -93,6 +93,15 @@ afterEach(() => {
 })
 
 describe('表示', () => {
+  test('画面の見出し（h1）は「記録の詳細」（読み上げで、どの画面かが分かるように。見た目には出さない）', async () => {
+    vi.mocked(api.fetchWorkout).mockResolvedValue(WORKOUT)
+
+    renderApp('/workouts/12')
+
+    const heading = await screen.findByRole('heading', { level: 1, name: '記録の詳細' })
+    expect(heading).toHaveClass('visually-hidden')
+  })
+
   test('投稿者・実施日・投稿日時・公開範囲・ひとこと・時間・種目とセット・画像を出す', async () => {
     vi.mocked(api.fetchWorkout).mockResolvedValue(WORKOUT)
 

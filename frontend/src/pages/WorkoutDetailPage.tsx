@@ -30,6 +30,8 @@ export function WorkoutDetailPage() {
   return (
     <>
       <BackButton fallback="/">記録</BackButton>
+      {/* 見出しで画面の中を移動する読み上げのために、どの画面かを伝える（見た目には、投稿者と実施日の行が見出しの役をしている） */}
+      <h1 className="visually-hidden">記録の詳細</h1>
       {id === null || isNotFound(query.error) ? (
         <p className={styles.message}>この記録は見つかりません</p>
       ) : query.error ? (
