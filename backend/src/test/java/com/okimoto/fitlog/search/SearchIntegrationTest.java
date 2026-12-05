@@ -285,6 +285,27 @@ class SearchIntegrationTest {
               jsonPath("$[*]").value(contains("a", "b", "l", "k", "j", "i", "h", "g", "f", "e")));
     }
 
+    /** docs/test-plan.md 4.7。1個と上限の10個で比べる */
+    @Test
+    void 件数によらずSQLの数が同じ_1個と10個() throws Exception {
+      Account me = accounts.signup();
+      save(me, "#a", 0);
+      int one = sqlCounter.count(() -> mine(me).andExpect(jsonPath("$", hasSize(1))));
+      for (char c = 'b'; c <= 'j'; c++) {
+        save(me, "#" + c, c - 'a');
+      }
+
+      assertThat(one).isPositive();
+      assertThat(sqlCounter.count(() -> mine(me).andExpect(jsonPath("$", hasSize(10)))))
+          .isEqualTo(one);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions mine(Account account)
+        throws Exception {
+      return mockMvc.perform(
+          get("/api/hashtags/mine").header(HttpHeaders.AUTHORIZATION, account.bearer()));
+    }
+
     @Test
     void ハッシュタグを使っていなければ空() throws Exception {
       Account me = accounts.signup();

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.okimoto.fitlog.support.SqlCounter;
 import com.okimoto.fitlog.support.TestAccounts;
 import com.okimoto.fitlog.support.TestAccounts.Account;
 import com.okimoto.fitlog.support.TestcontainersConfiguration;
@@ -52,6 +53,7 @@ class FollowIntegrationTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private DSLContext dsl;
   @Autowired private WorkoutRepository workoutRepository;
+  @Autowired private SqlCounter sqlCounter;
 
   private TestAccounts accounts;
   private WorkoutFixture workouts;
@@ -355,6 +357,45 @@ class FollowIntegrationTest {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("PRIVATE_ACCOUNT"));
       }
+    }
+
+    /** docs/test-plan.md 4.7。見ている人から見た状態（followStatus）も、1件ごとに取りに行かない */
+    @Test
+    void 件数によらずSQLの数が同じ_1件と1ページ分() throws Exception {
+      Account owner = accounts.signup();
+      Account viewer = accounts.signup();
+      Account first = accounts.signup();
+      follow(owner, first.username());
+      follow(first, owner.username());
+      int following =
+          sqlCounter.count(() ->
+              following(viewer, owner.username(), null)
+                  .andExpect(jsonPath("$.items.length()").value(1)));
+      int followers =
+          sqlCounter.count(() ->
+              followers(viewer, owner.username(), null)
+                  .andExpect(jsonPath("$.items.length()").value(1)));
+      for (int i = 1; i < 20; i++) {
+        Account other = accounts.signup();
+        follow(owner, other.username());
+        follow(other, owner.username());
+        if (i % 2 == 0) {
+          follow(viewer, other.username()); // 見ている人から見た状態を混ぜる
+        }
+      }
+
+      assertThat(following).isPositive();
+      assertThat(
+              sqlCounter.count(() ->
+                  following(viewer, owner.username(), null)
+                      .andExpect(jsonPath("$.items.length()").value(20))))
+          .isEqualTo(following);
+      assertThat(followers).isPositive();
+      assertThat(
+              sqlCounter.count(() ->
+                  followers(viewer, owner.username(), null)
+                      .andExpect(jsonPath("$.items.length()").value(20))))
+          .isEqualTo(followers);
     }
 
     @Test

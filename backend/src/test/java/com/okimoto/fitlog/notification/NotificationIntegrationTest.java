@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.okimoto.fitlog.notification.repository.NewNotification;
 import com.okimoto.fitlog.notification.repository.NotificationRepository;
 import com.okimoto.fitlog.notification.service.NotificationEvent;
+import com.okimoto.fitlog.support.SqlCounter;
 import com.okimoto.fitlog.support.TestAccounts;
 import com.okimoto.fitlog.support.TestAccounts.Account;
 import com.okimoto.fitlog.support.TestcontainersConfiguration;
@@ -57,6 +58,7 @@ class NotificationIntegrationTest {
   @Autowired private WorkoutRepository workoutRepository;
   @Autowired private ApplicationEventPublisher events;
   @Autowired private TransactionTemplate transactions;
+  @Autowired private SqlCounter sqlCounter;
 
   private TestAccounts accounts;
   private WorkoutFixture workouts;
@@ -167,6 +169,30 @@ class NotificationIntegrationTest {
           .andExpect(jsonPath("$.items.length()").value(1))
           .andExpect(jsonPath("$.items[0].id").value(shown));
       unread(me).andExpect(jsonPath("$.unreadCount").value(1));
+    }
+
+    /** docs/test-plan.md 4.7。操作した人・投稿は1件ごとに取りに行かず、一覧の SQL でまとめて取る */
+    @Test
+    void 件数によらずSQLの数が同じ_1件と1ページ分() throws Exception {
+      Account me = accounts.signup();
+      follow(accounts.signup(), me, BASE);
+      int one =
+          sqlCounter.count(() -> list(me, null).andExpect(jsonPath("$.items.length()").value(1)));
+      // 操作した人も投稿も、1件ごとに違うものにする
+      for (int i = 1; i < 20; i++) {
+        Account actor = accounts.signup();
+        if (i % 2 == 0) {
+          follow(actor, me, BASE.plusMinutes(i));
+        } else {
+          like(actor, me, workouts.of(me.id()).save(), BASE.plusMinutes(i));
+        }
+      }
+
+      assertThat(one).isPositive();
+      assertThat(
+              sqlCounter.count(
+                  () -> list(me, null).andExpect(jsonPath("$.items.length()").value(20))))
+          .isEqualTo(one);
     }
 
     @Test
