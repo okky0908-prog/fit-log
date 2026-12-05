@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { BodyTrendChart } from '../components/BodyTrendChart'
+import { BodyTrendChart, BodyTrendChartLoading } from '../components/BodyTrendChart'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FormField } from '../components/FormField'
 import { LoadMore } from '../components/LoadMore'
@@ -153,7 +153,8 @@ function RecordForm({ unit, today, records }: RecordFormProps) {
         />
       </div>
       <div className={styles.actions}>
-        <button type="submit" className="button-primary" disabled={saving}>
+        {/* その日の記録があるかを読み込んだあとに「上書きする」に変わるので、長い方の文字の幅を取っておく（ずれないように） */}
+        <button type="submit" className={`button-primary ${styles.submit}`} disabled={saving}>
           {existing === null ? '記録する' : '上書きする'}
         </button>
       </div>
@@ -199,7 +200,7 @@ function TrendSection({ unit }: { unit: 'kg' | 'lb' }) {
             </button>
           </div>
         ) : !trend.data ? (
-          <p className={styles.message}>読み込み中…</p>
+          <BodyTrendChartLoading />
         ) : (
           <BodyTrendChart points={bodyTrendPoints(trend.data, unit)} unit={unit} />
         )}
