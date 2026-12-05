@@ -123,3 +123,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 「記録する」「上書きする」のどちらでも同じ幅（長い方の5文字が入る幅） */
+.submit {
+  min-width: 8em;
+}

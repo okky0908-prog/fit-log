@@ -31,7 +31,14 @@ export function StatsChart({ title, labelHeader, valueName, points, format, type
   }
   return (
     <>
-      <Suspense fallback={<p className={styles.empty}>グラフを読み込み中…</p>}>
+      {/* 読み込み中もグラフ（StatsBarChart・StatsLineChart の 220px）と同じ高さを取る（替わるときに下の中身がずれないように） */}
+      <Suspense
+        fallback={
+          <p className={styles.loading} style={{ height: 220 }}>
+            グラフを読み込み中…
+          </p>
+        }
+      >
         <Chart title={title} valueName={valueName} points={points} format={format} />
       </Suspense>
       <button

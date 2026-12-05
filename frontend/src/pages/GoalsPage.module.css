@@ -41,6 +41,8 @@
 }
 
 .message {
+  /* 読み込み中の文字（p）にも既定の上の余白を付けない。付けると、目標のカードに替わるときに 4px ずれる */
+  margin: 0;
   display: grid;
   justify-items: center;
   gap: 12px;

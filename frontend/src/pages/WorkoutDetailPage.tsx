@@ -155,7 +155,8 @@ function WorkoutCaloriesView({
     queryFn: () => fetchWorkoutCalories(workoutId),
   })
   if (query.isPending) {
-    return null
+    // 読み込み中も同じ高さを取る（出たときに、下のナイストレーニング・コメント欄がずれないように）
+    return <div className={styles.calories} aria-hidden="true" />
   }
   if (query.isError) {
     return (
