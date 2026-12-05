@@ -282,3 +282,65 @@ export async function expectNotification(page: Page, text: string): Promise<void
     )
     .toBeGreaterThan(0)
 }
+
+async function postByApi(request: APIRequestContext, token: string, path: string, data?: object) {
+  const res = await request.post(path, { headers: auth(token), data })
+  expect(res.ok(), `${path}：${await res.text()}`).toBe(true)
+  return res.status() === 204 ? null : ((await res.json()) as { id?: number })
+}
+
+/** {@link seedUser} で作ったもの */
+export interface SeededUser {
+  me: TestUser
+  other: TestUser
+  workoutId: number
+  templateId: number
+  goalId: number
+}
+
+/**
+ * データの入ったユーザーを API で作る（画面を一通り開くテストの下準備）。記録（筋トレとランニング）・体重・テンプレート・目標・
+ * もう1人との相互のフォロー・もう1人のナイストレーニングとコメント（通知になる）・もう1人の記録
+ */
+export async function seedUser(request: APIRequestContext, label: string): Promise<SeededUser> {
+  const me = newUser(label)
+  const other = newUser(`${label}x`)
+  const token = await signupByApi(request, me)
+  const otherToken = await signupByApi(request, other)
+  const workoutId = await workoutByApi(request, token, '胸の日 #胸トレ', [
+    {
+      exerciseId: 1,
+      sets: [
+        { weight: 60, reps: 10 },
+        { weight: 70, reps: 5 },
+      ],
+    },
+    { exerciseId: 48, sets: [{ durationSec: 1800, distance: 5 }] },
+  ])
+  await bodyRecordByApi(request, token, todayInTokyo(), 70)
+  const template = await postByApi(request, token, '/api/templates', {
+    name: '胸の日',
+    weightUnit: 'kg',
+    distanceUnit: 'km',
+    exercises: [{ exerciseId: 1, sets: [{ weight: 60, reps: 10 }] }],
+  })
+  const goal = await postByApi(request, token, '/api/goals', {
+    goalType: 'frequency',
+    name: '週3日トレーニング',
+    period: 'week',
+    targetValue: 3,
+    visibility: 'public',
+  })
+  await postByApi(request, token, `/api/users/${other.username}/follow`)
+  await postByApi(request, otherToken, `/api/users/${me.username}/follow`)
+  await postByApi(request, otherToken, `/api/workouts/${workoutId}/likes`)
+  await postByApi(request, otherToken, `/api/workouts/${workoutId}/comments`, { body: 'ナイス！' })
+  await workoutByApi(request, otherToken, '相手の記録')
+  return {
+    me,
+    other,
+    workoutId,
+    templateId: template?.id as number,
+    goalId: goal?.id as number,
+  }
+}

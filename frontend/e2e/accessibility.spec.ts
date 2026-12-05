@@ -1,13 +1,5 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
-import {
-  a11yProblems,
-  bodyRecordByApi,
-  login,
-  newUser,
-  signupByApi,
-  todayInTokyo,
-  workoutByApi,
-} from './support.ts'
+import { expect, type Page, test } from '@playwright/test'
+import { a11yProblems, login, seedUser } from './support.ts'
 
 // アクセシビリティ（段階 6 の 1。docs/test-plan.md 8.7）。主な画面・ダイアログ・メニュー・選ぶ一覧を、データの入った状態で一通り開き、
 // axe（WCAG 2.1 A・AA）の違反と、読み上げから外した文字のコントラストの不足がないことを確かめる。
@@ -41,16 +33,6 @@ class Checker {
   }
 }
 
-function auth(token: string) {
-  return { Authorization: `Bearer ${token}` }
-}
-
-async function post(request: APIRequestContext, token: string, path: string, data?: object) {
-  const res = await request.post(path, { headers: auth(token), data })
-  expect(res.ok(), `${path}：${await res.text()}`).toBe(true)
-  return res.status() === 204 ? null : ((await res.json()) as Record<string, unknown>)
-}
-
 test('ログインしていないときの画面（ログイン・新規登録・リセット・使えないリンク）', async ({
   page,
 }) => {
@@ -75,40 +57,7 @@ test('ログインしているときの主な画面・メニュー・ダイア�
   page,
   request,
 }) => {
-  const me = newUser('a11y')
-  const other = newUser('a11yx')
-  const token = await signupByApi(request, me)
-  const otherToken = await signupByApi(request, other)
-  // 下準備：記録（筋トレとランニング）・体重・テンプレート・目標・フォロー（両方向）・他人のナイストレーニングとコメント（通知になる）
-  const workoutId = await workoutByApi(request, token, '胸の日 #胸トレ', [
-    {
-      exerciseId: 1,
-      sets: [
-        { weight: 60, reps: 10 },
-        { weight: 70, reps: 5 },
-      ],
-    },
-    { exerciseId: 48, sets: [{ durationSec: 1800, distance: 5 }] },
-  ])
-  await bodyRecordByApi(request, token, todayInTokyo(), 70)
-  const template = await post(request, token, '/api/templates', {
-    name: '胸の日',
-    weightUnit: 'kg',
-    distanceUnit: 'km',
-    exercises: [{ exerciseId: 1, sets: [{ weight: 60, reps: 10 }] }],
-  })
-  const goal = await post(request, token, '/api/goals', {
-    goalType: 'frequency',
-    name: '週3日トレーニング',
-    period: 'week',
-    targetValue: 3,
-    visibility: 'public',
-  })
-  await post(request, token, `/api/users/${other.username}/follow`)
-  await post(request, otherToken, `/api/users/${me.username}/follow`)
-  await post(request, otherToken, `/api/workouts/${workoutId}/likes`)
-  await post(request, otherToken, `/api/workouts/${workoutId}/comments`, { body: 'ナイス！' })
-  await workoutByApi(request, otherToken, '相手の記録')
+  const { me, other, workoutId, templateId, goalId } = await seedUser(request, 'a11y')
   await login(page, me)
   const checker = new Checker(page)
 
@@ -153,7 +102,7 @@ test('ログインしているときの主な画面・メニュー・ダイア�
   // テンプレート
   await checker.open('/templates', 'テンプレート')
   await checker.open('/templates/new', /テンプレート/)
-  await checker.open(`/templates/${template?.id}/edit`, /テンプレート/)
+  await checker.open(`/templates/${templateId}/edit`, /テンプレート/)
 
   // 記録（ダッシュボード）・体重・目標
   await checker.open('/records', '記録')
@@ -164,7 +113,7 @@ test('ログインしているときの主な画面・メニュー・ダイア�
   await checker.open('/body', '体重の記録')
   await checker.open('/goals', '目標')
   await checker.open('/goals/new', /目標/)
-  await checker.open(`/goals/${goal?.id}/edit`, /目標/)
+  await checker.open(`/goals/${goalId}/edit`, /目標/)
 
   // 通知・プロフィール・フォロー一覧・アイコンのメニュー
   await checker.open('/notifications', '通知')
