@@ -879,3 +879,57 @@ describe('テンプレート（A-40〜A-44）', () => {
     expect(authorization(5)).toBe('Bearer access-1')
   })
 })
+
+describe('画面で起きたエラーの報告（A-130）', () => {
+  const report = {
+    kind: 'render',
+    message: '壊れた',
+    stack: null,
+    path: '/workouts/10',
+  } as const
+
+  test('ログインしていなくても、アクセストークンなしで送る。ページを離れても届くよう keepalive を付ける', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await client.reportClientError(report)
+
+    expect(call(0).url).toBe('/api/client-errors')
+    expect(call(0).init.method).toBe('POST')
+    expect(call(0).init.keepalive).toBe(true)
+    expect(JSON.parse(String(call(0).init.body))).toEqual(report)
+    expect(authorization(0)).toBeUndefined()
+  })
+
+  test('ログイン中なら、誰の画面で起きたかが分かるようアクセストークンを付ける', async () => {
+    await loggedIn('access-1')
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await client.reportClientError(report)
+
+    expect(authorization(1)).toBe('Bearer access-1')
+  })
+
+  test('ほかの API には keepalive を付けない', async () => {
+    await loggedIn('access-1')
+
+    expect(call(0).init.keepalive).toBeUndefined()
+  })
+
+  test.each([
+    ['通信に失敗した', () => fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))],
+    [
+      'サーバーがエラーを返した',
+      () => fetchMock.mockResolvedValueOnce(error(500, 'INTERNAL_ERROR')),
+    ],
+    ['401 が返った', () => fetchMock.mockResolvedValueOnce(error(401, 'UNAUTHENTICATED'))],
+  ])(
+    '%sときも例外にせず、再発行もやり直しもしない（報告の失敗をまた報告しない）',
+    async (_label, arrange) => {
+      await loggedIn('access-1')
+      arrange()
+
+      await expect(client.reportClientError(report)).resolves.toBeUndefined()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    },
+  )
+})

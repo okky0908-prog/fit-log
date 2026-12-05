@@ -8,6 +8,7 @@ import type {
   BodyTrend,
   CalendarDates,
   CheerState,
+  ClientErrorReport,
   Comment,
   Exercise,
   ExerciseTrend,
@@ -116,12 +117,14 @@ interface RequestOptions {
   form?: FormData
   /** true ならアクセストークンを付け、401 なら再発行して1回だけやり直す */
   auth?: boolean
+  /** true ならページを離れても送り切る（画面で起きたエラーの報告） */
+  keepalive?: boolean
 }
 
 /** 1回だけ送る（Cookie は同じオリジンなので、ブラウザが付ける） */
 async function send<T>(
   path: string,
-  { method = 'GET', body, form, auth = false }: RequestOptions,
+  { method = 'GET', body, form, auth = false, keepalive }: RequestOptions,
 ): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) {
@@ -137,6 +140,7 @@ async function send<T>(
       method,
       headers,
       body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
+      ...(keepalive ? { keepalive } : {}),
     })
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE)
@@ -717,4 +721,24 @@ export function createGoal(input: GoalInput): Promise<Goal> {
 /** A-113 目標の編集（種類は変えられない） */
 export function updateGoal(id: number, input: GoalInput): Promise<Goal> {
   return apiFetch(`/api/goals/${id}`, { method: 'PUT', body: input, auth: true })
+}
+
+// ===== 運用（A-130） =====
+
+/**
+ * A-130 画面で起きたエラーの報告。ログインしていなくても送れる。
+ * ログイン中ならアクセストークンを付ける（誰の画面で起きたかが分かる）。送れなくても例外にせず、再発行もやり直しもしない。
+ * 報告の失敗をまた報告して、送り続けないようにするため
+ */
+export async function reportClientError(report: ClientErrorReport): Promise<void> {
+  try {
+    await send<void>('/api/client-errors', {
+      method: 'POST',
+      body: report,
+      auth: true,
+      keepalive: true,
+    })
+  } catch {
+    // 送れなくても何もしない
+  }
 }

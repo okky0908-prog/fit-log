@@ -1,7 +1,16 @@
+import { useEffect } from 'react'
+import { useRouteError } from 'react-router'
+import { reportError } from '../lib/errorReporting'
 import styles from './AuthPage.module.css'
 
-/** 表示中に想定外のエラーが起きたとき（真っ白な画面の代わり） */
+/** 表示中に想定外のエラーが起きたとき（真っ白な画面の代わり）。エラーはサーバーに送る（A-130） */
 export function ErrorPage() {
+  const error = useRouteError()
+
+  useEffect(() => {
+    reportError('render', error)
+  }, [error])
+
   return (
     <main className={styles.page}>
       <div className={styles.card}>
