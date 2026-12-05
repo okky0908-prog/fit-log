@@ -16,6 +16,7 @@ import com.okimoto.fitlog.common.calc.JapanTime;
 import com.okimoto.fitlog.exercise.calc.ExerciseRules;
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.exercise.repository.NewExercise;
+import com.okimoto.fitlog.support.JsonKeys;
 import com.okimoto.fitlog.support.TestAccounts;
 import com.okimoto.fitlog.support.TestAccounts.Account;
 import com.okimoto.fitlog.support.TestcontainersConfiguration;
@@ -29,7 +30,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -45,7 +45,6 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -403,7 +402,7 @@ class WorkoutIntegrationTest {
 
       String body = detail(accounts.signup(), id).andReturn().getResponse().getContentAsString();
 
-      assertThat(keyPaths(objectMapper.readTree(body)))
+      assertThat(JsonKeys.paths(objectMapper.readTree(body)))
           .containsExactlyInAnyOrder(
               "id",
               "author",
@@ -797,23 +796,4 @@ class WorkoutIntegrationTest {
   }
 
   /** JSON のキーの道のり（配列の中は {@code []}）を、重複なしで集める */
-  private static TreeSet<String> keyPaths(JsonNode node) {
-    TreeSet<String> paths = new TreeSet<>();
-    collect(node, "", paths);
-    return paths;
-  }
-
-  private static void collect(JsonNode node, String prefix, TreeSet<String> paths) {
-    if (node.isObject()) {
-      for (Map.Entry<String, JsonNode> field : node.properties()) {
-        String path = prefix.isEmpty() ? field.getKey() : prefix + "." + field.getKey();
-        paths.add(path);
-        collect(field.getValue(), path, paths);
-      }
-    } else if (node.isArray()) {
-      for (JsonNode element : node) {
-        collect(element, prefix + "[]", paths);
-      }
-    }
-  }
 }
