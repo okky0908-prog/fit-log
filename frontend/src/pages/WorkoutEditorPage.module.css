@@ -252,7 +252,8 @@
 }
 
 .draftNote {
-  color: var(--color-text-muted);
+  /* 黄色の背景（--color-warning-surface）の上では、薄い灰色（--color-text-muted）だとコントラストが足りない（WCAG AA の 4.5:1） */
+  color: var(--color-text);
   font-size: 0.8125rem;
 }
 
