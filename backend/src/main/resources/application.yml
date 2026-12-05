@@ -79,6 +79,25 @@ server:
     # 画面が 413 の応答（PAYLOAD_TOO_LARGE）を受け取れず通信のエラーになる。画面から送れる大きさ（画像4枚×2MB＋記録）を少し超えた分まで読み捨てて、413 を返す
     max-swallow-size: 20MB
 
+management:
+  endpoints:
+    web:
+      # ALB のヘルスチェック用に /api/health で公開する（docs/api.md。前回と同じ）
+      base-path: /api
+      exposure:
+        include: health
+      # /api に管理用の窓口の一覧を出さない
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      # DB などの中身の詳しいことは出さず、状態（UP・DOWN）だけを返す
+      show-details: never
+  health:
+    mail:
+      # メールのサーバーが止まっていても、アプリは動ける（送れなかったメールはログに残す）。ALB がアプリを外さないよう、ヘルスチェックに入れない
+      enabled: false
+
 logging:
   level:
     # jOOQ は DB の接続を受け取るたびに DB の版を調べ、無償版の対象（PostgreSQL の最新版）より古いと警告を出す。

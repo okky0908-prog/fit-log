@@ -562,3 +562,15 @@ export interface GoalInput {
   deadline: string | null
   visibility: Visibility
 }
+
+/**
+ * 画面で起きたエラーの報告（A-130）。長さの上限は文言 1000・スタックトレース 8000・パス 200 文字
+ * - kind：render（画面の表示中）・error（捕まえ損ねた例外）・unhandledrejection（捕まえ損ねた Promise の失敗）
+ * - path：エラーが起きた画面のパス（URL の検索条件は含めない）
+ */
+export interface ClientErrorReport {
+  kind: 'render' | 'error' | 'unhandledrejection'
+  message: string
+  stack: string | null
+  path: string
+}

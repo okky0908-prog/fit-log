@@ -26,6 +26,8 @@ export async function mockApiClient(importOriginal: () => Promise<typeof api>) {
     deleteAccount: vi.fn<typeof actual.deleteAccount>(),
     resendVerificationEmail: vi.fn<typeof actual.resendVerificationEmail>(),
     setUnauthorizedHandler: vi.fn<typeof actual.setUnauthorizedHandler>(),
+    // 画面で起きたエラーの報告（A-130）。画面のテストで本物の通信をしないよう、既定で何もしない
+    reportClientError: vi.fn<typeof actual.reportClientError>(async () => undefined),
     fetchWorkout: vi.fn<typeof actual.fetchWorkout>(),
     fetchWorkoutCalories: vi.fn<typeof actual.fetchWorkoutCalories>(),
     deleteWorkout: vi.fn<typeof actual.deleteWorkout>(),

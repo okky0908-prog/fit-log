@@ -32,6 +32,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
+    // ALB のヘルスチェック（GET /api/health。health だけを公開する。application.yml の management）
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     // メールの送信（手元の開発とテストは SMTP で Mailpit に送る。docs/tech-stack.md 3.8）
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.flywaydb:flyway-database-postgresql")

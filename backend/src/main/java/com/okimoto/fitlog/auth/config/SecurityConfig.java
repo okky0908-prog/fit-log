@@ -41,7 +41,7 @@ public class SecurityConfig {
 
   /**
    * ログインなしで呼べる API（すべて POST）。再発行・ログアウトは、アクセストークンの代わりにリフレッシュトークンの Cookie を使う。
-   * メールアドレスの確認は、別の端末でメールを開くことがあるため。パスワードのリセットは、ログインできない人が使うため
+   * メールアドレスの確認は、別の端末でメールを開くことがあるため。パスワードのリセットは、ログインできない人が使うため。 画面で起きたエラーの報告は、ログインの画面で起きたエラーも知りたいため
    */
   static final String[] PUBLIC_POST_PATHS = {
     "/api/auth/signup",
@@ -50,7 +50,9 @@ public class SecurityConfig {
     "/api/auth/logout",
     "/api/auth/email-verification",
     "/api/auth/password-reset",
-    "/api/auth/password-reset/confirm"
+    "/api/auth/password-reset/confirm",
+    // 画面で起きたエラーの報告（A-130）。ログインの画面で起きたエラーも受け取る。トークンが正しくなくても 401 にしない
+    "/api/client-errors"
   };
 
   @Bean
@@ -64,6 +66,9 @@ public class SecurityConfig {
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.POST, PUBLIC_POST_PATHS)
+                .permitAll()
+                // ALB のヘルスチェック（actuator の health）
+                .requestMatchers(HttpMethod.GET, "/api/health")
                 .permitAll()
                 // エラーの転送先（ApiErrorController）。ここを閉じると、ログインなしの 404 などが 401 になってしまう
                 .requestMatchers("/error")

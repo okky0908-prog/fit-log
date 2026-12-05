@@ -74,4 +74,8 @@ test('表示中に想定外のエラーが起きたら、真っ白にせずエ�
     await screen.findByRole('heading', { level: 1, name: 'エラーが発生しました' }),
   ).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'ホームへ' })).toHaveAttribute('href', '/')
+  // 表示中のエラーとして、サーバーに送る（A-130）
+  expect(api.reportClientError).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'render', message: '表示の不具合' }),
+  )
 })
