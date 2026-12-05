@@ -1,0 +1,4278 @@
+openapi: 3.1.0
+info:
+  description: |-
+    筋トレ・運動記録の SNS の REST API。共通のルール（日時の形式・単位・ページング・閲覧の制御・エラーの code の使い分け）と、各 API の決まり・画面との対応は docs/api.md を参照。
+
+    ログインが必要な API は、右上の「Authorize」にアクセストークン（ログイン・新規登録の accessToken）を入れてから試す。
+  title: FIT LOG API
+  version: v1
+servers:
+- description: この API を動かしているサーバー
+  url: /
+security:
+- bearerAuth: []
+tags:
+- name: 認証・アカウント
+- name: 記録・種目・テンプレート
+- name: タイムライン・検索・コメント・ナイストレーニング
+- name: フォロー・プロフィール・ユーザー検索
+- name: 集計
+- name: 体重・目標
+- name: 通知・そのほか
+paths:
+  /api/account:
+    delete:
+      description: A-12 退会。204 と、リフレッシュトークンの Cookie を消す Set-Cookie を返す
+      operationId: accountDeleteAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-12 退会
+      tags:
+      - 認証・アカウント
+  /api/account/email:
+    post:
+      description: A-10 メールアドレスの変更の申請。新しいアドレスに確認用のリンクを送る（開くまで今のアドレスのまま）
+      operationId: accountRequestEmailChange
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailChangeRequest"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-10 メールアドレスの変更の申請
+      tags:
+      - 認証・アカウント
+  /api/account/email-verification:
+    post:
+      description: A-07 確認メールの再送
+      operationId: emailVerificationResend
+      responses:
+        "202":
+          description: Accepted
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-07 確認メールの再送
+      tags:
+      - 認証・アカウント
+  /api/account/password:
+    put:
+      description: A-11 パスワードの変更。すべての端末のリフレッシュトークンを無効にし、この端末用の新しいトークンを A-02 と同じ形で返す（この端末だけログインしたまま）
+      operationId: accountChangePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChangeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-11 パスワードの変更
+      tags:
+      - 認証・アカウント
+  /api/account/settings:
+    patch:
+      description: A-13 設定の変更。変えたあとの Me を返す
+      operationId: accountUpdateSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-13 設定の変更
+      tags:
+      - 認証・アカウント
+  /api/auth/email-verification:
+    post:
+      description: |-
+        A-06 メールアドレスの確認。ログインしていなくても呼べる（別の端末でメールを開くことがあるため）。
+
+        トークンを URL のクエリではなく本文で受け取るのは、サーバーのアクセスログに残さないため
+      operationId: emailVerificationVerify
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyEmailResponse"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-06 メールアドレスの確認
+      tags:
+      - 認証・アカウント
+  /api/auth/login:
+    post:
+      description: A-02 ログイン
+      operationId: authLogin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-02 ログイン
+      tags:
+      - 認証・アカウント
+  /api/auth/logout:
+    post:
+      description: A-05 ログアウト。リフレッシュトークンを無効にし、Cookie を消す。
+      operationId: authLogout
+      parameters:
+      - description: リフレッシュトークン（なくてもエラーにしない）
+        in: cookie
+        name: refresh_token
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-05 ログアウト
+      tags:
+      - 認証・アカウント
+  /api/auth/me:
+    get:
+      description: A-03 ログイン中のユーザー
+      operationId: authMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-03 ログイン中のユーザー
+      tags:
+      - 認証・アカウント
+  /api/auth/password-reset:
+    post:
+      description: A-08 パスワードのリセットの申請。登録されているかどうかに関係なく 202（メールは別のスレッドで送る）
+      operationId: passwordResetRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-08 パスワードのリセットの申請
+      tags:
+      - 認証・アカウント
+  /api/auth/password-reset/confirm:
+    post:
+      description: A-09 パスワードの再設定。トークンを URL のクエリではなく本文で受け取るのは、サーバーのアクセスログに残さないため
+      operationId: passwordResetConfirm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetConfirmRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-09 パスワードの再設定
+      tags:
+      - 認証・アカウント
+  /api/auth/refresh:
+    post:
+      description: A-04 アクセストークンの再発行。リフレッシュトークンも新しいものに交換する。
+      operationId: authRefresh
+      parameters:
+      - description: リフレッシュトークン（HttpOnly の Cookie。新規登録・ログインのときに届き、ブラウザが送る）
+        in: cookie
+        name: refresh_token
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-04 アクセストークンの再発行
+      tags:
+      - 認証・アカウント
+  /api/auth/signup:
+    post:
+      description: A-01 新規登録。登録のあとはそのままログイン状態にするので、トークンも返す
+      operationId: authSignup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-01 新規登録
+      tags:
+      - 認証・アカウント
+  /api/body-records:
+    get:
+      description: A-101 体重の一覧（日付の新しい順に30件ずつ）
+      operationId: bodyRecordList
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyRecordPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-101 体重の一覧（日付の新しい順に30件ずつ）
+      tags:
+      - 体重・目標
+  /api/body-records/trend:
+    get:
+      description: A-103 体重・体脂肪率の推移。range は 3m・1y（なければ 3m）
+      operationId: bodyRecordTrend
+      parameters:
+      - in: query
+        name: range
+        required: false
+        schema:
+          type: string
+          default: 3m
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyTrendResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-103 体重・体脂肪率の推移
+      tags:
+      - 体重・目標
+  /api/body-records/{date}:
+    delete:
+      description: A-102 その日の記録を消す
+      operationId: bodyRecordDelete
+      parameters:
+      - in: path
+        name: date
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-102 その日の記録を消す
+      tags:
+      - 体重・目標
+    put:
+      description: A-100 その日の体重を記録・上書きする。作ったら 201、上書きしたら 200
+      operationId: bodyRecordRecord
+      parameters:
+      - in: path
+        name: date
+        required: true
+        schema:
+          type: string
+          format: date
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BodyRecordRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyRecordResponse"
+          description: 上書きした
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyRecordResponse"
+          description: 作った
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-100 その日の体重を記録・上書きする
+      tags:
+      - 体重・目標
+  /api/client-errors:
+    post:
+      description: A-130 画面で起きたエラーの報告
+      operationId: clientErrorReport
+      parameters:
+      - in: header
+        name: User-Agent
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientErrorReport"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      security: []
+      summary: A-130 画面で起きたエラーの報告
+      tags:
+      - 通知・そのほか
+  /api/comments/{commentId}:
+    delete:
+      description: A-62 コメントの削除
+      operationId: commentDelete
+      parameters:
+      - in: path
+        name: commentId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-62 コメントの削除
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/comments/{commentId}/replies:
+    get:
+      description: A-65 返信の続き
+      operationId: commentReplies
+      parameters:
+      - in: path
+        name: commentId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentPageReplyResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-65 返信の続き
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/exercises:
+    get:
+      description: A-30 種目の検索
+      operationId: exerciseSearch
+      parameters:
+      - in: query
+        name: params
+        required: true
+        schema:
+          $ref: "#/components/schemas/ExerciseSearchParams"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExerciseResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-30 種目の検索
+      tags:
+      - 記録・種目・テンプレート
+    post:
+      description: A-32 自分専用の種目の追加
+      operationId: exerciseCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Create"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExerciseResponse"
+          description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-32 自分専用の種目の追加
+      tags:
+      - 記録・種目・テンプレート
+  /api/exercises/recent:
+    get:
+      description: A-31 最近使った種目
+      operationId: exerciseRecent
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExerciseResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-31 最近使った種目
+      tags:
+      - 記録・種目・テンプレート
+  /api/exercises/{exerciseId}:
+    delete:
+      description: A-34 自分専用の種目の削除
+      operationId: exerciseDelete
+      parameters:
+      - in: path
+        name: exerciseId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-34 自分専用の種目の削除
+      tags:
+      - 記録・種目・テンプレート
+    put:
+      description: A-33 自分専用の種目の名前・部位の変更
+      operationId: exerciseUpdate
+      parameters:
+      - in: path
+        name: exerciseId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Update"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExerciseResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-33 自分専用の種目の名前・部位の変更
+      tags:
+      - 記録・種目・テンプレート
+  /api/follow-requests:
+    get:
+      description: A-74 自分へのリクエスト一覧
+      operationId: followRequestList
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-74 自分へのリクエスト一覧
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/follow-requests/{username}:
+    delete:
+      description: A-76 拒否
+      operationId: followRequestReject
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-76 拒否
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/follow-requests/{username}/approve:
+    post:
+      description: A-75 承認
+      operationId: followRequestApprove
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-75 承認
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/goals:
+    get:
+      description: A-110 自分の目標の一覧。status は active（進行中。初期値）・achieved（達成済み）。それ以外は 400
+      operationId: goalList
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: active
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GoalResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-110 自分の目標の一覧
+      tags:
+      - 体重・目標
+    post:
+      description: A-111 目標の作成
+      operationId: goalCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalResponse"
+          description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-111 目標の作成
+      tags:
+      - 体重・目標
+  /api/goals/{goalId}:
+    delete:
+      description: A-114 目標の削除
+      operationId: goalDelete
+      parameters:
+      - in: path
+        name: goalId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-114 目標の削除
+      tags:
+      - 体重・目標
+    get:
+      description: A-112 目標1件（編集の画面用）
+      operationId: goalGet
+      parameters:
+      - in: path
+        name: goalId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-112 目標1件（編集の画面用）
+      tags:
+      - 体重・目標
+    put:
+      description: A-113 目標の編集
+      operationId: goalUpdate
+      parameters:
+      - in: path
+        name: goalId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-113 目標の編集
+      tags:
+      - 体重・目標
+  /api/goals/{goalId}/achievements:
+    get:
+      description: A-115 くり返しの目標の達成の履歴（達成した期間の新しい順と、期間の数）
+      operationId: goalAchievements
+      parameters:
+      - in: path
+        name: goalId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AchievementsResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-115 くり返しの目標の達成の履歴（達成した期間の新しい順と、期間の数）
+      tags:
+      - 体重・目標
+  /api/goals/{goalId}/cheers:
+    delete:
+      description: A-117 応援を取り消す
+      operationId: goalCheerUncheer
+      parameters:
+      - in: path
+        name: goalId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheerState"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-117 応援を取り消す
+      tags:
+      - 体重・目標
+    post:
+      description: A-116 応援する
+      operationId: goalCheerCheer
+      parameters:
+      - in: path
+        name: goalId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheerState"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-116 応援する
+      tags:
+      - 体重・目標
+  /api/hashtags/mine:
+    get:
+      description: A-55 自分がよく使うハッシュタグ（# なしの名前）
+      operationId: searchMostUsedHashtags
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-55 自分がよく使うハッシュタグ（# なしの名前）
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/notifications:
+    get:
+      description: A-120 通知一覧
+      operationId: notificationList
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-120 通知一覧
+      tags:
+      - 通知・そのほか
+  /api/notifications/read:
+    post:
+      description: A-122 既読にする
+      operationId: notificationRead
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-122 既読にする
+      tags:
+      - 通知・そのほか
+  /api/notifications/unread-count:
+    get:
+      description: A-121 未読の数
+      operationId: notificationUnreadCount
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-121 未読の数
+      tags:
+      - 通知・そのほか
+  /api/stats/calendar:
+    get:
+      description: A-92 カレンダー（記録がある日）。month は YYYY-MM。なければ今月
+      operationId: statsCalendar
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-92 カレンダー（記録がある日）
+      tags:
+      - 集計
+  /api/stats/calendar/workouts:
+    get:
+      description: A-93 その日の自分の記録（投稿日時の順にすべて。ページングしない）。date は YYYY-MM-DD。なければ今日
+      operationId: statsDayWorkouts
+      parameters:
+      - in: query
+        name: date
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkoutCardResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-93 その日の自分の記録（投稿日時の順にすべて。ページングしない）
+      tags:
+      - 集計
+  /api/stats/exercises:
+    get:
+      description: A-95 自分が1回以上記録した種目（部位の順。最後に記録した日つき）
+      operationId: trendExercises
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UsedExerciseResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-95 自分が1回以上記録した種目（部位の順。最後に記録した日つき）
+      tags:
+      - 集計
+  /api/stats/exercises/{exerciseId}:
+    get:
+      description: A-96 種目ごとの推移と自己ベスト。range は 3m・1y・all（なければ 3m。それ以外は 400）
+      operationId: trendTrend
+      parameters:
+      - in: path
+        name: exerciseId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: range
+        required: false
+        schema:
+          type: string
+          default: 3m
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-96 種目ごとの推移と自己ベスト
+      tags:
+      - 集計
+  /api/stats/monthly:
+    get:
+      description: A-91 月間の集計。month は YYYY-MM。なければ今月
+      operationId: statsMonthly
+      parameters:
+      - in: query
+        name: month
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-91 月間の集計
+      tags:
+      - 集計
+  /api/stats/running:
+    get:
+      description: A-94 ランニングの集計。period は week・month・year（必須。それ以外は 400）。date は期間の中のどの日でもよい。なければ今日を含む期間
+      operationId: statsRunning
+      parameters:
+      - in: query
+        name: period
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: date
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunningResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-94 ランニングの集計
+      tags:
+      - 集計
+  /api/stats/this-week:
+    get:
+      description: A-97 今週のひとこと（ホーム）。今週（日本時間の月〜日）の日数と、毎週の頻度の目標の達成率
+      operationId: statsThisWeek
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThisWeekResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-97 今週のひとこと（ホーム）
+      tags:
+      - 集計
+  /api/stats/weekly:
+    get:
+      description: A-90 週間の集計。date は週の中のどの日でもよい（YYYY-MM-DD）。なければ今週
+      operationId: statsWeekly
+      parameters:
+      - in: query
+        name: date
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-90 週間の集計
+      tags:
+      - 集計
+  /api/templates:
+    get:
+      description: A-40 一覧
+      operationId: templateList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SummaryResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-40 一覧
+      tags:
+      - 記録・種目・テンプレート
+    post:
+      description: A-42 作成
+      operationId: templateCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateInput"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateResponse"
+          description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-42 作成
+      tags:
+      - 記録・種目・テンプレート
+  /api/templates/{templateId}:
+    delete:
+      description: A-44 削除
+      operationId: templateDelete
+      parameters:
+      - in: path
+        name: templateId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-44 削除
+      tags:
+      - 記録・種目・テンプレート
+    get:
+      description: A-41 1件
+      operationId: templateRead
+      parameters:
+      - in: path
+        name: templateId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-41 1件
+      tags:
+      - 記録・種目・テンプレート
+    put:
+      description: A-43 変更
+      operationId: templateUpdate
+      parameters:
+      - in: path
+        name: templateId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateInput"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-43 変更
+      tags:
+      - 記録・種目・テンプレート
+  /api/timeline:
+    get:
+      description: A-50 フォロー中タイムライン
+      operationId: timelineFollowing
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutCardPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-50 フォロー中タイムライン
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/timeline/all:
+    get:
+      description: A-51 全体タイムライン
+      operationId: timelineAll
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutCardPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-51 全体タイムライン
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/timeline/all/new-count:
+    get:
+      description: A-53 全体タイムラインの新しい投稿の件数
+      operationId: timelineAllNewCount
+      parameters:
+      - in: query
+        name: since
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewCountResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-53 全体タイムラインの新しい投稿の件数
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/timeline/new-count:
+    get:
+      description: A-52 フォロー中タイムラインの新しい投稿の件数。since は画面が最後に取った1ページ目の一番新しい記録の ID
+      operationId: timelineFollowingNewCount
+      parameters:
+      - in: query
+        name: since
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewCountResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-52 フォロー中タイムラインの新しい投稿の件数
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/users/me:
+    put:
+      description: |-
+        A-82 プロフィールの編集。アイコンを一緒に送るので multipart/form-data で受け取り、表示名・自己紹介の JSON は `data` のパート、アイコンは
+         `icon` のパート（送ったときだけ差し替える）に入れる。A-80 と同じ形で、更新後のプロフィールを返す
+      operationId: userUpdate
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/ProfileInput"
+                icon:
+                  type: string
+                  format: binary
+              required:
+              - data
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-82 プロフィールの編集
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/users/search:
+    get:
+      description: A-83 ユーザー検索。q が空なら最近参加したユーザー。行の形はフォロー一覧と同じ
+      operationId: userSearchSearch
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-83 ユーザー検索
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/users/{username}:
+    get:
+      description: A-80 プロフィール
+      operationId: userProfile
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-80 プロフィール
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/users/{username}/follow:
+    delete:
+      description: A-71 フォロー解除・リクエストの取り消し
+      operationId: followUnfollow
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStatusResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-71 フォロー解除・リクエストの取り消し
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+    post:
+      description: A-70 フォロー（鍵アカウントならリクエスト）
+      operationId: followFollow
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStatusResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-70 フォロー（鍵アカウントならリクエスト）
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/users/{username}/followers:
+    get:
+      description: A-73 フォロワー一覧
+      operationId: followFollowers
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-73 フォロワー一覧
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/users/{username}/following:
+    get:
+      description: A-72 フォロー中一覧
+      operationId: followFollowing
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-72 フォロー中一覧
+      tags:
+      - フォロー・プロフィール・ユーザー検索
+  /api/users/{username}/goals:
+    get:
+      description: A-84 そのユーザーの公開した目標（見てよい目標。達成済み以外を先に）
+      operationId: goalCheerPublicGoals
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicGoalResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-84 そのユーザーの公開した目標（見てよい目標。達成済み以外を先に）
+      tags:
+      - 体重・目標
+  /api/users/{username}/workouts:
+    get:
+      description: A-81 そのユーザーの記録一覧（実施日の新しい順）
+      operationId: timelineUserWorkouts
+      parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutCardPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-81 そのユーザーの記録一覧（実施日の新しい順）
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/workouts:
+    post:
+      description: |-
+        A-20 記録の作成。画像を一緒に送るので multipart/form-data で受け取り、記録の JSON は `data` のパート、画像は `images`
+         のパート（0〜4個。選んだ順）に入れる
+      operationId: workoutCreate
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/WorkoutInput"
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutResponse"
+          description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-20 記録の作成
+      tags:
+      - 記録・種目・テンプレート
+  /api/workouts/search:
+    get:
+      description: A-54 投稿の検索。結果はタイムラインと同じ形（投稿カード）
+      operationId: searchSearch
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: tag
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: exerciseId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutCardPage"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-54 投稿の検索
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/workouts/{workoutId}:
+    delete:
+      description: A-23 記録の削除
+      operationId: workoutDelete
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-23 記録の削除
+      tags:
+      - 記録・種目・テンプレート
+    get:
+      description: A-21 記録の詳細
+      operationId: workoutDetail
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-21 記録の詳細
+      tags:
+      - 記録・種目・テンプレート
+    put:
+      description: A-22 記録の編集。作成と同じ形（multipart）。`data` に残す画像（`keepImageIds`）、`images`
+        に新しい画像を入れる
+      operationId: workoutUpdate
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/WorkoutInput"
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-22 記録の編集
+      tags:
+      - 記録・種目・テンプレート
+  /api/workouts/{workoutId}/calories:
+    get:
+      description: A-24 記録の消費カロリーの目安。本人の記録だけ（他人の記録は公開でも 404）
+      operationId: calorieCalories
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaloriesResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-24 記録の消費カロリーの目安
+      tags:
+      - 集計
+  /api/workouts/{workoutId}/comments:
+    get:
+      description: A-60 コメント一覧
+      operationId: commentList
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentPageCommentResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-60 コメント一覧
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+    post:
+      description: A-61 コメント・返信の投稿
+      operationId: commentPost
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostedResponse"
+          description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-61 コメント・返信の投稿
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+  /api/workouts/{workoutId}/likes:
+    delete:
+      description: A-64 取り消す
+      operationId: likeUnlike
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-64 取り消す
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+    post:
+      description: A-63 付ける
+      operationId: likeLike
+      parameters:
+      - in: path
+        name: workoutId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeResponse"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "アクセストークンがない・無効・期限切れ（code: UNAUTHENTICATED）。A-04 で再発行して1回だけ\
+            やり直す"
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: エラー。種類はステータスや文言ではなく code で見分ける（docs/api.md「エラー」）
+      summary: A-63 付ける
+      tags:
+      - タイムライン・検索・コメント・ナイストレーニング
+components:
+  schemas:
+    AccountDeletionRequest:
+      type: object
+      description: A-12 のリクエスト（DELETE に本文を付ける）。
+      properties:
+        password:
+          type: string
+          description: 今のパスワード
+          minLength: 1
+      required:
+      - password
+    AchievementsResponse:
+      type: object
+      description: A-115 の応答
+      properties:
+        achievements:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoalAchievement"
+        totalPeriods:
+          type: integer
+          format: int32
+    Actor:
+      type: object
+      description: 操作した人（docs/api.md「UserSummary」）
+      properties:
+        displayName:
+          type: string
+        iconUrl:
+          type: string
+        isPrivate:
+          type: boolean
+        username:
+          type: string
+    ApiError:
+      type: object
+      description: エラーのレスポンスの形（docs/api.md「エラー」）。
+      properties:
+        code:
+          type: string
+          description: |-
+            エラーの種類。画面側はステータスや文言ではなく、これで見分ける
+
+            | code | ステータス | 標準の文言 |
+            |---|---|---|
+            | `VALIDATION_FAILED` | 400 | 入力内容に誤りがあります |
+            | `MALFORMED_REQUEST` | 400 | リクエストの形式が正しくありません |
+            | `INCORRECT_PASSWORD` | 400 | パスワードが正しくありません |
+            | `INVALID_TOKEN` | 400 | このリンクは使えません |
+            | `CANNOT_FOLLOW_SELF` | 400 | 自分自身はフォローできません |
+            | `CANNOT_CHEER_OWN_GOAL` | 400 | 自分の目標は応援できません |
+            | `BODY_RECORD_REQUIRED` | 400 | 先に体重を記録してください |
+            | `UNAUTHENTICATED` | 401 | ログインが必要です |
+            | `INVALID_CREDENTIALS` | 401 | メールアドレスまたはパスワードが正しくありません |
+            | `SESSION_EXPIRED` | 401 | ログインの有効期限が切れました。もう一度ログインしてください |
+            | `FORBIDDEN` | 403 | この操作は実行できません |
+            | `PRIVATE_ACCOUNT` | 403 | このアカウントは、承認されたフォロワーだけが見られます |
+            | `RESOURCE_NOT_FOUND` | 404 | 指定された URL は存在しません |
+            | `METHOD_NOT_ALLOWED` | 405 | この URL では、この操作はできません |
+            | `WORKOUT_NOT_FOUND` | 404 | 記録が見つかりません |
+            | `COMMENT_NOT_FOUND` | 404 | コメントが見つかりません |
+            | `EXERCISE_NOT_FOUND` | 404 | 種目が見つかりません |
+            | `USER_NOT_FOUND` | 404 | ユーザーが見つかりません |
+            | `BODY_RECORD_NOT_FOUND` | 404 | 体重の記録が見つかりません |
+            | `FOLLOW_REQUEST_NOT_FOUND` | 404 | フォローのリクエストが見つかりません |
+            | `TEMPLATE_NOT_FOUND` | 404 | テンプレートが見つかりません |
+            | `GOAL_NOT_FOUND` | 404 | 目標が見つかりません |
+            | `ALREADY_REGISTERED` | 409 | すでに登録されています |
+            | `ALREADY_VERIFIED` | 409 | メールアドレスの確認はすでに済んでいます |
+            | `EXERCISE_NAME_TAKEN` | 409 | 同じ名前の種目があります |
+            | `EXERCISE_LIMIT_EXCEEDED` | 409 | 自分専用の種目は100件まで追加できます |
+            | `EXERCISE_IN_USE` | 409 | 記録・目標で使っている種目は削除できません |
+            | `GOAL_LIMIT_EXCEEDED` | 409 | 進行中の目標は10件までです |
+            | `TEMPLATE_LIMIT_EXCEEDED` | 409 | テンプレートは20件までです |
+            | `PAYLOAD_TOO_LARGE` | 413 | 送信するデータが大きすぎます |
+            | `UNSUPPORTED_MEDIA_TYPE` | 415 | リクエストの形式（Content-Type）に対応していません |
+            | `TOO_MANY_LOGIN_ATTEMPTS` | 429 | ログインの失敗が続いたため、しばらくログインできません。15分ほど待ってからもう一度お試しください |
+            | `TOO_MANY_EMAILS` | 429 | メールの送信が続いたため、しばらく送れません。1時間ほど待ってからもう一度お試しください |
+            | `INTERNAL_ERROR` | 500 | サーバーでエラーが発生しました。時間をおいてもう一度お試しください |
+            | `IMAGE_UPLOAD_FAILED` | 500 | 画像を保存できませんでした。時間をおいてもう一度お試しください |
+            | `SERVICE_UNAVAILABLE` | 503 | ただいまサービスを利用できません。時間をおいてもう一度お試しください |
+            | `SERVER_BUSY` | 503 | ただいま混み合っています。少し待ってからもう一度お試しください |
+          enum:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - INCORRECT_PASSWORD
+          - INVALID_TOKEN
+          - CANNOT_FOLLOW_SELF
+          - CANNOT_CHEER_OWN_GOAL
+          - BODY_RECORD_REQUIRED
+          - UNAUTHENTICATED
+          - INVALID_CREDENTIALS
+          - SESSION_EXPIRED
+          - FORBIDDEN
+          - PRIVATE_ACCOUNT
+          - RESOURCE_NOT_FOUND
+          - METHOD_NOT_ALLOWED
+          - WORKOUT_NOT_FOUND
+          - COMMENT_NOT_FOUND
+          - EXERCISE_NOT_FOUND
+          - USER_NOT_FOUND
+          - BODY_RECORD_NOT_FOUND
+          - FOLLOW_REQUEST_NOT_FOUND
+          - TEMPLATE_NOT_FOUND
+          - GOAL_NOT_FOUND
+          - ALREADY_REGISTERED
+          - ALREADY_VERIFIED
+          - EXERCISE_NAME_TAKEN
+          - EXERCISE_LIMIT_EXCEEDED
+          - EXERCISE_IN_USE
+          - GOAL_LIMIT_EXCEEDED
+          - TEMPLATE_LIMIT_EXCEEDED
+          - PAYLOAD_TOO_LARGE
+          - UNSUPPORTED_MEDIA_TYPE
+          - TOO_MANY_LOGIN_ATTEMPTS
+          - TOO_MANY_EMAILS
+          - INTERNAL_ERROR
+          - IMAGE_UPLOAD_FAILED
+          - SERVICE_UNAVAILABLE
+          - SERVER_BUSY
+        errors:
+          type: array
+          description: 項目ごとの入力エラー。なければ空
+          items:
+            $ref: "#/components/schemas/FieldError"
+        message:
+          type: string
+          description: 利用者にそのまま見せてよい文言
+        status:
+          type: integer
+          format: int32
+          description: HTTP ステータスと同じ値
+    AuthResponse:
+      type: object
+      description: 新規登録・ログインのレスポンス（A-01・A-02）。
+      properties:
+        accessToken:
+          type: string
+          description: "アクセストークン（JWT、15分）。`Authorization: Bearer` で送る"
+        user:
+          $ref: "#/components/schemas/MeResponse"
+          description: ログインしたユーザー
+    Author:
+      type: object
+      description: 投稿者
+      properties:
+        displayName:
+          type: string
+        iconUrl:
+          type: string
+        isPrivate:
+          type: boolean
+        username:
+          type: string
+    BestE1rmResponse:
+      type: object
+      description: 全期間の推定 1RM の最高
+      properties:
+        e1rmKg:
+          type: number
+        performedOn:
+          type: string
+          format: date
+        workoutId:
+          type: integer
+          format: int64
+    BodyPartCount:
+      type: object
+      description: 部位別のセット数。
+      properties:
+        bodyPart:
+          type: string
+          description: 部位（chest など）
+        setCount:
+          type: integer
+          format: int32
+          description: セットの数
+    BodyRecordPage:
+      type: object
+      description: A-101 の応答。
+      properties:
+        hasNext:
+          type: boolean
+          description: 続きがあるか
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BodyRecordResponse"
+        nextCursor:
+          type: string
+          description: 続きのカーソル。続きがなければ null
+    BodyRecordRequest:
+      type: object
+      description: A-100 のリクエスト
+      properties:
+        bodyFatPct:
+          type: number
+        weight:
+          type: number
+        weightUnit:
+          type: string
+    BodyRecordResponse:
+      type: object
+      description: 体重の記録（A-100・A-101 の要素）
+      properties:
+        bodyFatPct:
+          type: number
+        recordedOn:
+          type: string
+          format: date
+        weightKg:
+          type: number
+    BodyTrendResponse:
+      type: object
+      description: A-103 の応答
+      properties:
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+    BodyWeight:
+      type: object
+      description: 体重の目標の開始時の体重と今の体重
+      properties:
+        currentKg:
+          type: number
+        startKg:
+          type: number
+        startRecordedOn:
+          type: string
+          format: date
+    CalendarResponse:
+      type: object
+      description: A-92 の応答。
+      properties:
+        dates:
+          type: array
+          description: 記録がある日
+          items:
+            type: string
+            format: date
+        month:
+          type: string
+          description: 表示する月（YYYY-MM）
+    CaloriesResponse:
+      type: object
+      description: A-24 の応答。体重の値そのものは返さない（記録した日だけ）。
+      properties:
+        aerobicKcal:
+          type: integer
+          format: int32
+          description: 有酸素の部分
+        bodyWeightRecordedOn:
+          type: string
+          format: date
+          description: 使った体重を記録した日
+        status:
+          type: string
+          description: '`ok`（計算できた）か `no_body_record`（実施日以前の体重の記録がない。数値の項目は null）'
+        strengthIncluded:
+          type: boolean
+          description: 筋トレの部分を計算したか（トレーニング時間がない・筋トレの種目がない記録は false）
+        strengthKcal:
+          type: integer
+          format: int32
+          description: 筋トレの部分
+        totalKcal:
+          type: integer
+          format: int32
+          description: 合計（kcal）
+    CheerState:
+      type: object
+      description: 操作のあとの、応援の数と自分が応援したか。
+      properties:
+        cheerCount:
+          type: integer
+          format: int32
+          description: 数
+        cheeredByMe:
+          type: boolean
+          description: 自分が応援したか
+    ClientErrorReport:
+      type: object
+      description: |-
+        画面で起きたエラーの報告（A-130）。ログを大きくしすぎないよう、それぞれ長さの上限を決める（画面側で上限まで切ってから送る）。
+
+        長さは、画面が JavaScript の `slice` で切るのに合わせて、UTF-16 の数（`@Size`）で数える
+      properties:
+        kind:
+          type: string
+          description: どこで拾ったか。render：画面の表示中（React）、error：捕まえ損ねた例外、unhandledrejection：捕まえ損ねた
+            Promise の失敗
+          pattern: render|error|unhandledrejection
+        message:
+          type: string
+          description: エラーの文言
+          maxLength: 1000
+          minLength: 0
+        path:
+          type: string
+          description: エラーが起きた画面のパス（URL の検索条件は含めない）
+          maxLength: 200
+          minLength: 0
+          pattern: /.*
+        stack:
+          type: string
+          description: スタックトレース（ないこともある）
+          maxLength: 8000
+          minLength: 0
+      required:
+      - kind
+      - message
+      - path
+    CommentPageCommentResponse:
+      type: object
+      description: 一覧の1ページ（docs/api.md「ページング」）。
+      properties:
+        hasNext:
+          type: boolean
+          description: 続きがあるか
+        items:
+          type: array
+          description: 一覧
+          items:
+            $ref: "#/components/schemas/CommentResponse"
+        nextCursor:
+          type: string
+          description: 続きのカーソル。続きがなければ null
+    CommentPageReplyResponse:
+      type: object
+      description: 一覧の1ページ（docs/api.md「ページング」）。
+      properties:
+        hasNext:
+          type: boolean
+          description: 続きがあるか
+        items:
+          type: array
+          description: 一覧
+          items:
+            $ref: "#/components/schemas/ReplyResponse"
+        nextCursor:
+          type: string
+          description: 続きのカーソル。続きがなければ null
+    CommentRequest:
+      type: object
+      description: コメント・返信の投稿のリクエスト。
+      properties:
+        body:
+          type: string
+          description: 本文
+        replyToCommentId:
+          type: integer
+          format: int64
+          description: 返信するコメント・返信。コメントなら null
+    CommentResponse:
+      allOf:
+      - $ref: "#/components/schemas/Item"
+      - type: object
+        properties:
+          author:
+            $ref: "#/components/schemas/User"
+            description: 書いた人
+          body:
+            type: string
+            description: 本文
+          createdAt:
+            type: string
+            format: date-time
+            description: 書いた日時（日本時間）
+          deletable:
+            type: boolean
+            description: 自分が書いたか、自分の投稿へのコメントか（「削除」を出すか）
+          id:
+            type: integer
+            format: int64
+            description: コメント
+          replies:
+            type: array
+            description: 返信（古い順に3件まで）
+            items:
+              $ref: "#/components/schemas/ReplyResponse"
+          repliesNextCursor:
+            type: string
+            description: 4件目からを A-65 で取るカーソル。3件以下なら null
+          replyCount:
+            type: integer
+            format: int32
+            description: 返信の総数
+      description: 返信でないコメント。
+    CountResponse:
+      type: object
+      description: 削除の結果。
+      properties:
+        commentCount:
+          type: integer
+          format: int32
+          description: 削除後のコメント数（返信を含む）
+    Create:
+      type: object
+      description: A-32 自分専用の種目の追加。
+      properties:
+        bodyPart:
+          type: string
+          description: 部位
+          pattern: chest|back|legs|shoulders|arms|abs|full_body|cardio
+        name:
+          type: string
+          description: 名前（前後の空白を除いて1〜30文字）
+          maxLength: 30
+          minLength: 1
+        recordType:
+          type: string
+          description: 記録方式（あとから変えられない）
+          pattern: weight_reps|reps|time_distance
+      required:
+      - bodyPart
+      - name
+      - recordType
+    Daily:
+      type: object
+      description: 週間の曜日ごとの値。
+      properties:
+        date:
+          type: string
+          format: date
+          description: 日付
+        durationSec:
+          type: integer
+          format: int32
+          description: 運動時間（秒）
+        volumeKg:
+          type: number
+          description: 総挙上量（kg）
+    EmailChangeRequest:
+      type: object
+      description: A-10 のリクエスト。新しいアドレスの形は、前後の空白を除いてから Service で確かめる。
+      properties:
+        newEmail:
+          type: string
+          description: 新しいメールアドレス
+        password:
+          type: string
+          description: 今のパスワード
+          minLength: 1
+      required:
+      - password
+    ExerciseInput:
+      type: object
+      description: 記録の種目。
+      properties:
+        exerciseId:
+          type: integer
+          format: int64
+          description: 種目
+        sets:
+          type: array
+          description: セット（入力した単位のまま）
+          items:
+            $ref: "#/components/schemas/SetInput"
+    ExerciseRef:
+      type: object
+      description: 対象の種目
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    ExerciseResponse:
+      type: object
+      description: 種目（docs/api.md A-30 の各要素）
+      properties:
+        bodyPart:
+          type: string
+        custom:
+          type: boolean
+          description: 自分専用の種目か
+        id:
+          type: integer
+          format: int64
+        isRunning:
+          type: boolean
+        name:
+          type: string
+        recordType:
+          type: string
+    ExerciseSearchParams:
+      type: object
+      description: 種目の検索の条件（A-30）。
+      properties:
+        bodyPart:
+          type: string
+          description: 部位。なければ絞らない
+          pattern: chest|back|legs|shoulders|arms|abs|full_body|cardio
+        q:
+          type: string
+          description: 名前の部分一致（30文字まで）。空白だけなら絞らない
+          maxLength: 30
+    ExerciseSummary:
+      type: object
+      description: 一覧の種目の要約（docs/api.md「WorkoutCard」の exerciseSummaries の1件）。使わない項目は
+        null。
+      properties:
+        distanceKm:
+          type: number
+          description: 時間・距離：距離（2セット以上なら合計）。距離がなければ null
+        durationSec:
+          type: integer
+          format: int32
+          description: 時間・距離：時間（2セット以上なら合計）
+        exerciseId:
+          type: integer
+          format: int64
+          description: 種目
+        name:
+          type: string
+          description: 種目の名前
+        paceSecPerKm:
+          type: integer
+          format: int32
+          description: 時間・距離：1セットで距離があるときだけ、1km あたりの秒数
+        personalBest:
+          type: boolean
+          description: 自己ベストを更新したか（段階 2 で作る。今は false）
+        recordType:
+          type: string
+          description: 記録方式
+        reps:
+          type: integer
+          format: int32
+          description: 重量 × 回数：weightKg と同じセットの回数。回数のみ：全セットが同じときの回数
+        setCount:
+          type: integer
+          format: int32
+          description: セットの数
+        totalReps:
+          type: integer
+          format: int32
+          description: 回数のみで、値が違うときの回数の合計
+        uniform:
+          type: boolean
+          description: 全セットが同じ値か（時間・距離の種目では null）
+        weightKg:
+          type: number
+          description: 重量 × 回数：全セットが同じならその値、違えば最大のセットの値
+    FieldError:
+      type: object
+      description: 項目ごとの入力エラー。
+      properties:
+        field:
+          type: string
+          description: "項目の場所（入れ子は `exercises[0].sets[2].weight` の形）"
+        message:
+          type: string
+          description: その欄の下に出す文言
+    FollowStatusResponse:
+      type: object
+      description: フォロー・解除の結果。
+      properties:
+        followStatus:
+          type: string
+          description: 自分から相手へのフォローの状態（none・requested・following）
+    FrequencyGoal:
+      type: object
+      description: 毎週の頻度の目標と、今週の達成率。
+      properties:
+        goalId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        rate:
+          type: integer
+          format: int32
+          description: 0〜100 の整数（切り捨て）
+        targetValue:
+          type: integer
+          format: int32
+          description: 目標の日数
+    GoalAchievement:
+      type: object
+      description: くり返しの目標の、ある期間の達成（A-115 の要素）。
+      properties:
+        achievedOn:
+          type: string
+          format: date
+          description: 達成した日
+        periodStart:
+          type: string
+          format: date
+          description: 達成した期間の初日（週なら月曜日、月なら1日）
+    GoalRequest:
+      type: object
+      description: A-111・A-113 のリクエスト
+      properties:
+        bodyPart:
+          type: string
+        deadline:
+          type: string
+          format: date
+        distanceUnit:
+          type: string
+        exerciseId:
+          type: integer
+          format: int64
+        goalType:
+          type: string
+        metric:
+          type: string
+        name:
+          type: string
+        period:
+          type: string
+        targetValue:
+          type: number
+        visibility:
+          type: string
+        weightUnit:
+          type: string
+    GoalResponse:
+      type: object
+      description: |-
+        自分の目標（docs/api.md「Goal」）。目標値は保存した単位（日数・kg・分・km）。
+
+        まだ作っていない項目は、決まった値を返す：`progress`・`history`・`bodyWeight` は null（段階 3 の 1-2
+         で計算する）
+      properties:
+        achievedOn:
+          type: string
+          format: date
+        bodyPart:
+          type: string
+        bodyWeight:
+          $ref: "#/components/schemas/BodyWeight"
+        cheerCount:
+          type: integer
+          format: int32
+          description: 応援の数
+        deadline:
+          type: string
+          format: date
+        exercise:
+          $ref: "#/components/schemas/ExerciseRef"
+          description: 対象の種目。なければ null
+        expired:
+          type: boolean
+          description: 期限切れか（期限を過ぎて未達成）
+        goalType:
+          type: string
+        history:
+          $ref: "#/components/schemas/History"
+        id:
+          type: integer
+          format: int64
+        metric:
+          type: string
+        name:
+          type: string
+        period:
+          type: string
+        progress:
+          $ref: "#/components/schemas/Progress"
+        startedOn:
+          type: string
+          format: date
+        targetValue:
+          type: number
+        visibility:
+          type: string
+    GoalTarget:
+      type: object
+      description: 対象の目標。画面は押したときに、達成済みなら目標一覧の「達成済み」のタブを開く
+      properties:
+        achieved:
+          type: boolean
+          description: 達成済みか（くり返しの目標は、週・月ごとに達成するので false）
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    History:
+      type: object
+      description: くり返しの目標の「これまで：達成 6週 / 8週」
+      properties:
+        achievedPeriods:
+          type: integer
+          format: int32
+        totalPeriods:
+          type: integer
+          format: int32
+    Image:
+      type: object
+      description: 画像
+      properties:
+        id:
+          type: integer
+          format: int64
+        sortOrder:
+          type: integer
+          format: int32
+        url:
+          type: string
+    Item: {}
+    LikeResponse:
+      type: object
+      description: 操作のあとの、ナイストレーニングの数と自分が付けたか。
+      properties:
+        likeCount:
+          type: integer
+          format: int32
+          description: 数
+        likedByMe:
+          type: boolean
+          description: 自分が付けたか
+    LoginRequest:
+      type: object
+      description: ログインのリクエスト（A-02）。形の決まり（文字数など）は確かめない（登録のときの決まりを知らせないため。合わなければ INVALID_CREDENTIALS）
+      properties:
+        email:
+          type: string
+          description: メールアドレス
+          minLength: 1
+        password:
+          type: string
+          description: パスワード
+          minLength: 1
+      required:
+      - email
+      - password
+    MeResponse:
+      type: object
+      description: ログイン中のユーザー（docs/api.md の Me。A-01〜A-03 の `user`）。
+      properties:
+        bio:
+          type: string
+          description: 自己紹介。なければ null
+        displayName:
+          type: string
+          description: 表示名
+        distanceUnit:
+          type: string
+          description: 距離の単位（km・mi）
+        email:
+          type: string
+          description: メールアドレス
+        emailVerified:
+          type: boolean
+          description: メールアドレスの確認が済んでいるか
+        iconUrl:
+          type: string
+          description: アイコンの署名付き URL。なければ null
+        isPrivate:
+          type: boolean
+          description: 鍵アカウントか
+        username:
+          type: string
+          description: ユーザー名
+        weightUnit:
+          type: string
+          description: 重さの単位（kg・lb）
+    MonthlyDistance:
+      type: object
+      description: 月ごとの走行距離。
+      properties:
+        distanceKm:
+          type: number
+          description: 走行距離（km）
+        month:
+          type: string
+          description: 月（YYYY-MM）
+    MonthlyResponse:
+      type: object
+      description: A-91 の応答
+      properties:
+        bodyParts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BodyPartCount"
+        from:
+          type: string
+          format: date
+        previous:
+          $ref: "#/components/schemas/Summary"
+        summary:
+          $ref: "#/components/schemas/Summary"
+        to:
+          type: string
+          format: date
+        weekly:
+          type: array
+          items:
+            $ref: "#/components/schemas/Weekly"
+    NewCountResponse:
+      type: object
+      description: 新しい投稿の件数。
+      properties:
+        count:
+          type: integer
+          format: int32
+          description: 件数（100件で数えるのをやめる）
+    NotificationPage:
+      type: object
+      description: 一覧の1ページ（docs/api.md「ページング」）。
+      properties:
+        hasNext:
+          type: boolean
+          description: 続きがあるか
+        items:
+          type: array
+          description: 通知
+          items:
+            $ref: "#/components/schemas/NotificationResponse"
+        nextCursor:
+          type: string
+          description: 続きのカーソル。続きがなければ null
+    NotificationResponse:
+      type: object
+      description: 通知（docs/api.md「Notification」）。文言（「〇〇さんがあなたの記録にコメントしました」）は画面が type
+        から作る。
+      properties:
+        actor:
+          $ref: "#/components/schemas/Actor"
+          description: 操作した人。目標の達成など、操作した人がいなければ null
+        comment:
+          $ref: "#/components/schemas/Target"
+          description: 対象のコメント
+        createdAt:
+          type: string
+          format: date-time
+          description: 作った日時（日本時間）
+        goal:
+          $ref: "#/components/schemas/GoalTarget"
+          description: 対象の目標（目標の達成・応援）。なければ null
+        id:
+          type: integer
+          format: int64
+          description: 通知
+        read:
+          type: boolean
+          description: 既読か
+        type:
+          type: string
+          description: 種類
+        workout:
+          $ref: "#/components/schemas/Target"
+          description: 対象の投稿。なければ null
+    PasswordChangeRequest:
+      type: object
+      description: A-11 のリクエスト。新しいパスワードの決まりは新規登録（A-01）と同じ。
+      properties:
+        currentPassword:
+          type: string
+          description: 今のパスワード
+          minLength: 1
+        newPassword:
+          type: string
+          description: 新しいパスワード（8〜72文字・72バイトまで）
+          maxLength: 72
+          minLength: 8
+      required:
+      - currentPassword
+      - newPassword
+    PasswordResetConfirmRequest:
+      type: object
+      description: |-
+        A-09 パスワードの再設定のリクエスト。新しいパスワードの決まりは新規登録（A-01）と同じ。
+
+        新しいパスワードが決まりに合わないときは、トークンを確かめる前に 400（VALIDATION_FAILED）にするので、トークンは使用済みにならない
+      properties:
+        newPassword:
+          type: string
+          description: 新しいパスワード（8〜72文字・72バイトまで）
+          maxLength: 72
+          minLength: 8
+        token:
+          type: string
+          description: メールのリンクの `?token=` の値
+      required:
+      - newPassword
+    PasswordResetRequest:
+      type: object
+      description: A-08 パスワードのリセットの申請のリクエスト。ログイン（A-02）と同じく、形の決まりは確かめない（形の違うアドレスは、登録されていないアドレスと同じ扱い）
+      properties:
+        email:
+          type: string
+          description: 登録したメールアドレス（前後の空白と大文字・小文字の違いは問わない）
+          minLength: 1
+      required:
+      - email
+    PersonalBestResponse:
+      type: object
+      description: 全期間の自己ベスト
+      properties:
+        performedOn:
+          type: string
+          format: date
+        weightKg:
+          type: number
+        workoutId:
+          type: integer
+          format: int64
+    Point:
+      type: object
+      description: A-96 の点
+      properties:
+        date:
+          type: string
+          format: date
+        maxE1rmKg:
+          type: number
+        maxReps:
+          type: integer
+          format: int32
+        maxWeightKg:
+          type: number
+        maxWeightReps:
+          type: integer
+          format: int32
+        paceSecPerKm:
+          type: integer
+          format: int32
+        totalDistanceKm:
+          type: number
+        totalDurationSec:
+          type: integer
+          format: int32
+        totalReps:
+          type: integer
+          format: int32
+        workoutId:
+          type: integer
+          format: int64
+    PostedResponse:
+      type: object
+      description: 投稿の結果。
+      properties:
+        comment:
+          description: 書いたコメント（返信なら返信の形）
+          oneOf:
+          - $ref: "#/components/schemas/CommentResponse"
+          - $ref: "#/components/schemas/ReplyResponse"
+        commentCount:
+          type: integer
+          format: int32
+          description: 投稿後のコメント数（返信を含む）
+    ProfileInput:
+      type: object
+      description: |-
+        プロフィールの編集の入力（A-82 の `data` のパート）。チェックは {@link com.okimoto.fitlog.user.calc.ProfileRules com.okimoto.fitlog.user.calc.ProfileRules}
+         で、アイコンの誤りと一緒に返す。
+      properties:
+        bio:
+          type: string
+          description: 自己紹介（160文字まで。空なら null にする）
+        displayName:
+          type: string
+          description: 表示名（1〜50文字）
+    ProfileResponse:
+      type: object
+      description: プロフィール（A-80）。
+      properties:
+        bio:
+          type: string
+          description: 自己紹介
+        canViewRecords:
+          type: boolean
+          description: 記録・公開した目標・フォロー一覧を見られるか
+        displayName:
+          type: string
+          description: 表示名
+        followStatus:
+          type: string
+          description: 自分から相手へのフォローの状態（none・requested・following）
+        followerCount:
+          type: integer
+          format: int32
+          description: フォロワーの数
+        followingCount:
+          type: integer
+          format: int32
+          description: フォロー中の数
+        iconUrl:
+          type: string
+          description: アイコンの署名付き URL。なければ null
+        isPrivate:
+          type: boolean
+          description: 鍵アカウントか
+        me:
+          type: boolean
+          description: 自分自身か
+        username:
+          type: string
+          description: ユーザー名
+    Progress:
+      type: object
+      description: 今の達成率。
+      properties:
+        current:
+          type: number
+          description: 今の値（日数・kg・分・km）。体重の記録がなくなった体重の目標は null
+        periodStart:
+          type: string
+          format: date
+          description: くり返しの目標の、今の週（月）の初日。それ以外は null
+        rate:
+          type: integer
+          format: int32
+          description: 0〜100 の整数
+    PublicGoalResponse:
+      type: object
+      description: 他人の公開した目標（docs/api.md「PublicGoal」）。もとになった記録の値（progress.current・history・bodyWeight）は入れない
+      properties:
+        achievedOn:
+          type: string
+          format: date
+        cheerCount:
+          type: integer
+          format: int32
+        cheeredByMe:
+          type: boolean
+          description: 見ている人が応援したか
+        deadline:
+          type: string
+          format: date
+        goalType:
+          type: string
+        id:
+          type: integer
+          format: int64
+        metric:
+          type: string
+        name:
+          type: string
+        period:
+          type: string
+        rate:
+          type: integer
+          format: int32
+          description: 0〜100 の整数
+        targetValue:
+          type: number
+    ReadRequest:
+      type: object
+      description: 既読にする通知（A-122）。
+      properties:
+        ids:
+          type: array
+          description: 画面に表示した通知の ID（50件まで）
+          items:
+            type: integer
+            format: int64
+          maxItems: 50
+          minItems: 0
+      required:
+      - ids
+    ReplyResponse:
+      allOf:
+      - $ref: "#/components/schemas/Item"
+      - type: object
+        properties:
+          author:
+            $ref: "#/components/schemas/User"
+            description: 書いた人
+          body:
+            type: string
+            description: 本文
+          createdAt:
+            type: string
+            format: date-time
+            description: 書いた日時（日本時間）
+          deletable:
+            type: boolean
+            description: 自分が書いたか、自分の投稿への返信か
+          id:
+            type: integer
+            format: int64
+            description: 返信
+          replyToUser:
+            $ref: "#/components/schemas/User"
+            description: 返信先の人。退会していれば null（画面は @xxx を出さない）
+      description: 返信。
+    Run:
+      type: object
+      description: 1回の走行（最速ペース・最長距離）。
+      properties:
+        distanceKm:
+          type: number
+          description: 距離（km）
+        durationSec:
+          type: integer
+          format: int32
+          description: 時間（秒）
+        paceSecPerKm:
+          type: integer
+          format: int32
+          description: ペース（秒/km）
+        performedOn:
+          type: string
+          format: date
+          description: 実施日
+        workoutId:
+          type: integer
+          format: int64
+          description: 記録（押すと詳細を開く）
+    RunningResponse:
+      type: object
+      description: A-94 の応答
+      properties:
+        bestPace:
+          $ref: "#/components/schemas/Run"
+        from:
+          type: string
+          format: date
+        longestRun:
+          $ref: "#/components/schemas/Run"
+        monthly:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyDistance"
+        previous:
+          $ref: "#/components/schemas/RunningSummary"
+        summary:
+          $ref: "#/components/schemas/RunningSummary"
+        to:
+          type: string
+          format: date
+    RunningSummary:
+      type: object
+      description: 期間のランニングの集計値。
+      properties:
+        avgPaceSecPerKm:
+          type: integer
+          format: int32
+          description: 平均ペース（秒/km）。距離のある記録がなければ null
+        distanceKm:
+          type: number
+          description: 走行距離（km）
+        durationSec:
+          type: integer
+          format: int32
+          description: 走行時間（秒）
+        runCount:
+          type: integer
+          format: int32
+          description: 回数
+    SetInput:
+      type: object
+      description: 入力されたセット（入力した単位のまま）。整数の項目も、小数が送られたことを見分けるため BigDecimal で受け取る。
+      properties:
+        distance:
+          type: number
+          description: 距離（km かマイル）
+        durationSec:
+          type: number
+          description: 時間（秒）
+        reps:
+          type: number
+          description: 回数
+        weight:
+          type: number
+          description: 重量（kg か lb）
+    SettingsRequest:
+      type: object
+      description: A-13 のリクエスト。送った項目だけを変える（null の項目は変えない）。
+      properties:
+        distanceUnit:
+          type: string
+          description: 距離の単位（km・mi）
+        isPrivate:
+          type: boolean
+          description: 鍵アカウントにするか
+        weightUnit:
+          type: string
+          description: 重さの単位（kg・lb）
+    SignupRequest:
+      type: object
+      description: 新規登録のリクエスト（A-01）。入力の決まりは docs/features.md「ユーザー情報の項目」、境界値は docs/test-plan.md
+        5.1。
+      properties:
+        displayName:
+          type: string
+          description: 表示名（1〜50文字）
+          maxLength: 50
+          minLength: 1
+        email:
+          type: string
+          format: email
+          description: メールアドレス（前後の空白を除き、小文字にそろえて保存する）
+          maxLength: 254
+          minLength: 0
+        password:
+          type: string
+          description: パスワード（8〜72文字・72バイトまで）
+          maxLength: 72
+          minLength: 8
+        username:
+          type: string
+          description: ユーザー名（半角英数字と _ で4〜15文字）
+          pattern: "^[A-Za-z0-9_]{4,15}$"
+      required:
+      - displayName
+      - email
+      - password
+      - username
+    Summary:
+      type: object
+      description: 期間の集計値（kg・km・秒）。
+      properties:
+        caloriesExcludedWorkoutCount:
+          type: integer
+          format: int32
+          description: 消費カロリーを計算できなかった記録の数
+        caloriesKcal:
+          type: integer
+          format: int32
+          description: 消費カロリーの合計。計算できた記録がなければ null
+        totalDistanceKm:
+          type: number
+          description: 距離
+        totalDurationSec:
+          type: integer
+          format: int32
+          description: 運動時間
+        totalVolumeKg:
+          type: number
+          description: 総挙上量
+        trainingDays:
+          type: integer
+          format: int32
+          description: トレーニング日数
+    SummaryResponse:
+      type: object
+      description: テンプレート一覧の1件（S-14）。
+      properties:
+        exerciseCount:
+          type: integer
+          format: int32
+          description: 種目の数（0 なら画面は「種目がありません」と出し、「使う」を押せなくする）
+        exerciseNames:
+          type: array
+          description: 種目の名前（並び順のとおり）
+          items:
+            type: string
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    Target:
+      type: object
+      description: 対象（投稿・コメント）。本文は先頭の30文字（超えたら「…」）
+      properties:
+        bodyExcerpt:
+          type: string
+        id:
+          type: integer
+          format: int64
+    TemplateExercise:
+      type: object
+      description: テンプレートの種目
+      properties:
+        bodyPart:
+          type: string
+        exerciseId:
+          type: integer
+          format: int64
+        isRunning:
+          type: boolean
+        name:
+          type: string
+        recordType:
+          type: string
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateSet"
+    TemplateInput:
+      type: object
+      description: テンプレートの作成・変更の入力（A-42・A-43）。種目とセットは記録（A-20）と同じ形で、入力した単位のまま。
+      properties:
+        distanceUnit:
+          type: string
+          description: 距離の単位（km・mi）
+        exercises:
+          type: array
+          description: 種目とセット
+          items:
+            $ref: "#/components/schemas/ExerciseInput"
+        name:
+          type: string
+          description: 名前（前後の空白を除いて1〜30文字）
+        weightUnit:
+          type: string
+          description: 重量の単位（kg・lb）
+    TemplateResponse:
+      type: object
+      description: テンプレート1件。セットの値は kg・km・秒（記録の詳細と同じ。自己ベストの印はない）
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateExercise"
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    TemplateSet:
+      type: object
+      description: セット（kg・km・秒）
+      properties:
+        distanceKm:
+          type: number
+        durationSec:
+          type: integer
+          format: int32
+        reps:
+          type: integer
+          format: int32
+        weightKg:
+          type: number
+    ThisWeekResponse:
+      type: object
+      description: A-97 の応答。
+      properties:
+        frequencyGoal:
+          $ref: "#/components/schemas/FrequencyGoal"
+          description: 毎週の頻度の目標のうち最初に作ったもの。なければ null
+        trainingDays:
+          type: integer
+          format: int32
+          description: 今週の、記録した日の数
+    TrendPoint:
+      type: object
+      description: A-103 の点
+      properties:
+        bodyFatPct:
+          type: number
+        date:
+          type: string
+          format: date
+        weightKg:
+          type: number
+    TrendResponse:
+      type: object
+      description: A-96 の応答
+      properties:
+        bestE1rm:
+          $ref: "#/components/schemas/BestE1rmResponse"
+        exercise:
+          $ref: "#/components/schemas/ExerciseResponse"
+        personalBest:
+          $ref: "#/components/schemas/PersonalBestResponse"
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/Point"
+    UnreadCountResponse:
+      type: object
+      description: 未読の数（A-121）。
+      properties:
+        followRequestCount:
+          type: integer
+          format: int32
+          description: 自分へのフォローのリクエストの数（数えるのをやめない）
+        unreadCount:
+          type: integer
+          format: int32
+          description: 未読の通知の数（100 で数えるのをやめる）
+    Update:
+      type: object
+      description: A-33 自分専用の種目の名前・部位の変更。記録方式は変えられないので受け取らない。
+      properties:
+        bodyPart:
+          type: string
+          description: 部位
+          pattern: chest|back|legs|shoulders|arms|abs|full_body|cardio
+        name:
+          type: string
+          description: 名前
+          maxLength: 30
+          minLength: 1
+      required:
+      - bodyPart
+      - name
+    UsedExerciseResponse:
+      type: object
+      description: A-95 の要素
+      properties:
+        exercise:
+          $ref: "#/components/schemas/ExerciseResponse"
+        lastPerformedOn:
+          type: string
+          format: date
+    User:
+      type: object
+      description: 書いた人・返信先の人（docs/api.md「UserSummary」）
+      properties:
+        displayName:
+          type: string
+        iconUrl:
+          type: string
+        isPrivate:
+          type: boolean
+        username:
+          type: string
+    UserListItem:
+      type: object
+      description: フォロー一覧の1人（UserSummary に、自己紹介・自分から見た状態・自分自身かを足したもの）。
+      properties:
+        bio:
+          type: string
+          description: 自己紹介
+        displayName:
+          type: string
+          description: 表示名
+        followStatus:
+          type: string
+          description: 自分からこの人へのフォローの状態（none・requested・following）
+        iconUrl:
+          type: string
+          description: アイコンの署名付き URL。なければ null
+        isPrivate:
+          type: boolean
+          description: 鍵アカウントか
+        me:
+          type: boolean
+          description: 自分自身か
+        username:
+          type: string
+          description: ユーザー名
+    UserListPage:
+      type: object
+      description: 一覧の1ページ（docs/api.md「ページング」）。
+      properties:
+        hasNext:
+          type: boolean
+          description: 続きがあるか
+        items:
+          type: array
+          description: 一覧の人
+          items:
+            $ref: "#/components/schemas/UserListItem"
+        nextCursor:
+          type: string
+          description: 続きのカーソル。続きがなければ null
+    VerifyEmailRequest:
+      type: object
+      description: A-06 のリクエスト。
+      properties:
+        token:
+          type: string
+          description: 確認用のリンクの `?token=` の値。ない・空のときは、不正なトークンとして 400（INVALID_TOKEN）にする
+    VerifyEmailResponse:
+      type: object
+      description: A-06 のレスポンス。
+      properties:
+        email:
+          type: string
+          description: 確認したメールアドレス（変更のときは新しいアドレス）
+        result:
+          type: string
+          description: '`verified`（メールアドレスの確認）か `email_changed`（メールアドレスの変更の確認）'
+    Weekly:
+      type: object
+      description: 月間の週ごとの値（その月の日だけを数える）。
+      properties:
+        distanceKm:
+          type: number
+          description: 距離（km）
+        durationSec:
+          type: integer
+          format: int32
+          description: 運動時間（秒）
+        trainingDays:
+          type: integer
+          format: int32
+          description: トレーニング日数
+        volumeKg:
+          type: number
+          description: 総挙上量（kg）
+        weekStart:
+          type: string
+          format: date
+          description: 週の初めの月曜（前の月の日のこともある）
+    WeeklyResponse:
+      type: object
+      description: A-90 の応答
+      properties:
+        bodyParts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BodyPartCount"
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/Daily"
+        from:
+          type: string
+          format: date
+        previous:
+          $ref: "#/components/schemas/Summary"
+        summary:
+          $ref: "#/components/schemas/Summary"
+        to:
+          type: string
+          format: date
+    WorkoutCardPage:
+      type: object
+      description: 記録の一覧の1ページ（docs/api.md「ページング」）。
+      properties:
+        hasNext:
+          type: boolean
+          description: 続きがあるか
+        items:
+          type: array
+          description: 一覧の記録
+          items:
+            $ref: "#/components/schemas/WorkoutCardResponse"
+        nextCursor:
+          type: string
+          description: 続きのカーソル。続きがなければ null
+    WorkoutCardResponse:
+      type: object
+      description: |-
+        記録の一覧の1件（docs/api.md「WorkoutCard」。A-50・A-51・A-81、のちに A-54・A-93）。投稿カードに出すものだけを返す。
+         他人にも返す形なので、項目を足すときは本人以外に出してよいかを考える。
+      properties:
+        author:
+          $ref: "#/components/schemas/Author"
+          description: 投稿者
+        body:
+          type: string
+          description: ひとこと
+        commentCount:
+          type: integer
+          format: int32
+          description: コメントの数（返信を含む）
+        createdAt:
+          type: string
+          format: date-time
+          description: 投稿日時（日本時間）
+        editedAt:
+          type: string
+          format: date-time
+          description: 編集した日時（日本時間）。未編集なら null
+        exerciseSummaries:
+          type: array
+          description: 先頭5種目の要約
+          items:
+            $ref: "#/components/schemas/ExerciseSummary"
+        id:
+          type: integer
+          format: int64
+          description: 記録
+        images:
+          type: array
+          description: 画像
+          items:
+            $ref: "#/components/schemas/Image"
+        likeCount:
+          type: integer
+          format: int32
+          description: ナイストレーニングの数
+        likedByMe:
+          type: boolean
+          description: 自分が付けたか
+        mine:
+          type: boolean
+          description: 自分の記録か
+        otherExerciseCount:
+          type: integer
+          format: int32
+          description: 6種目目からの種目の数（「ほか N 種目」）
+        performedOn:
+          type: string
+          format: date
+          description: 実施日
+        visibility:
+          type: string
+          description: 公開範囲
+    WorkoutExercise:
+      type: object
+      description: 記録の種目
+      properties:
+        bodyPart:
+          type: string
+        exerciseId:
+          type: integer
+          format: int64
+        isRunning:
+          type: boolean
+        name:
+          type: string
+        personalBest:
+          type: boolean
+        recordType:
+          type: string
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSet"
+    WorkoutInput:
+      type: object
+      description: |-
+        記録の作成・編集の入力（A-20・A-22 の `data` のパート）。
+
+        入力チェックは {@link WorkoutInputValidator WorkoutInputValidator} が、項目をまたいでまとめて行う（画面が全部の欄に赤字を出せるように。docs/test-plan.md
+         5.2）。そのため、ここには Bean Validation の注釈を付けず、どの項目も null を受け付ける
+      properties:
+        body:
+          type: string
+          description: ひとこと
+        distanceUnit:
+          type: string
+          description: 距離の単位（km・mi）
+        durationMin:
+          type: number
+          description: トレーニング時間（分）。小数を見分けるため BigDecimal
+        exercises:
+          type: array
+          description: 種目とセット（並び順のとおり）
+          items:
+            $ref: "#/components/schemas/ExerciseInput"
+        keepImageIds:
+          type: array
+          description: 編集（A-22）で残す画像の ID（並び順のとおり）。作成では使わない
+          items:
+            type: integer
+            format: int64
+        performedOn:
+          type: string
+          format: date
+          description: 実施日
+        visibility:
+          type: string
+          description: 公開範囲
+        weightUnit:
+          type: string
+          description: 重量の単位（kg・lb）
+    WorkoutResponse:
+      type: object
+      description: |-
+        記録の詳細（docs/api.md「Workout」）。他人にも返す形なので、項目を足すときは本人以外に出してよいかを考える（docs/test-plan.md 4.2
+         の許可リストのテストが落ちる）。
+      properties:
+        author:
+          $ref: "#/components/schemas/Author"
+          description: 投稿者
+        body:
+          type: string
+          description: ひとこと
+        commentCount:
+          type: integer
+          format: int32
+          description: コメントの数（返信を含む）
+        createdAt:
+          type: string
+          format: date-time
+          description: 投稿日時（日本時間）
+        durationMin:
+          type: integer
+          format: int32
+          description: トレーニング時間（分）。なければ null
+        editedAt:
+          type: string
+          format: date-time
+          description: 編集した日時（日本時間）。未編集なら null
+        exercises:
+          type: array
+          description: 種目とセット（並び順のとおり）
+          items:
+            $ref: "#/components/schemas/WorkoutExercise"
+        id:
+          type: integer
+          format: int64
+          description: 記録
+        images:
+          type: array
+          description: 画像
+          items:
+            $ref: "#/components/schemas/Image"
+        likeCount:
+          type: integer
+          format: int32
+          description: ナイストレーニングの数
+        likedByMe:
+          type: boolean
+          description: 自分が付けたか
+        mine:
+          type: boolean
+          description: 自分の記録か
+        performedOn:
+          type: string
+          format: date
+          description: 実施日
+        visibility:
+          type: string
+          description: 公開範囲
+    WorkoutSet:
+      type: object
+      description: セット（kg・km・秒）
+      properties:
+        distanceKm:
+          type: number
+        durationSec:
+          type: integer
+          format: int32
+        personalBest:
+          type: boolean
+        reps:
+          type: integer
+          format: int32
+        weightKg:
+          type: number
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: アクセストークン。期限が切れたら A-04 で再発行する
+      scheme: bearer
+      type: http

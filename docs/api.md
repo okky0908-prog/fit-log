@@ -4,14 +4,16 @@
 
 ## この文書と API 仕様書（OpenAPI）の分担
 
-前回の SNS アプリと同じく、実装したあとは、各 API のリクエスト・レスポンスの形（項目・型・必須か・null になりうるか）を、コードから自動で作る API 仕様書（`docs/openapi.yaml`）に任せる。同じことを2か所に手で書くと、片方だけ直し忘れてずれるため。
+前回の SNS アプリと同じく、各 API のリクエスト・レスポンスの形（項目・型・文字数の決まり・ステータス）は、コードから自動で作る API 仕様書（[openapi.yaml](./openapi.yaml)）に任せる。同じことを2か所に手で書くと、片方だけ直し忘れてずれるため。手元では、バックエンドを起動して Swagger UI（http://localhost:8080/swagger-ui/index.html）で見て、試せる。
 
-| 段階 | この文書（api.md） | openapi.yaml |
-|---|---|---|
-| 設計（今） | 共通のルール・エラー・API 一覧・**主なデータの形の案**・各 API の決まり | まだない |
-| 実装したあと | 共通のルール・エラー・API 一覧・各 API の決まり。データの形の節は、openapi.yaml への案内に置き換える | 各 API の形（springdoc-openapi がコントローラー・record から作る） |
+| この文書（api.md） | openapi.yaml |
+|---|---|
+| 共通のルール・エラー・API 一覧・主なデータの形の決まり（項目の意味・値の決め方・null になる場合）・各 API の決まり | 各 API の形（springdoc-openapi がコントローラー・record・Javadoc から作る。概要は Javadoc の最初の文、分類はこの文書の API 一覧の見出し） |
 
-- 仕様書の作り方・CI での確かめ方・フロントの型の自動生成（openapi-typescript）は、前回の SNS アプリと同じ（`OpenApiSpecTest` が openapi.yaml を書き出し、CI が差分を確かめる）
+- 仕様書は、バックエンドのテスト（`OpenApiSpecTest`）が書き出し、CI がコミットされたものと同じかを確かめる。API を変えたら、`./gradlew test` で書き出した openapi.yaml も一緒にコミットする
+- 本番では、仕様書と Swagger UI を既定で閉じる（API の一覧を外に見せない。環境変数 `SPRINGDOC_ENABLED` で切り替える）
+- 応答の項目が null になりうるかは、仕様書では示していない（画面の型を仕様書から作っていないため。openapi-typescript で画面の型を作ることは見送った。2026-12-06 に決めた）。null になる場合は、この文書のデータの形の決まりと各 API の決まりに書く
+- 仕様書の型の名前は、record の名前そのもの（入れ子でも外側の名前を付けない）。名前が重なると仕様書で片方が消えるので、API に出てくる型の名前が重ならないことを `OpenApiSpecTest` が確かめる
 - 実装するときにこの文書の形と違う形にした場合は、理由をこの文書の決まりの節に残す
 
 ## 共通のルール
@@ -255,63 +257,26 @@ S3 のバケットは公開しないので、画像（記録の画像・アイ�
 - ALB のヘルスチェック用に `GET /api/health`（認証不要。`{"status":"UP"}` を返す）を用意する（前回と同じ）。Spring Boot の actuator の health だけを公開し、DB などの中身の詳しいことは返さない。DB につながらなければ 503（`DOWN`）。メールのサーバーは確かめない（止まっていてもアプリは動けるため）
 - `/api/users/search` と `/api/users/me` が `/api/users/{username}` と同じ形なので、`search` というユーザー名は新規登録で使えない（前回と同じ。`me` は4文字未満なので、もともと使えない）
 
-## 主なデータの形（設計時点の案）
+## 主なデータの形の決まり
 
-実装したあとは openapi.yaml に任せ、この節は短くする。
+項目の名前と型は、[openapi.yaml](./openapi.yaml) の各見出しの型を見る。ここには、項目の意味・値の決め方・null になる場合など、仕様書に載らない決まりだけを書く。
 
 ### UserSummary（投稿者・コメントした人など）
 
-```json
-{ "username": "yamada", "displayName": "山田太郎", "iconUrl": "https://…", "isPrivate": false }
-```
+仕様書の型：`Author`（記録の投稿者）・`User`（コメントした人・返信先）・`Actor`（通知の操作した人）。項目は `username`・`displayName`・`iconUrl`・`isPrivate`
 
 - `iconUrl` は、アイコンがなければ `null`（画面は表示名の頭文字を出す）
 - `isPrivate` は鍵のアイコンを出すために使う
 
 ### Me（A-01〜A-04・A-13 の `user`）
 
-```json
-{
-  "username": "yamada", "displayName": "山田太郎", "iconUrl": null, "bio": "週4で筋トレしています",
-  "email": "yamada@example.com", "emailVerified": true, "isPrivate": false,
-  "weightUnit": "kg", "distanceUnit": "km"
-}
-```
+仕様書の型：`MeResponse`
 
 ### Workout（記録の詳細。A-20〜A-22）
 
-一覧の API（タイムライン・検索・プロフィール・カレンダー）は、この形ではなく [WorkoutCard](#workoutcard記録の一覧の1件a-50a-51a-54a-81a-93) を返す。
+仕様書の型：`WorkoutResponse`（種目は `WorkoutExercise`、セットは `WorkoutSet`）
 
-```json
-{
-  "id": 123,
-  "author": { "username": "yamada", "displayName": "山田太郎", "iconUrl": null, "isPrivate": false },
-  "performedOn": "2026-11-14",
-  "createdAt": "2026-11-14T19:30:00+09:00",
-  "editedAt": null,
-  "body": "今日は脚の日！ #脚トレ",
-  "durationMin": 75,
-  "visibility": "public",
-  "exercises": [
-    {
-      "exerciseId": 16, "name": "スクワット", "bodyPart": "legs", "recordType": "weight_reps", "isRunning": false,
-      "personalBest": true,
-      "sets": [
-        { "weightKg": 60.000, "reps": 10, "durationSec": null, "distanceKm": null, "personalBest": false },
-        { "weightKg": 100.000, "reps": 5, "durationSec": null, "distanceKm": null, "personalBest": true }
-      ]
-    },
-    {
-      "exerciseId": 48, "name": "ランニング", "bodyPart": "cardio", "recordType": "time_distance", "isRunning": true,
-      "personalBest": false,
-      "sets": [ { "weightKg": null, "reps": null, "durationSec": 1800, "distanceKm": 5.000, "personalBest": false } ]
-    }
-  ],
-  "images": [ { "id": 9, "url": "https://…", "sortOrder": 1 } ],
-  "likeCount": 12, "likedByMe": true, "commentCount": 3,
-  "mine": true
-}
-```
+一覧の API（タイムライン・検索・プロフィール・カレンダー）は、この形ではなく [WorkoutCard](#workoutcard記録の一覧の1件a-50a-51a-54a-81a-93) を返す。
 
 | 項目 | 内容 |
 |---|---|
@@ -326,30 +291,9 @@ S3 のバケットは公開しないので、画像（記録の画像・アイ�
 
 ### WorkoutCard（記録の一覧の1件。A-50・A-51・A-54・A-81・A-93）
 
-投稿カード（[画面仕様](./screens.md#投稿カード)）に出すものだけを返す。種目は最大20件・セットは種目ごとに最大20件なので、セットをすべて返すと、1ページ（20件）で最大 8,000 セットになる。カードに出すのは種目ごとの1行の要約（5種目まで）だけなので、一覧では要約だけを返し、応答の大きさを「5種目 × 20件」までに抑える。
+仕様書の型：`WorkoutCardResponse`（種目の要約は `ExerciseSummary`。一覧は `WorkoutCardPage`）
 
-```json
-{
-  "id": 123,
-  "author": { "username": "yamada", … },
-  "performedOn": "2026-11-14", "createdAt": "…", "editedAt": null,
-  "body": "今日は脚の日！ #脚トレ", "visibility": "public",
-  "exerciseSummaries": [
-    { "exerciseId": 1, "name": "ベンチプレス", "recordType": "weight_reps", "personalBest": true,
-      "setCount": 3, "uniform": true, "weightKg": 60.000, "reps": 10 },
-    { "exerciseId": 16, "name": "スクワット", "recordType": "weight_reps", "personalBest": false,
-      "setCount": 3, "uniform": false, "weightKg": 100.000, "reps": 5 },
-    { "exerciseId": 8, "name": "腕立て伏せ", "recordType": "reps", "personalBest": false,
-      "setCount": 3, "uniform": false, "totalReps": 55 },
-    { "exerciseId": 48, "name": "ランニング", "recordType": "time_distance", "personalBest": false,
-      "setCount": 1, "durationSec": 1800, "distanceKm": 5.000, "paceSecPerKm": 360 }
-  ],
-  "otherExerciseCount": 2,
-  "images": [ { "id": 9, "url": "https://…", "sortOrder": 1 } ],
-  "likeCount": 12, "likedByMe": true, "commentCount": 3,
-  "mine": true
-}
-```
+投稿カード（[画面仕様](./screens.md#投稿カード)）に出すものだけを返す。種目は最大20件・セットは種目ごとに最大20件なので、セットをすべて返すと、1ページ（20件）で最大 8,000 セットになる。カードに出すのは種目ごとの1行の要約（5種目まで）だけなので、一覧では要約だけを返し、応答の大きさを「5種目 × 20件」までに抑える。
 
 | 項目 | 内容 |
 |---|---|
@@ -374,18 +318,7 @@ S3 のバケットは公開しないので、画像（記録の画像・アイ�
 
 ### Comment（A-60・A-61・A-65）
 
-```json
-{
-  "id": 501, "author": { "username": "sato", … }, "body": "フォームきれいでした！",
-  "createdAt": "…", "deletable": false,
-  "replies": [
-    { "id": 502, "author": { "username": "yamada", … }, "replyToUser": { "username": "sato", … },
-      "body": "ありがとうございます！", "createdAt": "…", "deletable": true }
-  ],
-  "replyCount": 5,
-  "repliesNextCursor": "eyJj…"
-}
-```
+仕様書の型：`CommentResponse`（返信は `ReplyResponse`）
 
 - `deletable` は、自分が書いたコメントか、自分の投稿へのコメントか（「削除」を出すかどうか）
 - `replyToUser` は、返信先のユーザーが退会していれば `null`（画面は `@xxx` を出さない）
@@ -394,18 +327,7 @@ S3 のバケットは公開しないので、画像（記録の画像・アイ�
 
 ### Goal（自分の目標。A-110〜A-113）
 
-```json
-{
-  "id": 7, "goalType": "volume", "name": "月間ランニング 100km",
-  "period": "month", "metric": "distance", "targetValue": 100.000,
-  "exercise": { "id": 48, "name": "ランニング" }, "bodyPart": null,
-  "startedOn": "2026-11-01", "deadline": null, "achievedOn": null, "expired": false,
-  "visibility": "followers", "cheerCount": 3,
-  "progress": { "periodStart": "2026-11-01", "current": 35.200, "rate": 35 },
-  "history": { "achievedPeriods": 6, "totalPeriods": 8 },
-  "bodyWeight": null
-}
-```
+仕様書の型：`GoalResponse`
 
 | 項目 | 内容 |
 |---|---|
@@ -418,48 +340,26 @@ S3 のバケットは公開しないので、画像（記録の画像・アイ�
 
 ### PublicGoal（他人の公開した目標。A-84）
 
-```json
-{ "id": 7, "goalType": "volume", "name": "月間ランニング 100km", "period": "month", "metric": "distance",
-  "targetValue": 100.000, "deadline": null, "achievedOn": null, "rate": 35, "cheerCount": 3, "cheeredByMe": false }
-```
+仕様書の型：`PublicGoalResponse`
 
 - **`progress.current`（もとになった記録の値）・`history`・`bodyWeight` は入れない**（F-106 の決まり）。自分のプロフィールで見るときも同じ形（応援ボタンの代わりに数だけ出す）
 
 ### Template（テンプレート1件。A-41〜A-43）
 
-```json
-{
-  "id": 3, "name": "脚の日", "createdAt": "2026-11-30T09:00:00+09:00", "updatedAt": "2026-11-30T09:00:00+09:00",
-  "exercises": [
-    { "exerciseId": 16, "name": "スクワット", "bodyPart": "legs", "recordType": "weight_reps", "isRunning": false,
-      "sets": [ { "weightKg": 100.000, "reps": 5, "durationSec": null, "distanceKm": null } ] }
-  ]
-}
-```
+仕様書の型：`TemplateResponse`（種目は `TemplateExercise`、セットは `TemplateSet`）
 
 - セットの値は Workout と同じく kg・km・秒（自己ベストの印はない）。自分専用の種目を消して外れた種目は入らない
 - A-42 は 201、A-43 は 200 でこの形を返す
 
 ### TemplateSummary（テンプレート一覧の1件。A-40）
 
-```json
-{ "id": 3, "name": "脚の日", "updatedAt": "2026-11-30T09:00:00+09:00",
-  "exerciseNames": ["スクワット", "レッグプレス", "カーフレイズ"], "exerciseCount": 3 }
-```
+仕様書の型：`SummaryResponse`（`TemplateController` の中）
 
 - `exerciseNames` は並び順のとおり。`exerciseCount` が 0 なら、画面は「種目がありません」と出して「使う」を押せなくする
 
 ### Notification（A-120）
 
-```json
-{
-  "id": 900, "type": "comment", "createdAt": "…", "read": false,
-  "actor": { "username": "sato", … },
-  "workout": { "id": 123, "bodyExcerpt": "今日は脚の日！…" },
-  "comment": { "id": 501, "bodyExcerpt": "フォームきれいでした！" },
-  "goal": null
-}
-```
+仕様書の型：`NotificationResponse`（一覧は `NotificationPage`）
 
 - `type` は [データ構造の notifications](./database.md#notifications通知) の種類と同じ
 - `bodyExcerpt` は先頭の30文字（超えたら「…」を付ける）

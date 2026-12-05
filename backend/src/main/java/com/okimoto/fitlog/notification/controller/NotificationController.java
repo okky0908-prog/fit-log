@@ -37,7 +37,7 @@ public class NotificationController {
    * @param nextCursor 続きのカーソル。続きがなければ null
    * @param hasNext 続きがあるか
    */
-  public record PageResponse(
+  public record NotificationPage(
       List<NotificationResponse> items, String nextCursor, boolean hasNext) {}
 
   /**
@@ -59,11 +59,11 @@ public class NotificationController {
 
   /** A-120 通知一覧 */
   @GetMapping
-  public PageResponse list(
+  public NotificationPage list(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String cursor) {
     NotificationService.Page page = notificationService.list(user.id(), cursor);
-    return new PageResponse(
+    return new NotificationPage(
         page.items().stream()
             .map(row -> NotificationResponse.from(row, imageUrls::iconUrlOf))
             .toList(),

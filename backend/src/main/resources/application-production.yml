@@ -1,0 +1,9 @@
+# 本番（AWS）の設定。application.yml の値を上書きする
+
+# API 仕様書と Swagger UI は、本番では既定で閉じる（API の一覧を外に見せない）。
+# application.yml の既定値（開く）のままだと、環境変数を設定し忘れたときに公開されてしまうため、ここで安全側に倒す
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}

@@ -29,10 +29,10 @@ public class FollowRequestController {
 
   /** A-74 自分へのリクエスト一覧 */
   @GetMapping
-  public FollowController.PageResponse list(
+  public FollowController.UserListPage list(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String cursor) {
-    return FollowController.PageResponse.from(
+    return FollowController.UserListPage.from(
         followRequestService.list(user.id(), cursor), imageUrls::iconUrlOf);
   }
 

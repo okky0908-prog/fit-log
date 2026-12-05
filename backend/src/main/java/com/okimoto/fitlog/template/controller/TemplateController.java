@@ -61,19 +61,19 @@ public class TemplateController {
       String name,
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt,
-      List<Exercise> exercises) {
+      List<TemplateExercise> exercises) {
 
     /** テンプレートの種目 */
-    public record Exercise(
+    public record TemplateExercise(
         long exerciseId,
         String name,
         String bodyPart,
         String recordType,
         boolean isRunning,
-        List<Set> sets) {}
+        List<TemplateSet> sets) {}
 
     /** セット（kg・km・秒） */
-    public record Set(
+    public record TemplateSet(
         BigDecimal weightKg, Integer reps, Integer durationSec, BigDecimal distanceKm) {}
 
     static TemplateResponse from(TemplateDetail detail) {
@@ -84,7 +84,7 @@ public class TemplateController {
           JapanTime.of(detail.updatedAt()),
           detail.exercises().stream()
               .map(exercise ->
-                  new Exercise(
+                  new TemplateExercise(
                       exercise.exerciseId(),
                       exercise.name(),
                       exercise.bodyPart(),
@@ -92,7 +92,7 @@ public class TemplateController {
                       exercise.isRunning(),
                       exercise.sets().stream()
                           .map(set ->
-                              new Set(
+                              new TemplateSet(
                                   set.weightKg(), set.reps(), set.durationSec(), set.distanceKm()))
                           .toList()))
               .toList());

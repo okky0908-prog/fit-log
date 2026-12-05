@@ -121,7 +121,7 @@ public class WorkoutInputValidator {
    * @return 項目ごとのエラー（weightUnit・distanceUnit・exercises…）。なければ空
    */
   public List<FieldError> validateExercises(
-      long me, String weightUnit, String distanceUnit, List<WorkoutInput.Exercise> exercises) {
+      long me, String weightUnit, String distanceUnit, List<WorkoutInput.ExerciseInput> exercises) {
     List<FieldError> errors = new ArrayList<>();
     boolean unitsValid = true;
     if (!isOneOf(WEIGHT_UNITS, weightUnit)) {
@@ -141,7 +141,7 @@ public class WorkoutInputValidator {
    */
   private void validateExerciseList(
       long me,
-      List<WorkoutInput.Exercise> exercises,
+      List<WorkoutInput.ExerciseInput> exercises,
       String weightUnit,
       String distanceUnit,
       List<FieldError> errors) {
@@ -156,13 +156,13 @@ public class WorkoutInputValidator {
             me,
             exercises.stream()
                 .filter(Objects::nonNull)
-                .map(WorkoutInput.Exercise::exerciseId)
+                .map(WorkoutInput.ExerciseInput::exerciseId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList());
     for (int i = 0; i < exercises.size(); i++) {
       String path = "exercises[" + i + "]";
-      WorkoutInput.Exercise exercise = exercises.get(i);
+      WorkoutInput.ExerciseInput exercise = exercises.get(i);
       if (exercise == null) {
         errors.add(new FieldError(path, "種目を入力してください"));
         continue;

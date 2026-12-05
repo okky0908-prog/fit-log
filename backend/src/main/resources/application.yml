@@ -79,6 +79,20 @@ server:
     # 画面が 413 の応答（PAYLOAD_TOO_LARGE）を受け取れず通信のエラーになる。画面から送れる大きさ（画像4枚×2MB＋記録）を少し超えた分まで読み捨てて、413 を返す
     max-swallow-size: 20MB
 
+# API 仕様書（OpenAPI）と Swagger UI（docs/api.md「この文書と API 仕様書（OpenAPI）の分担」。前回と同じ）。
+# 手元の開発でだけ開く。本番では API の一覧を外に見せないよう、application-production.yml で既定を閉じている。
+# 環境変数 SPRINGDOC_ENABLED（true / false）で、どちらの環境でも切り替えられる
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:true}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:true}
+  # 仕様書に載せるのはアプリの API だけ（/error・ヘルスチェックなどは載せない）
+  paths-to-match: /api/**
+  default-produces-media-type: application/json
+  # 出力の順番を毎回同じにする（docs/openapi.yaml の差分を CI で確認するため）
+  writer-with-order-by-keys: true
+
 management:
   endpoints:
     web:

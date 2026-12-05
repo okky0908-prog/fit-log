@@ -25,6 +25,8 @@ val codegen by sourceSets.creating
 
 val jjwtVersion = "0.13.0"
 val awsSdkVersion = "2.59.7"
+val springdocVersion = "3.2.0"
+val therapiVersion = "0.16.0"
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -50,6 +52,12 @@ dependencies {
     }
     // 画像の付属データ（EXIF・XMP）を読み、位置情報を含む画像を受け付けない（docs/api.md A-20）
     implementation("com.drewnoakes:metadata-extractor:2.22.0")
+    // API 仕様書（OpenAPI）の自動生成と Swagger UI（docs/api.md「この文書と API 仕様書（OpenAPI）の分担」。前回と同じ）。
+    // Spring Boot 4 には v3 系が対応する
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springdocVersion")
+    // コントローラー・record の Javadoc を、仕様書の説明文として使う（コンパイル時に Javadoc を残しておく）
+    implementation("com.github.therapi:therapi-runtime-javadoc:$therapiVersion")
+    annotationProcessor("com.github.therapi:therapi-runtime-javadoc-scribe:$therapiVersion")
 
     // jOOQ のコード生成（版は、アプリが使う jOOQ と同じく Spring Boot が管理する）
     "codegenImplementation"("org.jooq:jooq-codegen")
@@ -110,8 +118,15 @@ sourceSets.main {
     java.srcDir(generateJooq)
 }
 
+// Javadoc を残す対象（therapi-runtime-javadoc）。指定しないと @RetainJavadoc を付けたクラスだけになる
+tasks.withType<JavaCompile> {
+    options.compilerArgs.add("-Ajavadoc.packages=com.okimoto.fitlog")
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
+    // OpenApiSpecTest が API 仕様書を書き出す。消したときにもテストをやり直すよう、出力として登録する
+    outputs.file("../docs/openapi.yaml")
     // JVM（と、その設定を引き継ぐ DB の接続）のタイムゾーンを UTC にする。既定のタイムゾーンに頼った書き漏れがあると、
     // 日本時間の0時〜9時の境界のテストが落ちて見つかる（docs/test-plan.md 4.4）
     jvmArgs("-Duser.timezone=UTC")

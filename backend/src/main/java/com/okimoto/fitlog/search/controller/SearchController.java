@@ -23,7 +23,7 @@ public class SearchController {
 
   /** A-54 投稿の検索。結果はタイムラインと同じ形（投稿カード） */
   @GetMapping("/api/workouts/search")
-  public TimelineController.PageResponse search(
+  public TimelineController.WorkoutCardPage search(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String tag,

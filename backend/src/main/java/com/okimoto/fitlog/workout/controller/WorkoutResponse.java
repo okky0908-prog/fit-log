@@ -40,7 +40,7 @@ public record WorkoutResponse(
     String body,
     Integer durationMin,
     String visibility,
-    List<Exercise> exercises,
+    List<WorkoutExercise> exercises,
     List<Image> images,
     int likeCount,
     boolean likedByMe,
@@ -51,17 +51,17 @@ public record WorkoutResponse(
   public record Author(String username, String displayName, String iconUrl, boolean isPrivate) {}
 
   /** 記録の種目 */
-  public record Exercise(
+  public record WorkoutExercise(
       long exerciseId,
       String name,
       String bodyPart,
       String recordType,
       boolean isRunning,
       boolean personalBest,
-      List<Set> sets) {}
+      List<WorkoutSet> sets) {}
 
   /** セット（kg・km・秒） */
-  public record Set(
+  public record WorkoutSet(
       BigDecimal weightKg,
       Integer reps,
       Integer durationSec,
@@ -106,7 +106,8 @@ public record WorkoutResponse(
   }
 
   /** 自己ベストを更新した種目と、その中で自己ベストを出したセットに印を付ける */
-  private static List<Exercise> exercises(WorkoutDetail detail, List<PersonalBest> personalBests) {
+  private static List<WorkoutExercise> exercises(
+      WorkoutDetail detail, List<PersonalBest> personalBests) {
     List<WorkoutDetail.Exercise> exercises = detail.exercises();
     java.util.Set<Integer> marked =
         PersonalBestRules.markedExercises(
@@ -115,17 +116,17 @@ public record WorkoutResponse(
                 .map(exercise -> PersonalBestRules.entryOf(exercise.exerciseId(), exercise.sets()))
                 .toList(),
             personalBests);
-    List<Exercise> result = new ArrayList<>();
+    List<WorkoutExercise> result = new ArrayList<>();
     for (int i = 0; i < exercises.size(); i++) {
       WorkoutDetail.Exercise exercise = exercises.get(i);
       boolean personalBest = marked.contains(i);
       int bestSet = personalBest ? PersonalBestRules.bestSet(exercise.sets()) : -1;
-      List<Set> sets = new ArrayList<>();
+      List<WorkoutSet> sets = new ArrayList<>();
       for (int j = 0; j < exercise.sets().size(); j++) {
         sets.add(set(exercise.sets().get(j), j == bestSet));
       }
       result.add(
-          new Exercise(
+          new WorkoutExercise(
               exercise.exerciseId(),
               exercise.name(),
               exercise.bodyPart(),
@@ -137,7 +138,8 @@ public record WorkoutResponse(
     return result;
   }
 
-  private static Set set(StoredSet set, boolean personalBest) {
-    return new Set(set.weightKg(), set.reps(), set.durationSec(), set.distanceKm(), personalBest);
+  private static WorkoutSet set(StoredSet set, boolean personalBest) {
+    return new WorkoutSet(
+        set.weightKg(), set.reps(), set.durationSec(), set.distanceKm(), personalBest);
   }
 }

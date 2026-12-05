@@ -33,7 +33,7 @@ public final class RunningRules {
    * @param runCount 回数
    * @param avgPaceSecPerKm 平均ペース（秒/km）。距離のある記録がなければ null
    */
-  public record Summary(
+  public record RunningSummary(
       BigDecimal distanceKm, int durationSec, int runCount, Integer avgPaceSecPerKm) {}
 
   /**
@@ -79,8 +79,8 @@ public final class RunningRules {
   }
 
   /** 期間の集計値。平均ペースは、距離のあるセットの時間の合計 ÷ 距離の合計（1回ごとのペースの平均ではない） */
-  public static Summary summary(RunningTotals totals) {
-    return new Summary(
+  public static RunningSummary summary(RunningTotals totals) {
+    return new RunningSummary(
         totals.distanceKm(),
         totals.durationSec(),
         totals.runCount(),

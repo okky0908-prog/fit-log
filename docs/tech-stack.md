@@ -167,7 +167,7 @@
 | 画像の縮小・単位の換算・カレンダー・並べ替え | 使わない（自作） | — | 3.5 |
 | テスト | Vitest・`@vitest/coverage-v8`（前回は 5.0.3） | ○ | テストのタイムゾーンは日本時間に固定する |
 | E2E テスト | `@playwright/test`（前回は 1.64.1）・`@axe-core/playwright`（前回は 4.14.0） | ○ | |
-| API の型の自動生成 | openapi-typescript（前回は 7.13.0） | ○ | TypeScript 7 で動かない場合は、前回と同じくフォルダーを分けて入れる |
+| API の型の自動生成 | openapi-typescript（前回は 7.13.0） | 見送り | 画面の型（`types.ts`）は手で書いたまま。品質確認（2026-12-06）で、今の型と比べて置き換える作業が大きいため見送った（[API 設計](./api.md#この文書と-api-仕様書openapiの分担)） |
 
 ## 5. バックエンド
 
@@ -192,7 +192,7 @@
 | テスト用の DB・S3・メール | Testcontainers（PostgreSQL は pg_bigm 入りの自作イメージ、LocalStack、Mailpit） | ○ | Mailpit は新規 |
 | 非同期の処理のテスト | Awaitility（Spring Boot が管理する版） | 新規 | 3.6 |
 | カバレッジ | JaCoCo（前回は 0.8.15） | ○ | |
-| API 仕様書 | springdoc-openapi（前回は 3.1.1）・therapi-runtime-javadoc | ○ | |
+| API 仕様書 | springdoc-openapi（3.2.0。前回は 3.1.1）・therapi-runtime-javadoc（0.16.0） | ○ | テストが `docs/openapi.yaml` に書き出し、CI がコミット漏れを見張る（[API 設計](./api.md#この文書と-api-仕様書openapiの分担)） |
 | コード整形 | Spotless（Google Java Format） | ○ | jOOQ が生成したコードは対象から外す |
 
 ## 6. データベース・永続化

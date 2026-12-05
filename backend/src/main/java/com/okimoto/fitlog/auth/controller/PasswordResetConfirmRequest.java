@@ -1,6 +1,7 @@
 package com.okimoto.fitlog.auth.controller;
 
 import com.okimoto.fitlog.common.controller.MaxBytes;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -14,7 +15,9 @@ import jakarta.validation.constraints.Size;
  */
 public record PasswordResetConfirmRequest(
     String token,
-    @NotNull(message = SignupRequest.PASSWORD_MIN_MESSAGE)
+    // @Size を2つ重ねると、仕様書には片方しか載らないので補う
+    @Schema(minLength = 8, maxLength = 72)
+        @NotNull(message = SignupRequest.PASSWORD_MIN_MESSAGE)
         @Size(min = 8, message = SignupRequest.PASSWORD_MIN_MESSAGE)
         @Size(max = 72, message = "パスワードは72文字以内で入力してください")
         @MaxBytes(value = 72, message = "パスワードが長すぎます（全角文字は1文字を3バイトとして、72バイトまで）")

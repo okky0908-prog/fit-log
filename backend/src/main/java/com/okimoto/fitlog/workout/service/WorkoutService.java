@@ -206,7 +206,7 @@ public class WorkoutService {
 
   /** チェックを通った種目とセットを、保存する値（kg・km）にする。記録とテンプレートで同じ換算 */
   public static List<NewWorkout.Exercise> toStored(
-      List<WorkoutInput.Exercise> exercises, String weightUnit, String distanceUnit) {
+      List<WorkoutInput.ExerciseInput> exercises, String weightUnit, String distanceUnit) {
     return exercises.stream()
         .map(exercise ->
             new NewWorkout.Exercise(
