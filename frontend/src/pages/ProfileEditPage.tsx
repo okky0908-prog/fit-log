@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FormField } from '../components/FormField'
-import { ApiError, errorMessage, updateProfile } from '../lib/api/client'
+import { errorMessage, updateProfile } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import type { Me } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import {
@@ -19,7 +20,7 @@ import styles from './ProfileEditPage.module.css'
 
 type Errors = Partial<Record<'displayName' | 'bio' | 'icon', string>>
 
-const FIELDS = new Set(['displayName', 'bio', 'icon'])
+const FIELDS = ['displayName', 'bio', 'icon'] as const
 
 /**
  * S-41 プロフィール編集（docs/screens.md）。表示名・自己紹介・アイコンを変える。`@ユーザー名` とメールアドレスはここでは変えられない。
@@ -81,10 +82,9 @@ function ProfileForm({ user }: { user: Me }) {
       void navigate(profilePath)
     } catch (err) {
       // 項目に結び付く誤り（アイコンの位置情報など）はその項目の下に、それ以外は上に出す
-      const known =
-        err instanceof ApiError ? err.fieldErrors.filter((e) => FIELDS.has(e.field)) : []
-      if (known.length > 0) {
-        setErrors(Object.fromEntries(known.map((e) => [e.field, e.message])))
+      const serverErrors = fieldErrorsOf(err, FIELDS)
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors)
       } else {
         setFailure(errorMessage(err))
       }

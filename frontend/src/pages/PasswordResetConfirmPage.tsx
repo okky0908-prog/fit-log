@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { FormField } from '../components/FormField'
 import { ApiError, errorMessage, resetPassword } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import { useAuth } from '../lib/auth/authContext'
 import { useToast } from '../lib/toast'
 import { useNoReferrer } from '../lib/useNoReferrer'
@@ -72,13 +73,12 @@ export function PasswordResetConfirmPage() {
       setInvalid(true)
       return
     }
-    const passwordError =
-      err instanceof ApiError ? err.fieldErrors.find((e) => e.field === 'newPassword') : undefined
-    if (passwordError) {
-      setErrors({ newPassword: passwordError.message })
-      return
+    const serverErrors = fieldErrorsOf(err, ['newPassword'])
+    if (Object.keys(serverErrors).length > 0) {
+      setErrors(serverErrors)
+    } else {
+      setFailure(errorMessage(err))
     }
-    setFailure(errorMessage(err))
   }
 
   return (

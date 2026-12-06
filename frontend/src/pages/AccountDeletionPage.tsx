@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { FormField } from '../components/FormField'
-import { ApiError, deleteAccount, errorMessage } from '../lib/api/client'
+import { deleteAccount, errorMessage } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import { useAuth } from '../lib/auth/authContext'
 import { useToast } from '../lib/toast'
 import {
@@ -34,8 +35,9 @@ export function AccountDeletionPage() {
     try {
       await deleteAccount(form.password)
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'INCORRECT_PASSWORD') {
-        setErrors({ password: err.message })
+      const serverErrors = fieldErrorsOf(err, [], { incorrectPassword: 'password' })
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors)
       } else {
         setFailure(errorMessage(err))
       }
