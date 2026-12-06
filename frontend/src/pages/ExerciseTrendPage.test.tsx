@@ -136,6 +136,19 @@ describe('記録した種目の一覧', () => {
     expect(await screen.findByText('まだ記録した種目がありません')).toBeInTheDocument()
   })
 
+  test('読み込みに失敗したら文言を出し、「もう一度読み込む」で読み直せる', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchUsedExercises).mockRejectedValueOnce(
+      new api.ApiError(403, 'FORBIDDEN', 'この操作はできません'),
+    )
+    renderApp('/records/exercises')
+
+    expect(await screen.findByText('この操作はできません')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'もう一度読み込む' }))
+    expect(await screen.findByRole('region', { name: '胸' })).toBeInTheDocument()
+    expect(screen.queryByText('この操作はできません')).not.toBeInTheDocument()
+  })
+
   test('記録の画面の「種目 ›」から開く', async () => {
     const user = userEvent.setup()
     vi.mocked(api.fetchWeeklyStats).mockRejectedValue(new api.ApiError(400, 'X', 'x'))
