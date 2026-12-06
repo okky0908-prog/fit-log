@@ -56,7 +56,12 @@ app:
     # 再設定の画面（S-04）の URL。メールのリンクは、これに ?token=… を付けたもの
     link-url: ${APP_BASE_URL:http://localhost:5173}/password-reset/confirm
   mail:
-    # 送信元のアドレス
+    # 送り方。smtp：spring.mail の SMTP サーバー（手元の開発は Mailpit）、ses：Amazon SES（本番。タスクロールの権限で送る）。
+    # それ以外の値では起動に失敗する（MailConfig）
+    transport: ${MAIL_TRANSPORT:smtp}
+    # SES のリージョン（transport が ses のときだけ使う）
+    ses-region: ${AWS_REGION:ap-northeast-1}
+    # 送信元のアドレス。SES では、確認済みのアドレス（かドメイン）にする
     from: ${MAIL_FROM:noreply@fitlog.local}
     # 同じアドレスに、window の間に max-per-window 通まで（確認メール・リセットメールを合わせて数える）
     max-per-window: 5

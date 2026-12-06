@@ -50,6 +50,10 @@ dependencies {
     implementation("software.amazon.awssdk:s3") {
         exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
     }
+    // 本番のメールの送信（Amazon SES。docs/tech-stack.md 3.8）。手元の開発とテストは SMTP で Mailpit に送る
+    implementation("software.amazon.awssdk:sesv2") {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+    }
     // 画像の付属データ（EXIF・XMP）を読み、位置情報を含む画像を受け付けない（docs/api.md A-20）
     implementation("com.drewnoakes:metadata-extractor:2.22.0")
     // API 仕様書（OpenAPI）の自動生成と Swagger UI（docs/api.md「この文書と API 仕様書（OpenAPI）の分担」。前回と同じ）。
