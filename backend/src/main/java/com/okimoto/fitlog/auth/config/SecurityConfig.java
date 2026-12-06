@@ -3,6 +3,8 @@ package com.okimoto.fitlog.auth.config;
 import com.okimoto.fitlog.auth.service.JwtService;
 import com.okimoto.fitlog.common.controller.ApiError;
 import com.okimoto.fitlog.common.controller.ErrorCode;
+import com.okimoto.fitlog.logging.service.AuditLog;
+import com.okimoto.fitlog.logging.service.LogFields;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -100,6 +102,10 @@ public class SecurityConfig {
 
   private static void writeError(
       HttpServletResponse response, ObjectMapper objectMapper, ErrorCode code) throws IOException {
+    LogFields.errorCode(code.name());
+    if (code == ErrorCode.FORBIDDEN) {
+      AuditLog.forbidden();
+    }
     response.setStatus(code.status().value());
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding("UTF-8");

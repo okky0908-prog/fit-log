@@ -6,6 +6,7 @@ import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.goal.service.GoalJudgeEvent;
 import com.okimoto.fitlog.image.calc.ImageType;
 import com.okimoto.fitlog.image.service.ImageStorage;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.search.calc.HashtagRules;
 import com.okimoto.fitlog.search.repository.HashtagRepository;
 import com.okimoto.fitlog.user.repository.UserRepository;
@@ -159,6 +160,7 @@ public class WorkoutService {
     List<WorkoutDetail.Image> images = workoutRepository.findImages(id);
     workoutRepository.delete(id);
     images.forEach(image -> imageStorage.discardAfterCommit(image.imageKey()));
+    AuditLog.workoutDeleted(id);
   }
 
   /**

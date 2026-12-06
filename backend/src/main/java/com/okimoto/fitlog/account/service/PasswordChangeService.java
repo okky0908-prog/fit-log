@@ -8,6 +8,7 @@ import com.okimoto.fitlog.auth.service.RefreshTokenService;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -61,10 +62,13 @@ public class PasswordChangeService {
         userRepository.findById(me).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
     currentPasswordChecker.check(user, currentPassword);
     String passwordHash = passwordHashingGate.run(() -> passwordEncoder.encode(newPassword));
-    return transactionOperations.execute(status -> {
-      userRepository.updatePasswordHash(me, passwordHash, OffsetDateTime.now(clock));
-      refreshTokenService.revokeAll(me);
-      return authService.issueTokens(user);
-    });
+    AuthResult result =
+        transactionOperations.execute(status -> {
+          userRepository.updatePasswordHash(me, passwordHash, OffsetDateTime.now(clock));
+          refreshTokenService.revokeAll(me);
+          return authService.issueTokens(user);
+        });
+    AuditLog.passwordChanged(me);
+    return result;
   }
 }

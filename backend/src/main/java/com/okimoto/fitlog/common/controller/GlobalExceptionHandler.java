@@ -1,5 +1,7 @@
 package com.okimoto.fitlog.common.controller;
 
+import com.okimoto.fitlog.logging.service.AuditLog;
+import com.okimoto.fitlog.logging.service.LogFields;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.slf4j.Logger;
@@ -74,6 +76,11 @@ public class GlobalExceptionHandler {
   }
 
   private static ResponseEntity<ApiError> respond(ApiError body) {
+    // アクセスログに、どのエラーで返したかを残す（docs/observability.md「3.3」）
+    LogFields.errorCode(body.code());
+    if (ErrorCode.FORBIDDEN.name().equals(body.code())) {
+      AuditLog.forbidden();
+    }
     return ResponseEntity.status(body.status()).body(body);
   }
 }

@@ -9,6 +9,7 @@ import com.okimoto.fitlog.image.calc.ImageRules;
 import com.okimoto.fitlog.image.calc.ImageType;
 import com.okimoto.fitlog.image.service.ImageStorage;
 import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.user.calc.ProfileRules;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.Clock;
@@ -105,6 +106,7 @@ public class ProfileService {
     if (newIconKey != null && oldIconKey != null) {
       imageStorage.discardAfterCommit(oldIconKey);
     }
+    AuditLog.profileUpdated();
     return profileOf(me, userRepository.findById(me).orElseThrow());
   }
 
