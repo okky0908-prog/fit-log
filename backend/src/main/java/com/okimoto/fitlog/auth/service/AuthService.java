@@ -4,6 +4,7 @@ import com.okimoto.fitlog.common.controller.ApiError;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.user.repository.NewUser;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -125,6 +126,7 @@ public class AuthService {
     }
     // 確認メールは、保存が確定したあとに別のスレッドで送る（SignupVerificationMailListener）。送れなくても登録は成功にする
     eventPublisher.publishEvent(new UserRegisteredEvent(saved.getId(), saved.getEmail()));
+    AuditLog.signedUp(saved.getId());
     return issueTokens(saved);
   }
 
@@ -147,10 +149,12 @@ public class AuthService {
         fitsBcrypt(password)
             && passwordHashingGate.run(() -> passwordEncoder.matches(password, hash));
     if (user.isEmpty() || !matches) {
+      AuditLog.loginFailed(normalizedEmail);
       loginAttemptLimiter.recordFailure(normalizedEmail);
       throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
     }
     loginAttemptLimiter.recordSuccess(normalizedEmail);
+    AuditLog.loggedIn(user.get().getId());
     return issueTokens(user.get());
   }
 

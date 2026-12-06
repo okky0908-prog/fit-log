@@ -5,6 +5,7 @@ import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.image.service.ImageStorage;
 import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import com.okimoto.fitlog.workout.repository.WorkoutRepository;
 import java.util.ArrayList;
@@ -55,5 +56,6 @@ public class AccountDeletionService {
       userRepository.delete(me);
       imageKeys.forEach(imageStorage::discardAfterCommit);
     });
+    AuditLog.accountDeleted(me);
   }
 }

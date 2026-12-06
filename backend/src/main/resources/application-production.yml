@@ -23,3 +23,18 @@ springdoc:
     enabled: ${SPRINGDOC_ENABLED:false}
   swagger-ui:
     enabled: ${SPRINGDOC_ENABLED:false}
+
+# ログは1行1つの JSON（ECS 形式）で出す（docs/observability.md「3.2 形式：構造化ログ（JSON）」）。
+# リクエスト ID・ユーザー ID・エラーコード（MDC）と、アクセスログ・監査ログのキーと値も、そのまま JSON の項目になる。
+# CloudWatch のアラームは、この項目（error_code・event.action）で数える（infra/monitoring.tf）。
+# 手元の開発は、読みやすいテキストのまま（application.yml では指定しない）
+logging:
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        name: fitlog-backend
+        environment: production
+        # デプロイのときにイメージに入れる（backend/Dockerfile。git のコミットの短いハッシュ）。リリースごとにエラーが増えたかを見分けるため
+        version: ${APP_VERSION:unknown}

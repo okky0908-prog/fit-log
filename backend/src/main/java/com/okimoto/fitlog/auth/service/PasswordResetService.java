@@ -5,6 +5,7 @@ import com.okimoto.fitlog.auth.repository.PasswordResetTokenRepository;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.mail.repository.MailType;
 import com.okimoto.fitlog.mail.service.MailGateway;
 import com.okimoto.fitlog.mail.service.MailSendLimiter;
@@ -128,6 +129,7 @@ public class PasswordResetService {
       userRepository.updatePasswordHash(userId, passwordHash, now);
       tokenRepository.useAll(userId, now);
       refreshTokenService.revokeAll(userId);
+      AuditLog.passwordReset(userId);
     });
   }
 

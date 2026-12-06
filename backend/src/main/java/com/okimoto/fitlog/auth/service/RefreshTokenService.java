@@ -3,6 +3,7 @@ package com.okimoto.fitlog.auth.service;
 import com.okimoto.fitlog.auth.config.RefreshTokenProperties;
 import com.okimoto.fitlog.auth.repository.RefreshTokenRepository;
 import com.okimoto.fitlog.jooq.tables.records.RefreshTokensRecord;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -86,6 +87,7 @@ public class RefreshTokenService {
       return Optional.of(new Rotation(token.getUserId(), issue(token.getUserId())));
     }
     repository.revokeAllByUserId(token.getUserId(), now);
+    AuditLog.refreshTokenReused(token.getUserId());
     return Optional.empty();
   }
 
@@ -98,7 +100,10 @@ public class RefreshTokenService {
   public void revoke(String token) {
     repository
         .findByTokenHash(hash(token))
-        .ifPresent(found -> repository.revoke(found.getId(), OffsetDateTime.now(clock)));
+        .ifPresent(found -> {
+          repository.revoke(found.getId(), OffsetDateTime.now(clock));
+          AuditLog.loggedOut(found.getUserId());
+        });
   }
 
   /**

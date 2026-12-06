@@ -3,6 +3,7 @@ package com.okimoto.fitlog.auth.service;
 import com.okimoto.fitlog.auth.config.LoginAttemptProperties;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,6 +47,7 @@ public class LoginAttemptLimiter {
   /** 失敗を数える。この失敗で上限に届いたら、ロックを始める */
   public void recordFailure(String email) {
     Instant now = clock.instant();
+    boolean[] lockStarted = {false};
     attempts.compute(
         email,
         (key, current) -> {
@@ -53,10 +55,17 @@ public class LoginAttemptLimiter {
             // ロック中（ほぼ同時のリクエスト）。ロックの時間は延ばさない
             return current;
           }
-          return current == null || current.isExpired(now, properties)
-              ? Attempts.first(now, properties)
-              : current.next(now, properties);
+          Attempts next =
+              current == null || current.isExpired(now, properties)
+                  ? Attempts.first(now, properties)
+                  : current.next(now, properties);
+          lockStarted[0] = next.isLocked(now);
+          return next;
         });
+    if (lockStarted[0]) {
+      // 総当たり攻撃の疑い。ロックを始めたときに1回だけ残す（ロック中の 429 は残さない）
+      AuditLog.loginLocked(email);
+    }
   }
 
   /** ログインに成功したら、それまでの失敗の回数を消す */

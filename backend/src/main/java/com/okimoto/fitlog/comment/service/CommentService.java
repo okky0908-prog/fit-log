@@ -10,6 +10,7 @@ import com.okimoto.fitlog.common.calc.Cursor;
 import com.okimoto.fitlog.common.controller.ApiException;
 import com.okimoto.fitlog.common.controller.ErrorCode;
 import com.okimoto.fitlog.common.service.CursorParams;
+import com.okimoto.fitlog.logging.service.AuditLog;
 import com.okimoto.fitlog.notification.service.NotificationEvent;
 import com.okimoto.fitlog.workout.repository.WorkoutRepository;
 import java.time.Clock;
@@ -136,6 +137,7 @@ public class CommentService {
       throw new ApiException(ErrorCode.FORBIDDEN);
     }
     commentRepository.delete(commentId);
+    AuditLog.commentDeleted(commentId);
     return commentRepository.count(target.workoutId());
   }
 
