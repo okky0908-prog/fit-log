@@ -1,7 +1,10 @@
 package com.okimoto.fitlog.exercise.repository;
 
+import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUT_EXERCISES;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jooq.impl.DSL.select;
+import static org.jooq.impl.DSL.val;
 
 import com.okimoto.fitlog.exercise.calc.ExerciseRules;
 import com.okimoto.fitlog.jooq.tables.records.ExercisesRecord;
@@ -215,11 +218,7 @@ class ExerciseRepositoryTest {
             .createdAt(at("2026-11-21T08:00"))
             .reps("ランジ", 10, 1)
             .save();
-    dsl.insertInto(WORKOUT_EXERCISES)
-        .set(WORKOUT_EXERCISES.WORKOUT_ID, withCustom)
-        .set(WORKOUT_EXERCISES.EXERCISE_ID, custom)
-        .set(WORKOUT_EXERCISES.SORT_ORDER, (short) 2)
-        .execute();
+    addExerciseRow(withCustom, custom);
     // 他人の記録で使った種目は入らない
     workouts
         .of(other)
@@ -263,14 +262,33 @@ class ExerciseRepositoryTest {
     long used = add(me, "使っている種目", "legs").getId();
     long unused = add(me, "使っていない種目", "legs").getId();
     long workoutId = workouts.of(me).save();
-    dsl.insertInto(WORKOUT_EXERCISES)
-        .set(WORKOUT_EXERCISES.WORKOUT_ID, workoutId)
-        .set(WORKOUT_EXERCISES.EXERCISE_ID, used)
-        .set(WORKOUT_EXERCISES.SORT_ORDER, (short) 2)
-        .execute();
+    addExerciseRow(workoutId, used);
 
     assertThat(exerciseRepository.usedInWorkouts(used)).isTrue();
     assertThat(exerciseRepository.usedInWorkouts(unused)).isFalse();
+  }
+
+  /** 記録に2番目の種目の行を足す（セットなし）。種目の行は、記録の持ち主・実施日・投稿日時の写しを持ち、外部キーで記録の行と一致していないと 入らない（V17）ので、記録の行から写す */
+  private void addExerciseRow(long workoutId, long exerciseId) {
+    dsl.insertInto(
+            WORKOUT_EXERCISES,
+            WORKOUT_EXERCISES.WORKOUT_ID,
+            WORKOUT_EXERCISES.EXERCISE_ID,
+            WORKOUT_EXERCISES.SORT_ORDER,
+            WORKOUT_EXERCISES.USER_ID,
+            WORKOUT_EXERCISES.PERFORMED_ON,
+            WORKOUT_EXERCISES.CREATED_AT)
+        .select(
+            select(
+                    WORKOUTS.ID,
+                    val(exerciseId),
+                    val((short) 2),
+                    WORKOUTS.USER_ID,
+                    WORKOUTS.PERFORMED_ON,
+                    WORKOUTS.CREATED_AT)
+                .from(WORKOUTS)
+                .where(WORKOUTS.ID.eq(workoutId)))
+        .execute();
   }
 
   private static OffsetDateTime at(String tokyoDateTime) {

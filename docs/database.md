@@ -8,7 +8,7 @@ DB は PostgreSQL 17（pg_bigm 入り）、スキーマの管理は Flyway、DB 
 
 | 方針 | 内容 | 理由 |
 |---|---|---|
-| 計算できる値は列に持たない | ナイストレーニング数・コメント数・自己ベスト・推定 1RM・集計値・ペース・消費カロリー・達成率・期限切れかどうかは、表示のたびに SQL で計算する | 投稿の編集・削除で値が食い違うことを防ぐ（[要件定義書 8章](./requirements.md)）。この規模なら計算しても速い（[集計の SQL](#集計の-sql)） |
+| 計算できる値は列に持たない | ナイストレーニング数・コメント数・自己ベスト・推定 1RM・集計値・ペース・消費カロリー・達成率・期限切れかどうかは、表示のたびに SQL で計算する | 投稿の編集・削除で値が食い違うことを防ぐ（[要件定義書 8章](./requirements.md)）。この規模なら計算しても速い（[集計の SQL](#集計の-sql)）。**例外**：一覧の自己ベストの印を速くするため、記録の種目の行に、記録の持ち主・実施日・投稿日時の写しと、その種目の最大重量を持つ（[workout_exercises](#workout_exercises記録の種目)。パフォーマンステストで DB の時間の約8割を使っていた。#242）。印そのものは今までどおり表示のたびに計算する |
 | 重量・距離は kg・km、時間は秒 | `NUMERIC` で小数第3位まで持つ。単位の換算は表示と入力のときだけ行う | 集計・自己ベスト・目標の判定を1つの単位で行える。`NUMERIC` は 2 進数の誤差が出ないので、lb で入力した値が戻る（[単位の換算](#単位の換算と小数の桁)） |
 | 日付と日時を分ける | 実施日・体重の日付・期限は `DATE`（時刻・タイムゾーンなし）。投稿日時などは `TIMESTAMPTZ` | 「11/14 にトレーニングした」は、どのタイムゾーンで見ても 11/14 であるべきため。「今日」は日本時間で計算する（[日付と日本時間](#日付と日本時間)） |
 | 種類は `VARCHAR` ＋ `CHECK` | 公開範囲・記録方式などの種類は、PostgreSQL の `ENUM` 型ではなく `VARCHAR` と `CHECK` 制約で表す | 値を足すときに `ALTER TYPE` が要らず、マイグレーションで `CHECK` を張り替えるだけで済む |
@@ -89,6 +89,10 @@ erDiagram
         BIGINT workout_id FK
         BIGINT exercise_id FK
         SMALLINT sort_order
+        BIGINT user_id "記録の写し"
+        DATE performed_on "記録の写し"
+        TIMESTAMPTZ created_at "記録の写し"
+        NUMERIC max_weight_kg
     }
 
     workout_sets {
@@ -334,8 +338,14 @@ erDiagram
 | workout_id | BIGINT | × | FK → workouts.id, ON DELETE CASCADE | |
 | exercise_id | BIGINT | × | FK → exercises.id, ON DELETE NO ACTION | 種目。最初から用意された種目か、投稿者本人の自分専用の種目（アプリで確かめる） |
 | sort_order | SMALLINT | × | CHECK(sort_order BETWEEN 1 AND 20) | 並び順 |
+| user_id | BIGINT | × | 下の複合の外部キー | 記録の持ち主の写し（V17） |
+| performed_on | DATE | × | 下の複合の外部キー | 記録の実施日の写し（V17） |
+| created_at | TIMESTAMPTZ | × | 下の複合の外部キー | 記録の投稿日時の写し（V17） |
+| max_weight_kg | NUMERIC(6,3) | ○ | CHECK(max_weight_kg BETWEEN 0.226 AND 500) | その種目の、回数が1回以上のセットの最大重量（kg）。そのようなセットがなければ NULL。保存のときにアプリが入れる（`PersonalBestRules.entryOf` と同じ決まり。V17） |
 
 - UNIQUE(workout_id, sort_order)
+- FK (workout_id, user_id, performed_on, created_at) → workouts (id, user_id, performed_on, created_at)、ON UPDATE CASCADE・ON DELETE CASCADE（参照先は workouts の UNIQUE(id, user_id, performed_on, created_at)）。写しが記録の行とずれないよう、DB で守る。記録の実施日を変えたら、DB が写しも変える
+- 写しと最大重量は、一覧の自己ベストの印（[自己ベスト](#自己ベストと自己ベスト更新の印)）を索引だけで求めるために持つ（#242）。記録の編集では種目の行を消して入れ直すので、最大重量もそのときに入れ直す
 - 同じ投稿に同じ種目を2回入れてもよい（F-10）ので、`(workout_id, exercise_id)` は一意にしない
 - `ON DELETE NO ACTION` を `RESTRICT` にしないのは、**退会のとき**のため。退会ではユーザーの行を消すと、自分専用の種目（`exercises`）と、それを使った記録（`workout_exercises`）が同じ1つの `DELETE` 文の中で一緒に消える。`RESTRICT` は行を消すたびにすぐ確かめるので、消す順番によっては失敗する。`NO ACTION` は文の最後に確かめるので、そのときには両方とも消えていて失敗しない
 
@@ -675,6 +685,7 @@ CROSS JOIN LATERAL (                                -- 同じ人・同じ種目�
 - 同じ投稿に同じ種目が2回あるときは、2つをまとめた最大重量で判定し（上の `GROUP BY` がまとめる）、最大重量を出した方（並び順が前の方）の種目とセットに印を付ける。どのセットかは、取ってきたセットの中から Java で選ぶ
 - 1ページ（20件）の投稿について1回の SQL で求める。1人あたり1年で約300件の記録なので、`LATERAL` の中は「その人の、その種目の記録」をインデックスでたどるだけで済む
 - 実装（`PersonalBestRepository`）では、`LATERAL` の代わりに同じ意味の相関サブクエリ（`WHERE t.max_weight > (SELECT MAX(…) …)`）で書き、印の付く行だけを返す。前の記録がなければサブクエリが NULL になり、比較で外れる（`prev.best IS NOT NULL` と同じ）
+- **V17 から**は、上の SQL の `workouts`・`workout_sets` をたどる代わりに、`workout_exercises` の写し（`user_id`・`performed_on`・`created_at`）と `max_weight_kg` で求める（`SELECT MAX(pwe.max_weight_kg) FROM workout_exercises pwe WHERE pwe.user_id = t.user_id AND pwe.exercise_id = t.exercise_id AND (pwe.performed_on, pwe.created_at, pwe.workout_id) < (…)`）。上の SQL は、組ごとにその人の前の記録をすべてたどり、パフォーマンステストで DB の時間の約8割を使っていた。索引 `(user_id, exercise_id, performed_on, created_at, workout_id) INCLUDE (max_weight_kg)` だけを読めば済むので、1回 6〜135ms → 0.5〜2ms になった（[パフォーマンステストの結果](./performance-test-results.md)。#242）
 
 ### 週間・月間の集計
 
@@ -801,7 +812,9 @@ ORDER BY w.performed_on;
 | workouts | (user_id, performed_on DESC, created_at DESC, id DESC) | プロフィールの投稿一覧（実施日の新しい順。F-62）、集計・カレンダー・推移（期間で絞る）、自己ベストの「前の記録」、体重の目標などの判定 |
 | workouts | GIN(LOWER(body) gin_bigm_ops) | ひとことの部分一致検索（F-25） |
 | workout_exercises | UNIQUE(workout_id, sort_order) | 投稿の種目を並び順に取る |
-| workout_exercises | (exercise_id, workout_id) | 種目での絞り込み（F-27）、種目ごとの推移・自己ベスト、自分専用の種目を消せるかの確認 |
+| workout_exercises | (exercise_id, workout_id) | 種目での絞り込み（F-27）、種目ごとの推移、自分専用の種目を消せるかの確認 |
+| workout_exercises | (user_id, exercise_id, performed_on, created_at, workout_id) INCLUDE (max_weight_kg) WHERE max_weight_kg IS NOT NULL | 自己ベストの印の「前の記録までの最大重量」（V17。#242） |
+| workouts | UNIQUE(id, user_id, performed_on, created_at) | workout_exercises の写しの複合の外部キーの参照先（V17） |
 | workout_sets | UNIQUE(workout_exercise_id, sort_order) | 種目のセットを並び順に取る |
 | workout_images | UNIQUE(workout_id, sort_order) | 投稿の画像 |
 | workout_hashtags | PK(workout_id, hashtag_id)、(hashtag_id, workout_id) | 投稿のハッシュタグ、ハッシュタグでの検索（F-26） |
@@ -978,6 +991,7 @@ CREATE INDEX idx_users_display_name_bigm  ON users    USING gin (LOWER(display_n
 | `V14__create_templates.sql`（作成済み） | workout_templates・template_exercises・template_sets | 段階 4（テンプレート。8.5 の 3-1） |
 | `V15__create_password_reset_tokens.sql`（作成済み） | password_reset_tokens | 段階 5（パスワードのリセット。[テスト計画書 8.6](./test-plan.md#86-段階-5-の-pr-の順番) の 2-1。確認用のトークンと送信の記録は V4 で先に作った） |
 | `V16__create_running_mets.sql`（作成済み） | running_mets と初期データ | 段階 5（消費カロリー。[テスト計画書 8.6](./test-plan.md#86-段階-5-の-pr-の順番) の 4-1） |
+| `V17__add_personal_best_columns_to_workout_exercises.sql`（作成済み） | workout_exercises に記録の写しと種目の最大重量の列・複合の外部キー・索引を足し、すでにある行に値を入れる | パフォーマンステスト（一覧の自己ベストの印を速くする。#242） |
 
 - 種目と `running_mets` の METs は、消費カロリー（段階 5）を作るときに原典の値と照らし合わせる。違っていたら、新しい番号のマイグレーションで `UPDATE` する（V2 は書き換えない）
 - users の列（メールアドレスの確認日時・鍵アカウント・単位）は、使う機能より前の V1 でまとめて作る。users は多くの機能が参照するので、あとから列を足すマイグレーションを何度も重ねるより分かりやすいため

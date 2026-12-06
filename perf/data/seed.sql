@@ -162,9 +162,13 @@ SELECT row_number() OVER (ORDER BY w.id, o) AS id, w.id AS workout_id, o AS sort
  CROSS JOIN LATERAL generate_series(1, w.exercise_count) AS o
  CROSS JOIN LATERAL (SELECT w.id || ':' || o AS k) AS kk;
 
-INSERT INTO workout_exercises (id, workout_id, exercise_id, sort_order)
+-- 種目の行は、記録の持ち主・実施日・投稿日時の写しを持つ（V17。最大重量はセットを入れたあとに入れる）
+INSERT INTO workout_exercises (id, workout_id, exercise_id, sort_order, user_id, performed_on, created_at)
 OVERRIDING SYSTEM VALUE
-SELECT id, workout_id, exercise_id, sort_order FROM we_plan ORDER BY id;
+SELECT we.id, we.workout_id, we.exercise_id, we.sort_order, w.user_id, w.performed_on, w.created_at
+  FROM we_plan AS we
+  JOIN w_plan AS w ON w.id = we.workout_id
+ ORDER BY we.id;
 
 -- セット。よく使う人は 4〜6 セット、ほかの人は 3〜5 セット。ランニングは1セット
 INSERT INTO workout_sets (workout_exercise_id, sort_order, weight_kg, reps, duration_sec, distance_km)
@@ -191,6 +195,15 @@ SELECT we.id, s,
                ELSE 600 + floor(pg_temp.r(kk.k || 't') * 1800)::int END AS sec
  ) AS t
  ORDER BY we.id, s;
+
+-- 種目の行の最大重量（回数が1回以上のセット。アプリの WorkoutRepository が保存のときに入れるのと同じ決まり。V17）
+UPDATE workout_exercises AS we
+   SET max_weight_kg = m.max_weight_kg
+  FROM (SELECT workout_exercise_id, max(weight_kg) AS max_weight_kg
+          FROM workout_sets
+         WHERE weight_kg IS NOT NULL AND reps >= 1
+         GROUP BY workout_exercise_id) AS m
+ WHERE m.workout_exercise_id = we.id;
 
 -- フォロー。perf00001 は全員を、全員が perf00002 を、さらに1人ずつランダムな相手をフォローする。
 -- 鍵アカウントへのフォローは、2割を承認待ちにする（perf00001 のフォローはすべて承認済み）
