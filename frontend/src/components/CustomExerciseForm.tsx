@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { ApiError, createExercise, errorMessage, updateExercise } from '../lib/api/client'
+import { createExercise, errorMessage, updateExercise } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import type { Exercise, RecordType } from '../lib/api/types'
 import { bodyPartLabel } from '../lib/format/workout'
 import { type CustomExerciseErrors, validateCustomExercise } from '../lib/validation/exercise'
@@ -13,7 +14,7 @@ const RECORD_TYPE_LABELS: Record<RecordType, string> = {
   time_distance: '時間・距離',
 }
 
-const FIELDS = new Set(['name', 'bodyPart', 'recordType'])
+const FIELDS = ['name', 'bodyPart', 'recordType'] as const
 
 type Props = {
   onSaved: (exercise: Exercise) => void
@@ -75,10 +76,9 @@ export function CustomExerciseForm(props: Props) {
       onSaved(saved)
     } catch (err) {
       // 項目に結び付くエラー（同じ名前など）はその項目の下に、それ以外（100件の上限など）は上に出す
-      const fieldErrors = err instanceof ApiError ? err.fieldErrors : []
-      const known = fieldErrors.filter((e) => FIELDS.has(e.field))
-      if (known.length > 0) {
-        setErrors(Object.fromEntries(known.map((e) => [e.field, e.message])))
+      const serverErrors = fieldErrorsOf(err, FIELDS)
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors)
       } else {
         setFailure(errorMessage(err))
       }

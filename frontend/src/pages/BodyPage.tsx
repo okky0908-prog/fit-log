@@ -6,7 +6,6 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FormField } from '../components/FormField'
 import { LoadMore } from '../components/LoadMore'
 import {
-  ApiError,
   deleteBodyRecord,
   errorMessage,
   fetchBodyRecords,
@@ -14,6 +13,7 @@ import {
   fetchGoals,
   putBodyRecord,
 } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import type { BodyRange, BodyRecord } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { tokyoDate } from '../lib/format/date'
@@ -32,7 +32,7 @@ const RANGES: { range: BodyRange; label: string }[] = [
 const BODY_KEY = ['body']
 
 /** 項目の下に出すサーバーの誤り（それ以外はお知らせに出す） */
-const FIELDS = new Set(['recordedOn', 'weight', 'bodyFatPct'])
+const FIELDS = ['recordedOn', 'weight', 'bodyFatPct'] as const
 
 /**
  * S-25 体重の記録（/body）（docs/screens.md S-25、F-90〜F-92）。本人だけが見られる。
@@ -111,10 +111,9 @@ function RecordForm({ unit, today, records }: RecordFormProps) {
       void queryClient.invalidateQueries({ queryKey: BODY_KEY })
     } catch (err) {
       // 項目に結び付く誤りはその項目の下に、それ以外（通信の失敗など）はお知らせに出す。入力した値は消さない
-      const known =
-        err instanceof ApiError ? err.fieldErrors.filter((e) => FIELDS.has(e.field)) : []
-      if (known.length > 0) {
-        setErrors(Object.fromEntries(known.map((e) => [e.field, e.message])))
+      const serverErrors = fieldErrorsOf(err, FIELDS)
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors)
       } else {
         toast(errorMessage(err))
       }

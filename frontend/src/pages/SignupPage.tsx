@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { FormField } from '../components/FormField'
-import { ApiError, errorMessage } from '../lib/api/client'
+import { errorMessage } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import { useAuth } from '../lib/auth/authContext'
 import { useToast } from '../lib/toast'
 import { type FormErrors, type SignupForm, validateSignup } from '../lib/validation/auth'
@@ -15,7 +16,7 @@ const EMPTY: SignupForm = {
   passwordConfirm: '',
 }
 
-const FIELDS = new Set<keyof SignupForm>(Object.keys(EMPTY) as (keyof SignupForm)[])
+const FIELDS = Object.keys(EMPTY) as (keyof SignupForm)[]
 
 /** 登録のあとに出す案内（docs/screens.md S-02） */
 export const SIGNUP_NOTICE =
@@ -61,13 +62,12 @@ export function SignupPage() {
 
   /** 項目に結び付くエラー（使われているユーザー名など）はその項目に、それ以外は上にまとめて出す。入力は残す */
   function showFailure(err: unknown) {
-    const fieldErrors = err instanceof ApiError ? err.fieldErrors : []
-    const known = fieldErrors.filter((e) => FIELDS.has(e.field as keyof SignupForm))
-    if (known.length === 0) {
+    const serverErrors = fieldErrorsOf(err, FIELDS)
+    if (Object.keys(serverErrors).length > 0) {
+      setErrors(serverErrors)
+    } else {
       setFailure(errorMessage(err))
-      return
     }
-    setErrors(Object.fromEntries(known.map((e) => [e.field, e.message])))
   }
 
   return (

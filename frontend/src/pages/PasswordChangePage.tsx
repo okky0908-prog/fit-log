@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { FormField } from '../components/FormField'
-import { ApiError, changePassword, errorMessage } from '../lib/api/client'
+import { changePassword, errorMessage } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import { useToast } from '../lib/toast'
 import {
   type FormErrors,
@@ -51,17 +52,14 @@ export function PasswordChangePage() {
   }
 
   function showFailure(err: unknown) {
-    if (err instanceof ApiError && err.code === 'INCORRECT_PASSWORD') {
-      setErrors({ currentPassword: err.message })
-      return
+    const serverErrors = fieldErrorsOf(err, ['newPassword'], {
+      incorrectPassword: 'currentPassword',
+    })
+    if (Object.keys(serverErrors).length > 0) {
+      setErrors(serverErrors)
+    } else {
+      setFailure(errorMessage(err))
     }
-    const passwordError =
-      err instanceof ApiError ? err.fieldErrors.find((e) => e.field === 'newPassword') : undefined
-    if (passwordError) {
-      setErrors({ newPassword: passwordError.message })
-      return
-    }
-    setFailure(errorMessage(err))
   }
 
   return (

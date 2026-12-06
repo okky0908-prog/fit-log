@@ -12,6 +12,7 @@ import {
   fetchGoal,
   updateGoal,
 } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import type { Goal, GoalType, Visibility } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { tokyoDate } from '../lib/format/date'
@@ -47,7 +48,7 @@ const VISIBILITIES: { value: Visibility; icon: string; label: string }[] = [
 ]
 
 /** サーバーの誤りのうち、項目の下に出すもの（それ以外は上に出す） */
-const FIELDS = new Set(['targetValue', 'exerciseId', 'name', 'deadline'])
+const FIELDS = ['targetValue', 'exerciseId', 'name', 'deadline'] as const
 
 /**
  * S-24 目標の作成（/goals/new）・編集（/goals/:goalId/edit）（docs/screens.md S-24、F-100・F-101・F-106）。
@@ -146,10 +147,9 @@ function GoalEditor({ goal }: { goal: Goal | null }) {
       void queryClient.invalidateQueries({ queryKey: ['goals'] })
       void navigate('/goals')
     } catch (err) {
-      const known =
-        err instanceof ApiError ? err.fieldErrors.filter((e) => FIELDS.has(e.field)) : []
-      if (known.length > 0) {
-        setErrors(Object.fromEntries(known.map((e) => [e.field, e.message])))
+      const serverErrors = fieldErrorsOf(err, FIELDS)
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors)
       } else {
         setFailure(errorMessage(err))
       }

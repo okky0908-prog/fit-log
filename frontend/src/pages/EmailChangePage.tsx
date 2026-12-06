@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { FormField } from '../components/FormField'
-import { ApiError, changeEmail, errorMessage } from '../lib/api/client'
+import { changeEmail, errorMessage } from '../lib/api/client'
+import { fieldErrorsOf } from '../lib/api/fieldErrors'
 import { useAuth } from '../lib/auth/authContext'
 import { type EmailChangeForm, type FormErrors, validateEmailChange } from '../lib/validation/auth'
 import styles from './AccountFormPage.module.css'
@@ -37,17 +38,12 @@ export function EmailChangePage() {
   }
 
   function showFailure(err: unknown) {
-    if (err instanceof ApiError && err.code === 'INCORRECT_PASSWORD') {
-      setErrors({ password: err.message })
-      return
+    const serverErrors = fieldErrorsOf(err, ['newEmail'], { incorrectPassword: 'password' })
+    if (Object.keys(serverErrors).length > 0) {
+      setErrors(serverErrors)
+    } else {
+      setFailure(errorMessage(err))
     }
-    const emailError =
-      err instanceof ApiError ? err.fieldErrors.find((e) => e.field === 'newEmail') : undefined
-    if (emailError) {
-      setErrors({ newEmail: emailError.message })
-      return
-    }
-    setFailure(errorMessage(err))
   }
 
   return (
