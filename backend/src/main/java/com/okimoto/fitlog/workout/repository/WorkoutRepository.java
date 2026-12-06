@@ -9,7 +9,9 @@ import static com.okimoto.fitlog.jooq.Tables.WORKOUT_SETS;
 import static org.jooq.impl.DSL.multiset;
 import static org.jooq.impl.DSL.select;
 
+import com.okimoto.fitlog.workout.calc.PersonalBestRules;
 import com.okimoto.fitlog.workout.calc.StoredSet;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +48,12 @@ public class WorkoutRepository {
             .returning(WORKOUTS.ID)
             .fetchSingle()
             .getId();
-    insertExercises(workoutId, workout.exercises());
+    insertExercises(
+        workoutId,
+        workout.userId(),
+        workout.performedOn(),
+        workout.createdAt(),
+        workout.exercises());
     return workoutId;
   }
 
@@ -140,19 +147,25 @@ public class WorkoutRepository {
         .fetchOptional(WORKOUTS.USER_ID);
   }
 
-  /** 記録を編集する。種目とセットは、前の行を消して入れ直す（セットは外部キーの CASCADE で一緒に消える） */
+  /**
+   * 記録を編集する。種目とセットは、前の行を消して入れ直す（セットは外部キーの CASCADE で一緒に消える）。 種目の行の写し（持ち主・投稿日時）は、更新の RETURNING
+   * で受け取る（SQL を増やさない）
+   */
   public void update(long id, WorkoutEdit edit) {
-    dsl.update(WORKOUTS)
-        .set(WORKOUTS.PERFORMED_ON, edit.performedOn())
-        .set(WORKOUTS.BODY, edit.body())
-        .set(WORKOUTS.DURATION_MIN, toShort(edit.durationMin()))
-        .set(WORKOUTS.VISIBILITY, edit.visibility())
-        .set(WORKOUTS.EDITED_AT, edit.editedAt())
-        .set(WORKOUTS.UPDATED_AT, edit.editedAt())
-        .where(WORKOUTS.ID.eq(id))
-        .execute();
+    var updated =
+        dsl.update(WORKOUTS)
+            .set(WORKOUTS.PERFORMED_ON, edit.performedOn())
+            .set(WORKOUTS.BODY, edit.body())
+            .set(WORKOUTS.DURATION_MIN, toShort(edit.durationMin()))
+            .set(WORKOUTS.VISIBILITY, edit.visibility())
+            .set(WORKOUTS.EDITED_AT, edit.editedAt())
+            .set(WORKOUTS.UPDATED_AT, edit.editedAt())
+            .where(WORKOUTS.ID.eq(id))
+            .returning(WORKOUTS.USER_ID, WORKOUTS.CREATED_AT)
+            .fetchSingle();
     dsl.deleteFrom(WORKOUT_EXERCISES).where(WORKOUT_EXERCISES.WORKOUT_ID.eq(id)).execute();
-    insertExercises(id, edit.exercises());
+    insertExercises(
+        id, updated.getUserId(), edit.performedOn(), updated.getCreatedAt(), edit.exercises());
   }
 
   /** 記録を消す。種目・セットは外部キーの CASCADE で一緒に消える */
@@ -160,17 +173,39 @@ public class WorkoutRepository {
     dsl.deleteFrom(WORKOUTS).where(WORKOUTS.ID.eq(id)).execute();
   }
 
-  /** 種目とセットを入れる。SQL は数によらず2回（種目・セット） */
-  private void insertExercises(long workoutId, List<NewWorkout.Exercise> workoutExercises) {
+  /**
+   * 種目とセットを入れる。SQL は数によらず2回（種目・セット）。
+   *
+   * <p>種目の行には、記録の持ち主・実施日・投稿日時の写しと、その種目の最大重量（回数が1回以上のセット。自己ベストと同じ決まり）を入れる。
+   * 一覧の自己ベストの印を、索引だけで求めるため（{@link PersonalBestRepository}。docs/database.md「workout_exercises」）
+   */
+  private void insertExercises(
+      long workoutId,
+      long userId,
+      LocalDate performedOn,
+      OffsetDateTime createdAt,
+      List<NewWorkout.Exercise> workoutExercises) {
     var exercises =
         dsl.insertInto(
             WORKOUT_EXERCISES,
             WORKOUT_EXERCISES.WORKOUT_ID,
             WORKOUT_EXERCISES.EXERCISE_ID,
-            WORKOUT_EXERCISES.SORT_ORDER);
+            WORKOUT_EXERCISES.SORT_ORDER,
+            WORKOUT_EXERCISES.USER_ID,
+            WORKOUT_EXERCISES.PERFORMED_ON,
+            WORKOUT_EXERCISES.CREATED_AT,
+            WORKOUT_EXERCISES.MAX_WEIGHT_KG);
     for (int i = 0; i < workoutExercises.size(); i++) {
+      NewWorkout.Exercise exercise = workoutExercises.get(i);
       exercises =
-          exercises.values(workoutId, workoutExercises.get(i).exerciseId(), (short) (i + 1));
+          exercises.values(
+              workoutId,
+              exercise.exerciseId(),
+              (short) (i + 1),
+              userId,
+              performedOn,
+              createdAt,
+              PersonalBestRules.entryOf(exercise.exerciseId(), exercise.sets()).bestWeightKg());
     }
     // RETURNING の行の順番は決まっていないので、並び順で ID を引けるようにする
     Map<Short, Long> idBySortOrder =
