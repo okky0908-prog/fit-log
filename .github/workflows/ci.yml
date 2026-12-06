@@ -2,7 +2,7 @@
 # マージは、この CI が通ってから行う（CLAUDE.md のリポジトリ運用ルール）。
 # E2E（Playwright）のジョブは 14-1 で足した（docs/test-plan.md 8.1）
 #
-# main のブランチ保護で、3つのジョブ（バックエンド・フロントエンド・E2E）を必須のチェックにしている（CLAUDE.md の 5）。
+# main のブランチ保護で、4つのジョブ（バックエンド・フロントエンド・E2E・インフラ）を必須のチェックにしている（CLAUDE.md の 5）。
 # - on に paths の絞り込みを入れない（文書だけの PR で CI が動かず、マージできなくなる）
 # - ジョブの name を変えるときは、ブランチ保護の必須のチェックも直す
 name: CI
@@ -159,3 +159,39 @@ jobs:
             frontend/playwright-report/
             frontend/test-results/
           if-no-files-found: ignore
+
+  infra:
+    name: インフラ（Terraform の整形・検証、CloudFront Functions のテスト）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.16.3
+
+      # AWS には接続しない（-backend=false でプロバイダーだけ取得し、認証情報なしで確かめられる範囲だけ見る）。
+      # plan・apply は手元で行う（docs/infrastructure.md「構築の手順」）
+      - name: terraform fmt -check
+        run: terraform -chdir=infra fmt -check -diff -recursive
+
+      - name: terraform validate
+        run: |
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
+
+      # デプロイのスクリプトの文法（実行はしない）
+      - name: スクリプトの文法の確認
+        run: |
+          bash -n infra/deploy.sh
+          bash -n infra/servers.sh
+
+      # 画面の URL を index.html に書き換える関数（infra/cloudfront_functions/spa_rewrite.js）。
+      # 書き換えを間違えると、画面を直接開けない・ファイルが返らないことになるので、毎回確かめる
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - name: CloudFront Functions のテスト
+        run: node --test infra/cloudfront_functions/*.test.mjs
