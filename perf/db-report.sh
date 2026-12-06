@@ -5,8 +5,14 @@
 # 使い方（リポジトリの直下で）:
 #   perf/db-report.sh reset         pg_stat_statements の集計を空にする（シナリオを流す直前に実行する）
 #   perf/db-report.sh top [件数]    合計時間の長い SQL を順に出す（既定は 10 件。シナリオを流したあとに実行する）
+#   perf/db-report.sh explain-on [ミリ秒]  これより遅い SQL の実行計画（EXPLAIN (ANALYZE, BUFFERS) と同じもの）を、
+#                                    PostgreSQL のログに出すようにする（auto_explain。既定は 20ms）。バックエンドを起動し直すと効く
+#   perf/db-report.sh explain-off   実行計画をログに出すのをやめる（これもバックエンドを起動し直すと効く）
+#   perf/db-report.sh explain-log [分]  直近の何分（既定 15）のログから、実行計画を出す
 #
-# 実行計画（EXPLAIN）と AWS の RDS に対する手順は、測定の PR で足す。
+# 実行計画は、アプリ（jOOQ）が実際に流した SQL を、実際の値のまま出す（手で書き写した SQL だとずれるため）。
+# 計画を取る間はすべての SQL の時間を細かく測るので遅くなる。負荷の数値を測るときは explain-off にしておく。
+# AWS の RDS に対する手順は、AWS の環境を作るときに足す。
 
 set -euo pipefail
 
@@ -39,8 +45,25 @@ case "${1:-}" in
        ORDER BY total_exec_time DESC
        LIMIT $limit"
     ;;
+  explain-on)
+    ms="${2:-20}"
+    # 新しくつないだセッションから効く（fitlog_perf だけ。開発用の DB には効かない）
+    psql_perf -q -c "ALTER DATABASE $DB_NAME SET session_preload_libraries = 'auto_explain'" \
+      -c "ALTER DATABASE $DB_NAME SET auto_explain.log_min_duration = '${ms}ms'" \
+      -c "ALTER DATABASE $DB_NAME SET auto_explain.log_analyze = on" \
+      -c "ALTER DATABASE $DB_NAME SET auto_explain.log_buffers = on"
+    echo "${ms}ms より遅い SQL の実行計画をログに出す。バックエンドを起動し直してから流す"
+    ;;
+  explain-off)
+    psql_perf -q -c "ALTER DATABASE $DB_NAME RESET ALL"
+    echo "実行計画をログに出すのをやめた。バックエンドを起動し直すと効く"
+    ;;
+  explain-log)
+    docker compose -f "$ROOT_DIR/docker-compose.yml" logs --no-log-prefix --since "${2:-15}m" postgres \
+      | awk '/duration: .* plan:/ { p = 1 } /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !/plan:/ { p = 0 } p'
+    ;;
   *)
-    sed -n '5,7p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 1
     ;;
 esac

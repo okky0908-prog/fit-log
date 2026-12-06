@@ -49,9 +49,16 @@ for name in USERS HEAVY_USERS VUS DURATION MAX_VUS STEP RATE BACKGROUND_VUS; do
   fi
 done
 
+# 測っている途中で Mac が眠ると、時計が飛んでアクセストークン（15分）が切れ、401 が出て結果が使えなくなる
+# （初回の測定で起きた）。macOS では caffeinate で、k6 が動いている間はスリープさせない
+keep_awake=()
+if command -v caffeinate >/dev/null 2>&1; then
+  keep_awake=(caffeinate -i)
+fi
+
 echo "== ${scenario} を ${base_url} に流す（結果: perf/results/${result}）"
 # 結果のファイルが root の持ち物にならないよう、Mac のユーザーで動かす
-docker run --rm -i \
+"${keep_awake[@]}" docker run --rm -i \
   --user "$(id -u):$(id -g)" \
   -v "$ROOT_DIR/perf/scenarios:/scripts:ro" \
   -v "$ROOT_DIR/perf/results:/results" \
