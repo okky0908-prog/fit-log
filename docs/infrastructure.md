@@ -17,7 +17,7 @@
 | メール | なし | **Amazon SES**（サンドボックス）。タスクロールの権限で送る | 確認メール・パスワードの再設定（[技術スタック 3.8](./tech-stack.md#38-メール--amazon-ses手元の開発テストは-mailpit)） |
 | DB | RDS for PostgreSQL 17（既定のパラメータ） | RDS for PostgreSQL 17 ＋ **pg_bigm**。パラメータグループで `pg_stat_statements`・`auto_explain` を読み込む | 日本語の部分一致検索（pg_bigm）。パフォーマンステストで SQL を集計し、遅い SQL の実行計画を見るため |
 | RDS のインスタンス | db.t3.micro・gp2 | **db.t4g.micro**（ARM）・**gp3** | 少し安い。どちらも無料利用枠の対象 |
-| 監視のアラーム | `monitoring.tf` | 手順 5（ログ・監視の運用方針）で足す | まだ方針を決めていないため |
+| 監視のアラーム | `monitoring.tf`（DB の障害は `SERVICE_UNAVAILABLE` の件数で見る） | `monitoring.tf`。DB の障害は ERROR のログの件数で見て、メールの失敗（A13）を足した | このアプリでは DB の接続の失敗が 500 になるため。SES を使うため（[ログ・監視の運用方針 5.2](./observability.md#52-監視項目)） |
 
 ## 全体構成
 
@@ -33,6 +33,7 @@ flowchart LR
         ECR[("ECR<br/>API のコンテナのイメージ")]
         SSM[("SSM パラメータストア<br/>DB のパスワード・JWT の署名鍵")]
         Logs[("CloudWatch Logs<br/>API・RDS のログ")]
+        Alarms["CloudWatch のアラーム<br/>→ SNS → メール"]
 
         subgraph VPC["VPC（既定の VPC）"]
             subgraph Private["プライベートサブネット（ALB 用。インターネットへの経路なし）"]
@@ -58,6 +59,7 @@ flowchart LR
     SSM -. "起動のときに環境変数で渡す" .-> Task
     Task -. "ログ" .-> Logs
     RDS -. "ログ" .-> Logs
+    Logs -. "ログから作るメトリクス" .-> Alarms
 ```
 
 ### リクエストの流れ
@@ -124,13 +126,14 @@ CloudFront が VPC の中に**ネットワークの口（ENI）**を作り、そ
 | API | ECS Fargate のタスク1つ（0.5 vCPU・1GB。CPU は ARM64）。Spring Boot の jar を、Java 25（Amazon Corretto 25）のコンテナで動かす（`backend/Dockerfile`）。root では動かさない | `ecs.tf` |
 | コンテナのイメージ | ECR（`fitlog-backend`）。送ったときに脆弱性を調べる（基本スキャン。OS のパッケージを調べる）。`deploy.sh` はスキャンの終わりを待ち、**CRITICAL が1件でもあれば入れ替えずに止める**（`ALLOW_CRITICAL_VULNERABILITIES=1` で進める）。HIGH は一覧を出して知らせる。Java のライブラリは基本スキャンでは調べない（調べるには拡張スキャン（Amazon Inspector。有料）が要る）。イメージは来歴情報を付けずに作る（`docker build --provenance=false --sbom=false`。付けるとタグがイメージインデックスを指し、スキャンの結果をタグで引けないため）。古いイメージは5つまで残して消す | `ecs.tf`・`deploy.sh` |
 | 秘密の値 | SSM パラメータストア（SecureString。標準のパラメータは無料）。DB のパスワードは Terraform が `terraform.tfvars` の値から作る。**JWT の署名鍵は `deploy.sh` が初回だけ作る**（Terraform の state にも手元にも値を残さない）。タスク定義の `secrets` で、起動のときに環境変数として渡す | `ecs.tf`・`deploy.sh` |
-| ログ | CloudWatch Logs。API は `/ecs/fitlog-backend`、RDS（PostgreSQL のログ）は `/aws/rds/instance/fitlog-db/postgresql`。どちらも14日残す。ログの形式・監視は手順 5（ログ・監視の運用方針）で決める | `ecs.tf`・`rds.tf` |
+| ログ | CloudWatch Logs。API は `/ecs/fitlog-backend`、RDS（PostgreSQL のログ）は `/aws/rds/instance/fitlog-db/postgresql`。どちらも14日残す。API は本番で JSON（ECS）のログを出す（[ログ・監視の運用方針](./observability.md)） | `ecs.tf`・`rds.tf` |
 | データベース | RDS for PostgreSQL 17（db.t4g.micro、20GB の gp3、シングル AZ。Fargate と同じアベイラビリティゾーン）。`publicly_accessible = false` でインターネットに公開しない。pg_bigm は Flyway の V1 が `CREATE EXTENSION` する（管理者ユーザーは `rds_superuser` なので作れる） | `rds.tf` |
 | DB のパラメータ | 専用のパラメータグループ（`fitlog-postgres17`）。`shared_preload_libraries` に `pg_stat_statements,auto_explain` を入れる（変えると再起動が要るので、作るときから入れる）。遅い SQL の実行計画をログに出すのは `perf_test = true` のときだけ（`auto_explain.log_min_duration` を 100ms。ふだんは -1 で出さない。再起動なしで変わる） | `rds.tf` |
 | 画像の保存と配信 | S3 バケット（`fitlog-images-<アカウントID>`）。パブリックアクセスはすべてブロックし、HTTPS でない接続を断る。フォルダ（プレフィックス）は `workouts/`・`icons/`。**CloudFront は通さない**。閲覧は API が発行する署名付き URL だけ | `images.tf` |
 | メール | Amazon SES（API v2）。送信元と確かめに使う宛先のアドレスを、ID として登録する（`ses_verified_emails`）。**サンドボックスのまま**使う（確認済みのアドレスにしか送れない。1日200通・1秒に1通まで。[非機能要件「メール」](./non-functional-requirements.md#メール)） | `mail.tf` |
 | セキュリティのヘッダー | CloudFront のレスポンスヘッダーポリシー（下の「セキュリティのヘッダー」） | `security_headers.tf` |
 | 請求アラート | AWS Budgets。月の予算（既定 30 ドル）を超えそう・80% を超えたらメールで知らせる | `budget.tf` |
+| 監視のアラーム | CloudWatch Alarms。[ログ・監視の運用方針](./observability.md)の監視項目（5.2）を、ALB・ECS・RDS のメトリクスと、ログから作るメトリクス（メトリクスフィルター）で見る。P1・P2 は SNS のトピック（`fitlog-alerts`）からメールで知らせ、P3 は記録だけ（7.3） | `monitoring.tf` |
 | パフォーマンステストの道具 | 一度きりの ECS のタスク（`postgres:17` の psql）のタスク定義。VPC の中の RDS に、パフォーマンステスト専用の DB `fitlog_perf` を作り、データを入れ、SQL の集計を取るために使う。変数 `perf_test = true` で apply すると、API を `fitlog_perf` につなぎ、Actuator の metrics を公開し、遅い SQL の実行計画を RDS のログに出す（既定は false。測り終えたら戻す）。手順は [パフォーマンステスト計画書](./performance-test-plan.md) に、AWS で測るとき（README の手順 6）に書き足す | `perf.tf`・`ecs.tf`・`rds.tf` |
 | 構築方法 | Terraform（`infra/` 配下）。構成の正確な内容はコードを正とする。state は手元に置く（Git には入れない） | |
 
@@ -220,7 +223,7 @@ Spring Boot の `application.yml`・`application-production.yml` が、次の値
 | メール | `MAIL_TRANSPORT=ses`・`MAIL_FROM`・`AWS_REGION` | SES で送る（`application-production.yml` でも既定を `ses` にしている。手元の Mailpit には送らない）。送信元は `terraform.tfvars` の `mail_from`（SES で確認済みのアドレス） |
 | メールのリンク | `APP_BASE_URL` | CloudFront の URL（`https://xxxx.cloudfront.net`）。確認メール・パスワードの再設定のリンクの先頭になる。`application-production.yml` では既定を空にしているので、設定し忘れると壊れたリンクになり、すぐ気づける（手元の `http://localhost:5173` が本番のメールに入らない） |
 | API 仕様書（Swagger UI） | `SPRINGDOC_ENABLED`（設定不要） | 本番では仕様書と Swagger UI を閉じ、API の一覧を外に見せない（`application-production.yml` で既定を閉じているので、設定し忘れても公開されない） |
-| ログのバージョン | `APP_VERSION` | ログに入れるリリースの版。`deploy.sh` が git のコミットの短いハッシュをイメージに入れる（`docker build --build-arg`。コミットしていない変更があれば `-dirty` を付ける） |
+| ログのバージョン | `APP_VERSION` | ログに入れるリリースの版。`deploy.sh` が git のコミットの短いハッシュをイメージに入れる（`docker build --build-arg`。コミットしていない変更があれば `-dirty` を付ける）。本番のログは JSON（ECS）で出す（[ログ・監視の運用方針](./observability.md)） |
 | metrics | `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics`（`perf_test = true` のときだけ） | パフォーマンステストで、k6 の監視役が API の中の様子（スレッド・DB の接続など）を記録するため |
 | メモリ | （Dockerfile の `-XX:MaxRAMPercentage=75`） | Java が使うメモリは、タスクのメモリ（1GB）の 75% まで |
 
@@ -260,9 +263,11 @@ Spring Boot の `application.yml`・`application-production.yml` が、次の値
 | CloudWatch Logs | 月5GB の取り込み・保存 | 14日で消すので収まる。パフォーマンステストの間は、RDS のログ（実行計画）が増える |
 | SSM パラメータストア | 標準のパラメータは無料 | 2つ使う |
 | AWS Budgets | 通知だけの予算（自動の操作を付けないもの）は無料 | 1つ使う |
+| CloudWatch のアラーム・メトリクス | アラームのメトリクス10個、カスタムメトリクス10個 | アラームは13個（5xx の割合は3つのメトリクスを使う）なので、少し超える（月に1ドル前後）。ログから作るメトリクスは7個で収まる |
+| SNS（アラームの通知） | メール1,000件 | 収まる |
 
 - 全部を動かしたままにすると、**1日 2 ドル前後**（無料利用枠が終わっている場合）。予算（月 30 ドル）に収まるよう、使う日だけ作り、終わったら消す。API だけを止めても、ALB・RDS の分はかかり続ける
-- 請求アラート（AWS Budgets）は Terraform で一緒に作る。通知先のメールアドレスは `terraform.tfvars` の `budget_alert_email`（確認のメールは届かず、そのまま通知が届く）
+- 請求アラート（AWS Budgets）と監視のアラームは Terraform で一緒に作る。通知先のメールアドレスは `terraform.tfvars` の `budget_alert_email`。請求アラートは確認のメールなしで届く。監視のアラームは、初回に AWS から確認のメール（AWS Notification - Subscription Confirmation）が届くので、リンクを押して承認する（押すまで通知は届かない）
 
 ## 構築の手順
 
@@ -284,7 +289,7 @@ cp infra/terraform.tfvars.example infra/terraform.tfvars      # 値を入れる�
 
 ```bash
 terraform -chdir=infra init
-terraform -chdir=infra plan     # 作られるものを確かめる（44個）
+terraform -chdir=infra plan     # 作られるものを確かめる（66個）
 terraform -chdir=infra apply    # 15〜20分ほどかかる（RDS と CloudFront・VPC オリジンに時間がかかる）
 infra/deploy.sh                 # ビルドして配置し、動作を確かめる
 ```
@@ -315,7 +320,7 @@ terraform -chdir=infra destroy    # 全部消す（RDS のデータと S3 の画
 - API：`./gradlew bootJar` で jar を作り、`docker build` でイメージにして ECR に送る（タグは git の短いハッシュと `latest`）。脆弱性スキャンを確かめてから、ECS のサービスを入れ替え（`update-service --force-new-deployment`）、新しいタスクが ALB のヘルスチェックに通るまで待つ。始めた入れ替えの結果を ID で確かめ、失敗して前の版に戻ったときは、最近のログを出して止まる
 - 画面：`npm run build` で作った `dist/` を S3 に送る。JS・CSS を先に送り、最後に `index.html` を送る（途中で、古い `index.html` が新しいファイルを探さないように）。前の版の JS・CSS は消さない（入れ替えの途中で、古い画面を開いている人が読み込めなくならないように）
 - DB のテーブルは、Spring Boot の起動時に Flyway が作成・更新する。すでにある行に影響するマイグレーションを含む版は、[DB 設計「本番に載せたあとのマイグレーションの確かめ方」](./database.md#本番に載せたあとのマイグレーションの確かめ方)の手順で確かめ、当てる前にスナップショットを取る（AWS でのコマンドは README の手順 6 で書き足す）
-- API の起動・停止は `infra/servers.sh start|stop|status`（ECS のタスクの数を 1／0 にする）。画面（S3・CloudFront）は止めなくてよい
+- API の起動・停止は `infra/servers.sh start|stop|status`（ECS のタスクの数を 1／0 にする）。画面（S3・CloudFront）は止めなくてよい。`stop` は「API の正常なタスクがない」アラームの通知を止めてから止め、`start`・`deploy.sh` が通知を戻す（わざと止めたときに鳴らないように）
 - タスクを止めている間にアプリを開くと、画面は出るが、API は ALB が 503 を返す（ログインなどができない）
 - ALB は止められないため、使わない期間は `terraform destroy` で環境ごと削除する
 
@@ -323,8 +328,7 @@ terraform -chdir=infra destroy    # 全部消す（RDS のデータと S3 の画
 
 | 項目 | 内容 |
 |---|---|
-| 監視のアラーム | 手順 5（ログ・監視の運用方針）で、CloudWatch のアラームと通知（SNS のトピック）を Terraform に足す。`servers.sh stop` でわざと止めるときにアラームを鳴らさない仕組みも、そのときに足す |
-| Spring Security の既定のユーザー | このアプリは JWT でログインするので使わないが、Spring Boot が起動のたびに既定のユーザーのパスワードを作ってログに出している（`Using generated security password`）。本番では CloudWatch Logs に残るので、自動の設定を止める |
+| 監視を広げる | ダッシュボード・外形監視・ALB のアクセスログ（[ログ・監視の運用方針 7.4](./observability.md#74-作らなかったもの)） |
 | 独自ドメイン | 取得したら、Route 53 と ACM（us-east-1 の証明書）を使って CloudFront に別名を付ける。SES も独自ドメインを確認して SPF・DKIM を設定すると、メールが迷惑メールに入りにくくなる |
 | SES のサンドボックスの解除 | ほかの人に使ってもらう段階になったら、本番の利用を申請する |
 | 冗長化 | 今はタスク1つ・RDS はシングル AZ。必要になったらタスクを2つにしてほかのアベイラビリティゾーンにも置き、RDS をマルチ AZ にする。ただし、毎日の掃除はタスクごとに動くので、そのときは1つのタスクだけで動かす仕組み（DB のロックなど）を足す |

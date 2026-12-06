@@ -18,6 +18,7 @@
 #   cloudfront_app.tf   … CloudFront（HTTPS の入口。画面と API を振り分ける）
 #   security_headers.tf … セキュリティのヘッダー（CloudFront のレスポンスヘッダーポリシー）
 #   budget.tf           … 請求アラート
+#   monitoring.tf       … 監視のアラームと通知（docs/observability.md）
 #   perf.tf             … パフォーマンステストで DB を操作する一度きりのタスク
 
 terraform {

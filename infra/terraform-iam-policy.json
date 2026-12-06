@@ -23,7 +23,10 @@
         "sts:GetCallerIdentity",
         "ses:GetEmailIdentity",
         "ses:ListEmailIdentities",
-        "ses:GetAccount"
+        "ses:GetAccount",
+        "logs:TestMetricFilter",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:GetMetricData"
       ],
       "Resource": "*"
     },
@@ -206,7 +209,10 @@
         "logs:UntagResource",
         "logs:ListTagsForResource",
         "logs:FilterLogEvents",
-        "logs:StartLiveTail"
+        "logs:StartLiveTail",
+        "logs:PutMetricFilter",
+        "logs:DeleteMetricFilter",
+        "logs:DescribeMetricFilters"
       ],
       "Resource": [
         "arn:aws:logs:*:*:log-group:/ecs/fitlog-*",
@@ -298,6 +304,27 @@
         "ses:ListTagsForResource"
       ],
       "Resource": "arn:aws:ses:*:*:identity/*"
+    },
+    {
+      "Sid": "AlertTopic",
+      "Effect": "Allow",
+      "Action": "sns:*",
+      "Resource": "arn:aws:sns:*:*:fitlog-*"
+    },
+    {
+      "Sid": "Alarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:EnableAlarmActions",
+        "cloudwatch:DisableAlarmActions",
+        "cloudwatch:SetAlarmState",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource",
+        "cloudwatch:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:cloudwatch:*:*:alarm:fitlog-*"
     }
   ]
 }

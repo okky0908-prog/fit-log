@@ -174,6 +174,17 @@ for _ in $(seq 1 30); do
   [ "${ROLLOUT}" != "PRIMARY IN_PROGRESS" ] && break
   sleep 10
 done
+# servers.sh stop で止めていた「API の正常なタスクがない」アラームの通知を戻す。
+# アラームが ALARM（止めていた間の状態）から戻るのを待ってから戻す（先に戻すと「OK に戻った」メールだけが届くため）
+HEALTH_ALARM="$(tfout api_health_alarm_name)"
+if [ "$(aws cloudwatch describe-alarms --region "${AWS_REGION}" --alarm-names "${HEALTH_ALARM}" --query 'MetricAlarms[0].ActionsEnabled' --output text)" = "False" ]; then
+  echo "==> アラーム ${HEALTH_ALARM} が OK に戻るのを待ってから、通知を戻す（最大6分）"
+  for _ in $(seq 1 36); do
+    [ "$(aws cloudwatch describe-alarms --region "${AWS_REGION}" --alarm-names "${HEALTH_ALARM}" --query 'MetricAlarms[0].StateValue' --output text)" != "ALARM" ] && break
+    sleep 10
+  done
+  aws cloudwatch enable-alarm-actions --region "${AWS_REGION}" --alarm-names "${HEALTH_ALARM}"
+fi
 case "${ROLLOUT}" in
   "PRIMARY COMPLETED") ;;
   "PRIMARY IN_PROGRESS")
