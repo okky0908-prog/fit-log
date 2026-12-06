@@ -2,7 +2,7 @@
 
 [非機能要件](./non-functional-requirements.md)の「性能」を満たしているかを、負荷をかけて確かめる計画。機能が正しく動くかは [テスト計画書](./test-plan.md) で扱い、この計画書では「速さ」と「たくさん使われても壊れないか」を扱う。前回の SNS アプリの計画書を土台にし、このアプリで重くなりそうな箇所（集計・推移、一覧の自己ベストの印、公開範囲の判定が入るタイムライン、短い語の検索）を足した。
 
-**パフォーマンステストは CI で毎回動かさない。** 時間がかかり、動かす環境によって結果が変わるため、必要なときに手で動かす（[8章](#8-動かし方)）。CI では、シナリオの型チェックだけを行う。
+**パフォーマンステストは CI で毎回動かさない。** 時間がかかり、動かす環境によって結果が変わるため、必要なときに手で動かす（[8章](#8-動かし方)）。CI では、シナリオの型チェックだけを行う（CI の「フロントエンド」のジョブの中で `perf/` の `npm run typecheck`）。
 
 ## 1. 目的と合格の基準
 
@@ -174,7 +174,7 @@ k6 の出力そのもの（JSON・CSV）は `perf/results/` に置き、Git に�
 
 ## 8. 動かし方
 
-前回の構成を引き継ぐ（次の PR から作る）。
+前回の構成を引き継ぐ。
 
 ```
 perf/
@@ -182,8 +182,8 @@ perf/
   data/        テストデータを作る SQL（seed.sql）、実行計画を見る SQL（explain.sql）
   scenarios/   k6 のスクリプト（smoke・load・stress・soak・login。6.2）
     lib/       API の呼び出し・利用者の操作（6.1 の割合）・監視役（metrics の記録）・合格の基準（thresholds）
-  run.sh       perf/run.sh <シナリオ> [接続先の URL]  ← Docker の k6 で動かす
-  db-report.sh perf/db-report.sh reset|top|explain  ← pg_stat_statements の集計・実行計画
+  run.sh       perf/run.sh <シナリオ> [接続先の URL]  ← Docker の k6（grafana/k6:2.4.0）で動かす
+  db-report.sh perf/db-report.sh reset|top  ← pg_stat_statements の集計（実行計画の explain は測定の PR で足す）
   analyze.py   python3 perf/analyze.py <CSV>  ← k6 の結果を時間ごと（人数ごと）に集計する
   results/     k6 の結果。Git には入れない
   package.json・tsconfig.json  シナリオの型チェック（TypeScript・@types/k6）
@@ -204,9 +204,13 @@ POSTGRES_DB=fitlog_perf MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics
 perf/run.sh smoke
 perf/db-report.sh reset
 perf/run.sh load          # 50人・10分。短く試すときは VUS=10 DURATION=1m perf/run.sh load
+# 10倍のデータのときは、USERS=3000 HEAVY_USERS=300 を付ける
 perf/db-report.sh top
 ```
 
+- 利用者（VU）は、番号に対応するテスト用ユーザーでログインする。3割の VU は、よく使う人（`perf00001`〜`perf00030`）になる（`lib/api.ts` の `userForVu`）
+- 集計・推移の API（週間・月間・カレンダー・ランニング・種目の一覧と推移・体重の推移）は、API ごとにも p95 < 500ms の基準を付ける（`lib/api.ts` の `STATS_API_NAMES`）。ほかの API の p95 は、遅い API を見つけるために結果に出すだけで、合否には使わない
+- 負荷・ストレス・耐久・ログイン集中では、監視役（1人）が metrics（ヒープ・GC・CPU・接続プール）を定期的に読み、k6 の結果に `backend_*` として残す。時間ごとの変化は `python3 perf/analyze.py <CSV>` で見る
 - バックエンドは決まったポート（8080）で起動する（[CLAUDE.md](../CLAUDE.md) のポートの決まり）。k6 はコンテナの中で動くので、`http://host.docker.internal:8080` でつなぐ
 - 合格の基準を満たさないと、k6 は 0 以外の終了コードで終わる。スモークは1つでも失敗したら止まる
 - テストを流すとデータが少し増える（記録・コメント・ナイストレーニングなど）。前回と同じデータで比べるときは、`perf/setup-db.sh` で入れ直す

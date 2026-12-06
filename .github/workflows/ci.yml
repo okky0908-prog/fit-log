@@ -103,6 +103,13 @@ jobs:
       - name: テストとカバレッジ
         run: npm run test:coverage
 
+      # パフォーマンステストのシナリオ（perf/。k6 は .ts の型を取り除いて実行するだけなので、型が合っているかはここで確かめる。
+      # 負荷をかける本体は CI では動かさない。docs/performance-test-plan.md「8. 動かし方」）。
+      # ジョブを分けるとブランチ保護の必須のチェックも直す必要があるので、画面と同じ TypeScript を使うこのジョブで行う
+      - name: パフォーマンステストのシナリオの型チェック
+        working-directory: perf
+        run: npm ci && npm run typecheck
+
       - name: カバレッジのレポートを保存
         if: success() || failure()
         uses: actions/upload-artifact@v7
