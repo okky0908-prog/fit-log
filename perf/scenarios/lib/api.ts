@@ -164,10 +164,23 @@ function json<T>(res: Response): T | null {
   }
 }
 
-function get<T = unknown>(name: string, path: string): T | null {
-  const res = http.get(`${BASE_URL}${path}`, params(name));
-  check(res, { [`${name} が 200`]: (r) => r.status === 200 });
+function get<T = unknown>(name: string, path: string, allowForbidden = false): T | null {
+  // 403 を正しい応答として扱うときは、k6 がエラーに数えないようにする（エラー率の基準に入れない）
+  const res = http.get(`${BASE_URL}${path}`, {
+    ...params(name),
+    ...(allowForbidden ? { responseCallback: http.expectedStatuses(200, 403) } : {}),
+  });
+  if (allowForbidden) {
+    check(res, { [`${name} が 200 か 403`]: (r) => r.status === 200 || r.status === 403 });
+  } else {
+    check(res, { [`${name} が 200`]: (r) => r.status === 200 });
+  }
   return res.status === 200 ? json(res) : null;
+}
+
+/** 鍵アカウント（テストデータでは番号が10の倍数の人）か */
+function isPrivateUser(name: string): boolean {
+  return parseInt(name.slice(4), 10) % 10 === 0;
 }
 
 function send<T = unknown>(
@@ -366,10 +379,12 @@ export function viewProfile(name: string = someOtherUsername()): void {
   get('GET /api/users/{username}', `/api/users/${name}`);
   remember(get<Page<WorkoutCard>>('GET /api/users/{username}/workouts', `/api/users/${name}/workouts`));
   get('GET /api/users/{username}/goals', `/api/users/${name}/goals`);
+  // 鍵アカウントのフォロー一覧は、承認されたフォロワーにしか見せない（403。アプリの決まりどおり）
+  const forbiddenOk = isPrivateUser(name);
   if (Math.random() < 0.5) {
-    get('GET /api/users/{username}/followers', `/api/users/${name}/followers`);
+    get('GET /api/users/{username}/followers', `/api/users/${name}/followers`, forbiddenOk);
   } else {
-    get('GET /api/users/{username}/following', `/api/users/${name}/following`);
+    get('GET /api/users/{username}/following', `/api/users/${name}/following`, forbiddenOk);
   }
 }
 

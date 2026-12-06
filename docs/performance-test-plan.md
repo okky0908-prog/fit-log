@@ -107,7 +107,7 @@ perf/setup-db.sh base   # 基準の規模（10倍は x10）
 
 ## 5. 重点的に確かめる箇所
 
-コードを読んで、遅くなりそうだと考えた箇所。測定では、ここの `EXPLAIN (ANALYZE, BUFFERS)` を必ず残す（`perf/data/explain.sql`）。
+コードを読んで、遅くなりそうだと考えた箇所。測定では、遅かった SQL の `EXPLAIN (ANALYZE, BUFFERS)` を必ず残す。実行計画は、手で書き写した SQL ではなく、アプリ（jOOQ）が実際に流した SQL を実際の値のまま取る（PostgreSQL の `auto_explain`。`perf/db-report.sh explain-on`）。
 
 | 箇所 | 心配な点 |
 |---|---|
@@ -179,11 +179,11 @@ k6 の出力そのもの（JSON・CSV）は `perf/results/` に置き、Git に�
 ```
 perf/
   setup-db.sh  perf/setup-db.sh base|x10  ← 専用の DB fitlog_perf を作り、テストデータを入れる（4章）
-  data/        テストデータを作る SQL（seed.sql）、実行計画を見る SQL（explain.sql）
+  data/        テストデータを作る SQL（seed.sql）
   scenarios/   k6 のスクリプト（smoke・load・stress・soak・login。6.2）
     lib/       API の呼び出し・利用者の操作（6.1 の割合）・監視役（metrics の記録）・合格の基準（thresholds）
   run.sh       perf/run.sh <シナリオ> [接続先の URL]  ← Docker の k6（grafana/k6:2.4.0）で動かす
-  db-report.sh perf/db-report.sh reset|top  ← pg_stat_statements の集計（実行計画の explain は測定の PR で足す）
+  db-report.sh perf/db-report.sh reset|top|explain-on|explain-off|explain-log  ← pg_stat_statements の集計、遅い SQL の実行計画（auto_explain）
   analyze.py   python3 perf/analyze.py <CSV>  ← k6 の結果を時間ごと（人数ごと）に集計する
   results/     k6 の結果。Git には入れない
   package.json・tsconfig.json  シナリオの型チェック（TypeScript・@types/k6）
@@ -213,6 +213,8 @@ perf/db-report.sh top
 - 負荷・ストレス・耐久・ログイン集中では、監視役（1人）が metrics（ヒープ・GC・CPU・接続プール）を定期的に読み、k6 の結果に `backend_*` として残す。時間ごとの変化は `python3 perf/analyze.py <CSV>` で見る
 - バックエンドは決まったポート（8080）で起動する（[CLAUDE.md](../CLAUDE.md) のポートの決まり）。k6 はコンテナの中で動くので、`http://host.docker.internal:8080` でつなぐ
 - 合格の基準を満たさないと、k6 は 0 以外の終了コードで終わる。スモークは1つでも失敗したら止まる
+- 実行計画を取るときは、`perf/db-report.sh explain-on 30`（30ms より遅い SQL）→ バックエンドを起動し直す → 短い負荷（`VUS=10 DURATION=1m perf/run.sh load`）→ `perf/db-report.sh explain-log` の順。計画を取る間はすべての SQL の時間を細かく測って遅くなるので、負荷の数値は `explain-off` にしてから（起動し直してから）測る
+- 測っている途中で Mac が眠ると、時計が飛んでアクセストークン（15分）が切れ、401 が出て結果が使えなくなる（初回の測定で起きた）。`perf/run.sh` は macOS では `caffeinate -i` を付けて動かすが、バックエンドを別に起動するときも `caffeinate -i java …` のようにする
 - テストを流すとデータが少し増える（記録・コメント・ナイストレーニングなど）。前回と同じデータで比べるときは、`perf/setup-db.sh` で入れ直す
 - Actuator の `metrics` は、ふだんは公開していない。性能テストのときだけ、上の環境変数で公開する。`health` 以外はログインが必要なので、監視役はテスト用のユーザーでログインして読む
 
