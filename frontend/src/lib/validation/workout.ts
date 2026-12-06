@@ -19,6 +19,9 @@ export interface SetForm {
   distance: string
 }
 
+/** 空のセット（種目を足したとき・前のセットがないときに入れる） */
+export const EMPTY_SET: SetForm = { weight: '', reps: '', duration: '', distance: '' }
+
 /** 種目の入力。名前・部位・記録方式は、種目を選んだときに入れて、表示とチェックに使う */
 export interface ExerciseForm {
   exerciseId: number
