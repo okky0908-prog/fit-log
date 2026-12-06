@@ -122,7 +122,8 @@
 | **Amazon SES**（採用） | AWS の中で完結し、ECS のタスクの IAM ロールで送れる（鍵を保存しなくて済む）。安い |
 | SendGrid / Resend | API キーを SSM に保存して管理する必要がある |
 
-- 送信はアプリの中の小さな interface にまとめ、**本番は AWS SDK v2 の SES クライアント**、**手元の開発とテストは SMTP で Mailpit** に送る。Mailpit は送ったメールを画面と API で確かめられる
+- 送信はアプリの中の小さな interface（`MailGateway`）にまとめ、**本番は AWS SDK v2 の SES クライアント**（`SesMailGateway`）、**手元の開発とテストは SMTP で Mailpit**（`SmtpMailGateway`）に送る。Mailpit は送ったメールを画面と API で確かめられる
+- どちらで送るかは設定 `app.mail.transport`（環境変数 `MAIL_TRANSPORT`。`smtp`（既定）／`ses`）で選ぶ。書き間違いは起動の失敗にする。SES の失敗は SMTP と同じ例外（Spring の `MailException`）に変え、呼び出し側の扱いを変えない
 - SES は最初「サンドボックス」（確認済みのアドレスにしか送れない）の状態なので、ほかの人に送るには解除の申請が要る
 - 送信元として独自ドメインを確認して、SPF・DKIM を設定すると、メールが迷惑メールに入りにくくなる（独自ドメインを取得するかは [要件定義書 10章](./requirements.md) の未決定事項）
 
