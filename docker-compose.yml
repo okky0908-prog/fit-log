@@ -7,6 +7,9 @@ services:
     # pg_bigm 入りの PostgreSQL 17（テストと同じ db/Dockerfile）
     build: ./db
     image: fitlog-postgres:local
+    # SQL ごとの実行時間を集計する拡張を読み込む（パフォーマンステストの perf/db-report.sh で使う。
+    # docs/performance-test-plan.md）。拡張を作るのは専用の DB fitlog_perf だけで、開発用の DB には作らない
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fitlog}
       POSTGRES_USER: ${POSTGRES_USER:-fitlog}
