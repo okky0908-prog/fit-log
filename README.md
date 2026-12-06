@@ -48,6 +48,7 @@
 | [データ構造・ER図](docs/database.md) | ER図・テーブル定義・制約・インデックス・集計の SQL・閲覧の制御の条件・件数の上限の守り方 |
 | [API 設計](docs/api.md) | REST API の一覧（76本）・共通のルール（単位・閲覧の制御・ページング）・エラーの一覧・リクエストとレスポンス |
 | [非機能要件](docs/non-functional-requirements.md) | 性能（想定の規模・応答時間・集計と検索の基準）・可用性と費用・セキュリティ・メール・保守性・互換性・データの永続性 |
+| [パフォーマンステスト計画書](docs/performance-test-plan.md) | 性能の合格の基準、テストデータ（基準・10倍）、重点的に確かめる箇所、k6 のシナリオ、動かし方、ブラウザでの測定 |
 | [技術スタック](docs/tech-stack.md) | 使う技術・バージョンと、比べた候補・選んだ理由 |
 | [テスト計画書](docs/test-plan.md) | テストの技法・層ごとの対象、横断して確かめる観点（閲覧の制御・健康情報・単位の換算・日付など）、ケースの設計、完了の基準 |
 | [モックアップ実装計画書](docs/mockup-plan.md) | 本実装の前に作った、HTML・CSS・JavaScript だけで動くモックアップの内容・初期データ・本実装との違い・確かめた結果 |
@@ -87,7 +88,7 @@ AWS は動かしている時間だけ費用がかかるので、手元で性能�
 | 順 | 内容 | 成果物 | 目安 |
 |---|---|---|---|
 | 1 | 非機能要件の数値を決める | [非機能要件](docs/non-functional-requirements.md) | 1日 |
-| 2 | パフォーマンステストの計画・テストデータ・k6 のシナリオ | `docs/performance-test-plan.md`・`perf/` | 1.5日 |
+| 2 | パフォーマンステストの計画・テストデータ・k6 のシナリオ | [パフォーマンステスト計画書](docs/performance-test-plan.md)・`perf/` | 1.5日 |
 | 3 | 手元で測り、遅い箇所を直す（直すときは TDD） | `docs/performance-test-results.md` | 1〜2日 |
 | 4 | インフラの設計と Terraform・デプロイのスクリプト | `docs/infrastructure.md`・`infra/` | 2日 |
 | 5 | ログ・監視の運用方針と CloudWatch のアラーム | `docs/observability.md` | 0.5〜1日 |
