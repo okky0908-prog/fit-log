@@ -51,6 +51,7 @@
 | [パフォーマンステスト計画書](docs/performance-test-plan.md) | 性能の合格の基準、テストデータ（基準・10倍）、重点的に確かめる箇所、k6 のシナリオ、動かし方、ブラウザでの測定 |
 | [パフォーマンステストの結果](docs/performance-test-results.md) | 測った日・環境・データの規模ごとの結果（応答時間・エラー率・SQL の上位・実行計画）と、見つかった問題 |
 | [技術スタック](docs/tech-stack.md) | 使う技術・バージョンと、比べた候補・選んだ理由 |
+| [インフラ構成](docs/infrastructure.md) | AWS の構成（CloudFront + S3 + 内部用の ALB + ECS Fargate + RDS + SES）・本番用の設定・費用・構築とデプロイの手順 |
 | [テスト計画書](docs/test-plan.md) | テストの技法・層ごとの対象、横断して確かめる観点（閲覧の制御・健康情報・単位の換算・日付など）、ケースの設計、完了の基準 |
 | [モックアップ実装計画書](docs/mockup-plan.md) | 本実装の前に作った、HTML・CSS・JavaScript だけで動くモックアップの内容・初期データ・本実装との違い・確かめた結果 |
 
@@ -91,7 +92,7 @@ AWS は動かしている時間だけ費用がかかるので、手元で性能�
 | 1 | 非機能要件の数値を決める | [非機能要件](docs/non-functional-requirements.md) | 1日 |
 | 2 | パフォーマンステストの計画・テストデータ・k6 のシナリオ | [パフォーマンステスト計画書](docs/performance-test-plan.md)・`perf/` | 1.5日 |
 | 3 | 手元で測り、遅い箇所を直す（直すときは TDD） | [パフォーマンステストの結果](docs/performance-test-results.md) | 1〜2日 |
-| 4 | インフラの設計と Terraform・デプロイのスクリプト | `docs/infrastructure.md`・`infra/` | 2日 |
+| 4 | インフラの設計と Terraform・デプロイのスクリプト | [インフラ構成](docs/infrastructure.md)・`infra/` | 2日 |
 | 5 | ログ・監視の運用方針と CloudWatch のアラーム | `docs/observability.md` | 0.5〜1日 |
 | 6 | AWS で測る。マイグレーションの確かめ方の AWS のコマンドを書き足す | 結果の記録 | 1日 |
 | 7 | ブラウザのパフォーマンステスト（表示の時間・レイアウトのずれ） | 結果の記録 | 0.5日 |
@@ -244,6 +245,7 @@ frontend/                    React・TypeScript・Vite
   src/test/                  テストの共通の準備（setup.ts）・層のフォルダーのテスト
 db/Dockerfile                pg_bigm 入りの PostgreSQL 17（テストと docker-compose で共通）
 docker-compose.yml           手元の開発の DB・メール（Mailpit）・S3 の代わり（LocalStack）
+infra/                       AWS の Terraform・デプロイ（deploy.sh）・API の起動と停止（servers.sh）。backend/Dockerfile が API のコンテナ
 localstack/init/ready.d/     LocalStack の起動時に画像のバケットを作るスクリプト
 docs/                        設計のドキュメント
 mockup/                      モックアップ（本実装では直さない参考資料）

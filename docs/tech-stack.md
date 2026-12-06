@@ -217,7 +217,7 @@
 
 ## 8. インフラ（AWS）
 
-構成は、次の段階で [インフラ構成](./infrastructure.md) にまとめる（Terraform のコードは `infra/`）。前回の構成を土台にする。
+構成は [インフラ構成](./infrastructure.md) にまとめた（Terraform のコードは `infra/`）。前回の構成を土台にしている。
 
 | 項目 | 技術 | 前回 | 理由・補足 |
 |---|---|---|---|
@@ -226,7 +226,7 @@
 | 画面の配信 | S3 + CloudFront、CloudFront Functions | ○ | |
 | HTTPS の入口 | CloudFront（`/api/*` は内部用の ALB へ） | ○ | |
 | ロードバランサー | ALB | ○ | |
-| DB | RDS for PostgreSQL 17（pg_bigm を有効にする） | ○ | |
+| DB | RDS for PostgreSQL 17（pg_bigm を有効にする。RDS の 17.9 で使えることを確かめた） | ○ | パラメータグループで pg_stat_statements・auto_explain を読み込む（パフォーマンステストの SQL の分析） |
 | 画像 | S3（**公開しない**。署名付き URL で配信） | 変更 | 前回は CloudFront で公開していた。3.9 |
 | メール | **Amazon SES** | 新規 | 3.8。ECS のタスクの IAM ロールに送信の権限を付ける |
 | 秘密の値 | SSM パラメータストア（SecureString） | ○ | |
