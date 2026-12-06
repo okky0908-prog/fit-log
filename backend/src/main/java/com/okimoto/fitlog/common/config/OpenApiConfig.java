@@ -3,6 +3,7 @@ package com.okimoto.fitlog.common.config;
 import com.okimoto.fitlog.auth.config.SecurityConfig;
 import com.okimoto.fitlog.common.controller.ApiError;
 import com.okimoto.fitlog.common.controller.ErrorCode;
+import com.okimoto.fitlog.common.controller.Password;
 import com.okimoto.fitlog.common.controller.TextLength;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
@@ -129,13 +130,21 @@ public class OpenApiConfig {
   }
 
   /**
-   * {@link TextLength} の文字数を、仕様書の minLength・maxLength に載せる（標準の @Size などは springdoc が載せる）。JSON の
-   * record の項目に効く
+   * {@link TextLength}・{@link Password} の文字数を、仕様書の minLength・maxLength に載せる（標準の @Size などは springdoc
+   * が載せる）。JSON の record の項目に効く
    */
   @Bean
   PropertyCustomizer textLengthPropertyCustomizer() {
     return (property, type) -> {
       if (type.getCtxAnnotations() != null) {
+        // パスワード（@Password）は、重ねた決まりを springdoc が読まないので、文字数を載せる
+        if (Arrays.stream(type.getCtxAnnotations()).anyMatch(Password.class::isInstance)) {
+          property.setMinLength(Password.MIN);
+          property.setMaxLength(Password.MAX);
+          if (type.getParent() != null && type.getPropertyName() != null) {
+            type.getParent().addRequiredItem(type.getPropertyName());
+          }
+        }
         Arrays.stream(type.getCtxAnnotations())
             .filter(TextLength.class::isInstance)
             .findFirst()

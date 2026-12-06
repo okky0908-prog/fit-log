@@ -1,7 +1,7 @@
 package com.okimoto.fitlog.workout.calc;
 
+import com.okimoto.fitlog.common.calc.Units;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -21,12 +21,6 @@ public final class SetRules {
   static final String MI_DISTANCE = "距離は0.01〜310.68マイルの範囲で、小数第2位まで入力してください";
   static final String NOT_ALLOWED = "この種目では入力できません";
 
-  private static final BigDecimal KG_PER_LB = new BigDecimal("0.45359237");
-  private static final BigDecimal KM_PER_MILE = new BigDecimal("1.609344");
-
-  /** 保存する重量・距離の小数の桁 */
-  private static final int STORED_SCALE = 3;
-
   private SetRules() {}
 
   /**
@@ -40,7 +34,7 @@ public final class SetRules {
     switch (recordType) {
       case "weight_reps" -> {
         if (!validWeight(set.weight(), weightUnit)) {
-          errors.put("weight", "lb".equals(weightUnit) ? LB_WEIGHT : KG_WEIGHT);
+          errors.put("weight", Units.isLb(weightUnit) ? LB_WEIGHT : KG_WEIGHT);
         }
         if (!integerBetween(set.reps(), 0, 999)) {
           errors.put("reps", WEIGHT_REPS);
@@ -63,7 +57,7 @@ public final class SetRules {
           errors.put("durationSec", DURATION);
         }
         if (set.distance() != null && !validDistance(set.distance(), distanceUnit)) {
-          errors.put("distance", "mi".equals(distanceUnit) ? MI_DISTANCE : KM_DISTANCE);
+          errors.put("distance", Units.isMile(distanceUnit) ? MI_DISTANCE : KM_DISTANCE);
         }
       }
     }
@@ -83,8 +77,8 @@ public final class SetRules {
     if (weight == null) {
       return false;
     }
-    BigDecimal step = new BigDecimal("lb".equals(unit) ? "0.5" : "0.25");
-    BigDecimal max = new BigDecimal("lb".equals(unit) ? "1100" : "500");
+    BigDecimal step = new BigDecimal(Units.isLb(unit) ? "0.5" : "0.25");
+    BigDecimal max = new BigDecimal(Units.isLb(unit) ? "1100" : "500");
     return weight.compareTo(step) >= 0
         && weight.compareTo(max) <= 0
         && weight.remainder(step).signum() == 0;
@@ -111,12 +105,10 @@ public final class SetRules {
   }
 
   private static BigDecimal toKg(BigDecimal weight, String unit) {
-    BigDecimal kg = "lb".equals(unit) ? weight.multiply(KG_PER_LB) : weight;
-    return kg.setScale(STORED_SCALE, RoundingMode.HALF_UP);
+    return Units.storedKg(weight, unit);
   }
 
   private static BigDecimal toKm(BigDecimal distance, String unit) {
-    BigDecimal km = "mi".equals(unit) ? distance.multiply(KM_PER_MILE) : distance;
-    return km.setScale(STORED_SCALE, RoundingMode.HALF_UP);
+    return Units.storedKm(distance, unit);
   }
 }

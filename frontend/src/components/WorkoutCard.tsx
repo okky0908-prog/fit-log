@@ -20,8 +20,7 @@ interface Props {
 /**
  * 投稿カード（docs/screens.md「投稿カード」。タイムライン・プロフィールで共通）。カードの余白を押すと S-12 投稿詳細へ。
  * キーボード・読み上げでは、実施日のリンクで詳細へ移る。
- *
- * ハッシュタグのリンクは段階 4 で足す
+ * ひとことのハッシュタグは、そのハッシュタグの検索へのリンクにする（BodyText）
  */
 export function WorkoutCard({ workout, now }: Props) {
   const { user } = useAuth()

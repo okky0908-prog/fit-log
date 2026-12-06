@@ -11,8 +11,7 @@ import java.time.LocalDate;
 /**
  * 自分の目標（docs/api.md「Goal」）。目標値は保存した単位（日数・kg・分・km）。
  *
- * <p>まだ作っていない項目は、決まった値を返す：{@code progress}・{@code history}・{@code bodyWeight} は null（段階 3 の 1-2
- * で計算する）
+ * <p>{@code history} はくり返しの目標だけ、{@code bodyWeight} は体重の目標だけで、ほかは null（docs/api.md「Goal」）
  *
  * @param exercise 対象の種目。なければ null
  * @param expired 期限切れか（期限を過ぎて未達成）

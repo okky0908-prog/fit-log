@@ -15,7 +15,12 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>文字数の上限（{@code @Size(max)}）と同じ値と組み合わせる前提で、文字数が max を超えるときと null は確かめない（そちらの決まりで止める）
  */
-@Target({ElementType.FIELD, ElementType.RECORD_COMPONENT, ElementType.PARAMETER})
+@Target({
+  ElementType.FIELD,
+  ElementType.RECORD_COMPONENT,
+  ElementType.PARAMETER,
+  ElementType.ANNOTATION_TYPE
+})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = MaxBytes.Validator.class)
 public @interface MaxBytes {

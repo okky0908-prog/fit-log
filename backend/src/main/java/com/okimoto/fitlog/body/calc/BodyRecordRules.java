@@ -1,7 +1,7 @@
 package com.okimoto.fitlog.body.calc;
 
+import com.okimoto.fitlog.common.calc.Units;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,11 +19,6 @@ public final class BodyRecordRules {
   static final String BODY_FAT = "体脂肪率は1.0〜75.0%の範囲で、0.1%刻みで入力してください";
   static final String UNIT = "体重の単位を選んでください";
 
-  private static final BigDecimal KG_PER_LB = new BigDecimal("0.45359237");
-
-  /** 保存する体重の小数の桁 */
-  private static final int STORED_SCALE = 3;
-
   private BodyRecordRules() {}
 
   /**
@@ -34,11 +29,11 @@ public final class BodyRecordRules {
   public static Map<String, String> check(
       BigDecimal weight, String weightUnit, BigDecimal bodyFatPct) {
     Map<String, String> errors = new LinkedHashMap<>();
-    if ("kg".equals(weightUnit)) {
+    if (Units.KG.equals(weightUnit)) {
       if (!inSteps(weight, "20.0", "300.0", "0.1")) {
         errors.put("weight", KG_WEIGHT);
       }
-    } else if ("lb".equals(weightUnit)) {
+    } else if (Units.isLb(weightUnit)) {
       if (!inSteps(weight, "44.0", "661.0", "0.2")) {
         errors.put("weight", LB_WEIGHT);
       }
@@ -53,8 +48,7 @@ public final class BodyRecordRules {
 
   /** {@link #check} を通った体重を、保存する kg（小数第3位に四捨五入）にする */
   public static BigDecimal toKg(BigDecimal weight, String weightUnit) {
-    BigDecimal kg = "lb".equals(weightUnit) ? weight.multiply(KG_PER_LB) : weight;
-    return kg.setScale(STORED_SCALE, RoundingMode.HALF_UP);
+    return Units.storedKg(weight, weightUnit);
   }
 
   /**

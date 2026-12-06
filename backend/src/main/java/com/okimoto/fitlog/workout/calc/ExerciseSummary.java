@@ -8,7 +8,7 @@ import java.math.BigDecimal;
  * @param exerciseId 種目
  * @param name 種目の名前
  * @param recordType 記録方式
- * @param personalBest 自己ベストを更新したか（段階 2 で作る。今は false）
+ * @param personalBest その記録で、その種目の自己ベストを更新したか（重量 × 回数の種目だけ true になりうる）
  * @param setCount セットの数
  * @param uniform 全セットが同じ値か（時間・距離の種目では null）
  * @param weightKg 重量 × 回数：全セットが同じならその値、違えば最大のセットの値

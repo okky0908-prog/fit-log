@@ -1,5 +1,5 @@
-// API のデータの形（docs/api.md）。段階 1 で使うもの。
-// openapi.yaml からの型の自動生成（docs/api.md の冒頭）は、API が増えたところで入れる
+// API のデータの形（docs/api.md・docs/openapi.yaml）。画面が使うものだけを、手で書く。
+// openapi.yaml からの型の自動生成（openapi-typescript）は見送った（docs/api.md「この文書と API 仕様書（OpenAPI）の分担」）
 
 /** エラーの code（docs/api.md「エラー」。画面で見分けるものだけ。ほかの値も届くので string も受ける） */
 export type ApiErrorCode =
@@ -76,7 +76,7 @@ export interface LoginInput {
   password: string
 }
 
-/** A-06 のレスポンス。email_changed（メールアドレスの変更）は段階 5 で使う */
+/** A-06 のレスポンス。verified：新規登録の確認、email_changed：メールアドレスの変更の確認 */
 export interface VerifyEmailResult {
   result: 'verified' | 'email_changed'
   email: string
@@ -93,7 +93,7 @@ export interface WorkoutSet {
   reps: number | null
   durationSec: number | null
   distanceKm: number | null
-  /** 自己ベストを出したセットか（段階 2 までは false） */
+  /** 自己ベストを出したセットか（S-12 の 🏆） */
   personalBest: boolean
 }
 
