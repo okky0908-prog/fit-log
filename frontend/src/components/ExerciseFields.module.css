@@ -1,0 +1,141 @@
+/* 種目1つとそのセットの入力（記録の作成・編集。入力の欄の見た目は、画面の .form input にそろえる） */
+
+.exercise {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.exerciseHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exerciseName {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tools {
+  display: flex;
+  gap: 4px;
+}
+
+.tools button {
+  min-width: 2.25em;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sets {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.setNumber {
+  min-width: 1.5em;
+  padding-top: 8px;
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+.cell {
+  flex: 1;
+  min-width: 0;
+}
+
+.cellWide {
+  flex: 2;
+  min-width: 0;
+}
+
+.removeSet {
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.addSet {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px dashed var(--color-primary);
+  border-radius: 8px;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.columns {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.columns .setNumber {
+  padding-top: 0;
+}
+
+/* 見出しの行で、セットの「⋮」「×」の幅をあける */
+.removeSpace {
+  width: 4.5em;
+}
+
+.setMenu {
+  position: relative;
+}
+
+.setMenuList {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  min-width: 96px;
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.setMenuList button {
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.setMenuList button:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}

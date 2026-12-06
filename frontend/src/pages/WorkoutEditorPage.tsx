@@ -1,22 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  type Control,
-  type FieldErrors,
-  type Resolver,
-  useFieldArray,
-  useForm,
-  useFormState,
-  useWatch,
-  type UseFormRegister,
-} from 'react-hook-form'
+import { type Resolver, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { ExerciseFields } from '../components/ExerciseFields'
 import { ExercisePicker } from '../components/ExercisePicker'
+import { FieldError } from '../components/FieldError'
 import { RecentWorkoutPicker } from '../components/RecentWorkoutPicker'
 import { TemplatePicker } from '../components/TemplatePicker'
-import { type ImageItem, MAX_IMAGES, WorkoutImagesField } from '../components/WorkoutImagesField'
+import { useWorkoutImages } from '../components/useWorkoutImages'
+import { WorkoutImagesField } from '../components/WorkoutImagesField'
 import {
   ApiError,
   createTemplate,
@@ -31,26 +25,25 @@ import type { Exercise, RecordType, Template, Workout } from '../lib/api/types'
 import { useAuth } from '../lib/auth/authContext'
 import { clearDraft, loadDraft, saveDraft } from '../lib/draft/workoutDraft'
 import { tokyoDate } from '../lib/format/date'
-import { shrinkImage, UNUSABLE_IMAGE_MESSAGE, UnusableImageError } from '../lib/image/shrink'
-import { bodyPartLabel, type Units } from '../lib/format/workout'
+import type { Units } from '../lib/format/workout'
 import { useToast } from '../lib/toast'
 import {
   countCharacters,
-  type ExerciseForm,
+  EMPTY_SET,
   formFromTemplate,
   formFromWorkout,
   normalizeBody,
-  type SetForm,
   templateFormSchema,
   toTemplateInput,
   toWorkoutInput,
   type WorkoutForm,
   workoutFormSchema,
 } from '../lib/validation/workout'
+import { arrayError } from '../lib/validation/arrayError'
+import { savedMessage, type Source, sourceFromParams } from '../lib/workout/editorSource'
 import styles from './WorkoutEditorPage.module.css'
 
 const BODY_MAX_LENGTH = 280
-const EMPTY_SET: SetForm = { weight: '', reps: '', duration: '', distance: '' }
 
 const VISIBILITIES = [
   { value: 'public', label: '🌐 公開' },
@@ -200,7 +193,7 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
         : { performedOn: today, durationMin: '', body: '', visibility: 'public', exercises: [] },
   })
   const exercises = useFieldArray({ control, name: 'exercises' })
-  const images = useImages(workout)
+  const images = useWorkoutImages(workout)
   // 種目の選択：足す（add）か、index 番目の種目を記録方式が同じ種目に変える（change）
   const [picker, setPicker] = useState<
     { mode: 'add' } | { mode: 'change'; index: number; recordType: RecordType } | null
@@ -638,326 +631,9 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
   )
 }
 
-/** 種目とセットを入れる元（テンプレートか、自分の記録） */
-interface Source {
-  kind: 'template' | 'workout'
-  id: number
-}
-
-/** URL の `?template=ID`・`?copy=ID` から、はじめに入れる元を読む。なければ null */
-function sourceFromParams(params: URLSearchParams): Source | null {
-  for (const [key, kind] of [
-    ['template', 'template'],
-    ['copy', 'workout'],
-  ] as const) {
-    const value = params.get(key)
-    if (value !== null && /^\d+$/.test(value)) {
-      return { kind, id: Number(value) }
-    }
-  }
-  return null
-}
-
-/**
- * 画像の欄の状態。今の画像（編集）のあとに、新しく選んで縮小した画像を並べる（docs/api.md A-22 の keepImageIds・images）
- */
-function useImages(workout?: Workout) {
-  const [items, setItems] = useState<ImageItem[]>(() =>
-    (workout?.images ?? []).map((image) => ({
-      kind: 'existing',
-      key: `existing-${image.id}`,
-      id: image.id,
-      url: image.url,
-    })),
-  )
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const [changed, setChanged] = useState(false)
-  const nextKey = useRef(0)
-  // 画面を閉じたら、プレビューに使った仮の URL を捨てる（ブラウザのメモリを空ける）
-  const itemsRef = useRef(items)
-  useEffect(() => {
-    itemsRef.current = items
-  }, [items])
-  useEffect(
-    () => () => {
-      for (const item of itemsRef.current) {
-        if (item.kind === 'new') URL.revokeObjectURL(item.url)
-      }
-    },
-    [],
-  )
-
-  async function add(files: File[]) {
-    const room = MAX_IMAGES - items.length
-    const messages = files.length > room ? ['画像は4枚まで選べます'] : []
-    setBusy(true)
-    const added: ImageItem[] = []
-    for (const file of files.slice(0, room)) {
-      try {
-        const blob = await shrinkImage(file)
-        nextKey.current += 1
-        added.push({
-          kind: 'new',
-          key: `new-${nextKey.current}`,
-          blob,
-          url: URL.createObjectURL(blob),
-        })
-      } catch (err) {
-        messages.unshift(err instanceof UnusableImageError ? err.message : UNUSABLE_IMAGE_MESSAGE)
-      }
-    }
-    setItems((current) => [...current, ...added])
-    setMessage(messages.length > 0 ? [...new Set(messages)].join(' ') : null)
-    setChanged(true)
-    setBusy(false)
-  }
-
-  function remove(index: number) {
-    const item = items[index]
-    if (item.kind === 'new') URL.revokeObjectURL(item.url)
-    setItems(items.filter((_, i) => i !== index))
-    setMessage(null)
-    setChanged(true)
-  }
-
-  const kept = items.filter((item) => item.kind === 'existing')
-
-  /** サーバーの画像のエラー。images[0] は新しい画像の何枚目かなので、並んでいる順の番号にする */
-  function describeError(path: string, text: string): string {
-    const match = /^images\.(\d+)$/.exec(path)
-    return match ? `画像 ${kept.length + Number(match[1]) + 1}：${text}` : text
-  }
-
-  return {
-    items,
-    busy,
-    message,
-    changed,
-    add,
-    remove,
-    setMessage,
-    describeError,
-    keptIds: () => kept.map((item) => item.id),
-    newBlobs: () => items.flatMap((item) => (item.kind === 'new' ? [item.blob] : [])),
-  }
-}
-
-/** 保存したあとのお知らせ。自己ベストを更新した種目があれば、それを伝える（docs/screens.md S-13「投稿する」） */
-function savedMessage(saved: Workout, fallback: string): string {
-  const best = saved.exercises.find((exercise) => exercise.personalBest)
-  return best ? `🏆 ${best.name}の自己ベストを更新しました！` : fallback
-}
-
 /** 前の画面へ戻る。URL を直接開いたなど、アプリの中に戻る先がなければホームへ */
 function useGoBack(): () => void {
   const navigate = useNavigate()
   const location = useLocation()
   return () => void (location.key === 'default' ? navigate('/') : navigate(-1))
-}
-
-/** 一覧そのもののエラー（「種目は1〜20件」など）。React Hook Form は一覧の欄のエラーを root に入れることがある */
-function arrayError(error: unknown): string | undefined {
-  const value = error as { message?: string; root?: { message?: string } } | undefined
-  return value?.message ?? value?.root?.message
-}
-
-function FieldError({ id, message }: { id?: string; message?: string }) {
-  return message ? (
-    <p id={id} className={styles.error}>
-      {message}
-    </p>
-  ) : null
-}
-
-interface ExerciseFieldsProps {
-  index: number
-  exercise: ExerciseForm
-  count: number
-  control: Control<WorkoutForm>
-  register: UseFormRegister<WorkoutForm>
-  errors: FieldErrors<WorkoutForm>
-  units: Units
-  getSets: () => SetForm[]
-  onMove: (to: number) => void
-  onRemove: () => void
-  onChangeExercise: () => void
-}
-
-/** セットの列の見出し（記録方式で変わる） */
-function columnLabels(recordType: ExerciseForm['recordType'], units: Units): string[] {
-  if (recordType === 'weight_reps') return [`重量（${units.weightUnit}）`, '回数']
-  if (recordType === 'reps') return ['回数']
-  return ['時間', `距離（${units.distanceUnit}・任意）`]
-}
-
-/** 種目1つと、そのセットの入力（記録方式に合わせて欄を出す） */
-function ExerciseFields({
-  index,
-  exercise,
-  count,
-  control,
-  register,
-  errors,
-  units,
-  getSets,
-  onMove,
-  onRemove,
-  onChangeExercise,
-}: ExerciseFieldsProps) {
-  // メニューを開いているセット（「上へ」「下へ」）
-  const [setMenu, setSetMenu] = useState<number | null>(null)
-  const sets = useFieldArray({ control, name: `exercises.${index}.sets` })
-  // 種目・セットを足すと、React Hook Form は一覧全体を確かめ直し、まだ触っていない欄にもエラーを入れる。
-  // 触った欄・投稿しようとしたあと・サーバーのエラーだけを出す
-  const { touchedFields, isSubmitted } = useFormState({ control })
-  const touchedSets = touchedFields.exercises?.[index]?.sets
-  const title = `${exercise.name}（${bodyPartLabel(exercise.bodyPart)}）`
-  const setErrors = errors.exercises?.[index]?.sets
-
-  /** 直前のセットと同じ値で足す（同じ重さで何セットもするため）。セットがなければ空で足す */
-  function addSet() {
-    const current = getSets()
-    sets.append({ ...(current.at(-1) ?? EMPTY_SET) })
-  }
-
-  function field(j: number, name: keyof SetForm, label: string, wide = false) {
-    const path = `exercises.${index}.sets.${j}.${name}` as const
-    const fieldError = setErrors?.[j]?.[name]
-    const visible =
-      isSubmitted || fieldError?.type === 'server' || touchedSets?.[j]?.[name] === true
-    const error = visible ? fieldError?.message : undefined
-    const errorId = `exercise-${index}-set-${j}-${name}-error`
-    return (
-      <div className={wide ? styles.cellWide : styles.cell}>
-        <input
-          aria-label={`${j + 1}セット目の${label}`}
-          inputMode={name === 'duration' ? 'text' : 'decimal'}
-          placeholder={name === 'duration' ? '0:30:00' : undefined}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          {...register(path)}
-        />
-        <FieldError id={errorId} message={error} />
-      </div>
-    )
-  }
-
-  return (
-    <section className={styles.exercise} aria-label={title}>
-      <div className={styles.exerciseHead}>
-        <h2 className={styles.exerciseName}>■ {title}</h2>
-        <div className={styles.tools}>
-          <button
-            type="button"
-            aria-label="種目を変える"
-            title="種目を変える"
-            onClick={onChangeExercise}
-          >
-            ⇄
-          </button>
-          <button
-            type="button"
-            aria-label="上へ"
-            disabled={index === 0}
-            onClick={() => onMove(index - 1)}
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            aria-label="下へ"
-            disabled={index === count - 1}
-            onClick={() => onMove(index + 1)}
-          >
-            ↓
-          </button>
-          <button type="button" aria-label="種目を削除" onClick={onRemove}>
-            ×
-          </button>
-        </div>
-      </div>
-      {sets.fields.length > 0 && (
-        // 列の見出し（入力の欄には「1セット目の重量（kg）」などの名前があるので、読み上げでは読まない）
-        <div className={styles.columns} aria-hidden="true">
-          <span className={styles.setNumber}>#</span>
-          {columnLabels(exercise.recordType, units).map((label) => (
-            <span
-              key={label}
-              className={exercise.recordType === 'reps' ? styles.cellWide : styles.cell}
-            >
-              {label}
-            </span>
-          ))}
-          <span className={styles.removeSpace} />
-        </div>
-      )}
-      <ol className={styles.sets}>
-        {sets.fields.map((set, j) => (
-          <li key={set.id} className={styles.set}>
-            <span className={styles.setNumber}>{j + 1}</span>
-            {exercise.recordType === 'weight_reps' && (
-              <>
-                {field(j, 'weight', `重量（${units.weightUnit}）`)}
-                {field(j, 'reps', '回数')}
-              </>
-            )}
-            {exercise.recordType === 'reps' && field(j, 'reps', '回数', true)}
-            {exercise.recordType === 'time_distance' && (
-              <>
-                {field(j, 'duration', '時間')}
-                {field(j, 'distance', `距離（${units.distanceUnit}）`)}
-              </>
-            )}
-            <div className={styles.setMenu}>
-              <button
-                type="button"
-                className={styles.removeSet}
-                aria-label={`${j + 1}セット目のメニュー`}
-                aria-haspopup="menu"
-                aria-expanded={setMenu === j}
-                onClick={() => setSetMenu(setMenu === j ? null : j)}
-              >
-                ⋮
-              </button>
-              {setMenu === j && (
-                <ul role="menu" className={styles.setMenuList}>
-                  {[
-                    { label: '上へ', to: j - 1 },
-                    { label: '下へ', to: j + 1 },
-                  ].map((item) => (
-                    <li key={item.label} role="none">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={item.to < 0 || item.to >= sets.fields.length}
-                        onClick={() => {
-                          sets.move(j, item.to)
-                          setSetMenu(null)
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <button
-              type="button"
-              className={styles.removeSet}
-              aria-label={`${j + 1}セット目を削除`}
-              onClick={() => sets.remove(j)}
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ol>
-      <FieldError message={arrayError(setErrors)} />
-      <button type="button" className={styles.addSet} onClick={addSet}>
-        ＋ セットを追加
-      </button>
-    </section>
-  )
 }
