@@ -350,6 +350,90 @@ class WorkoutRepositoryTest {
   }
 
   @Test
+  void 保存すると_種目の行に記録の持ち主と実施日と投稿日時と_回数1回以上のセットの最大重量を写す() {
+    long id =
+        workoutRepository.insert(
+            new NewWorkout(
+                author,
+                LocalDate.of(2026, 11, 20),
+                "",
+                null,
+                "public",
+                NOW,
+                List.of(
+                    // 一番重いセットが0回なら数えない（自己ベストと同じ決まり）
+                    exercise(BENCH_PRESS, weightReps("60.000", 10), weightReps("100.000", 0)),
+                    exercise(PUSH_UP, new StoredSet(null, 20, null, null)),
+                    exercise(BENCH_PRESS, weightReps("80.000", 0)))));
+
+    assertThat(copies(id))
+        .containsExactly(
+            tuple(author, LocalDate.of(2026, 11, 20), NOW, new BigDecimal("60.000")),
+            tuple(author, LocalDate.of(2026, 11, 20), NOW, null),
+            tuple(author, LocalDate.of(2026, 11, 20), NOW, null));
+  }
+
+  @Test
+  void 編集すると_種目の行の写しも新しい実施日と最大重量になる() {
+    long id =
+        workoutRepository.insert(
+            new NewWorkout(
+                author,
+                LocalDate.of(2026, 11, 20),
+                "",
+                null,
+                "public",
+                NOW,
+                List.of(exercise(BENCH_PRESS, weightReps("60.000", 10)))));
+
+    workoutRepository.update(
+        id,
+        new WorkoutEdit(
+            LocalDate.of(2026, 11, 18),
+            "",
+            null,
+            "public",
+            NOW.plusHours(1),
+            List.of(exercise(BENCH_PRESS, weightReps("62.500", 8), weightReps("65.000", 3)))));
+
+    assertThat(copies(id))
+        .containsExactly(tuple(author, LocalDate.of(2026, 11, 18), NOW, new BigDecimal("65.000")));
+  }
+
+  @Test
+  void 記録の実施日を変えると_DBが種目の行の写しも変える() {
+    long id = save(author, "public");
+
+    // アプリの処理を通さずに変えても、外部キー（ON UPDATE CASCADE）で写しがそろう
+    dsl.update(WORKOUTS)
+        .set(WORKOUTS.PERFORMED_ON, LocalDate.of(2026, 11, 1))
+        .where(WORKOUTS.ID.eq(id))
+        .execute();
+
+    assertThat(copies(id))
+        .extracting(t -> t.toArray()[1])
+        .containsExactly(LocalDate.of(2026, 11, 1));
+  }
+
+  /** 記録の種目の行の写し（持ち主・実施日・投稿日時・最大重量）を並び順に */
+  private List<org.assertj.core.groups.Tuple> copies(long workoutId) {
+    return dsl.select(
+            WORKOUT_EXERCISES.USER_ID,
+            WORKOUT_EXERCISES.PERFORMED_ON,
+            WORKOUT_EXERCISES.CREATED_AT,
+            WORKOUT_EXERCISES.MAX_WEIGHT_KG)
+        .from(WORKOUT_EXERCISES)
+        .where(WORKOUT_EXERCISES.WORKOUT_ID.eq(workoutId))
+        .orderBy(WORKOUT_EXERCISES.SORT_ORDER)
+        .fetch(r ->
+            tuple(
+                r.value1(),
+                r.value2(),
+                r.value3() == null ? null : r.value3().toInstant().atOffset(NOW.getOffset()),
+                r.value4()));
+  }
+
+  @Test
   void 削除すると_種目とセットも一緒に消え_ほかの記録は残る() {
     long id = save(author, "public");
     long kept = save(author, "public");

@@ -100,7 +100,7 @@ perf/setup-db.sh base   # 基準の規模（10倍は x10）
 
 - `perf/setup-db.sh` は、docker compose の PostgreSQL の中に `fitlog_perf` を**毎回作り直し**、Flyway（Docker イメージ。バックエンドと同じ 12.4.0）で同じマイグレーションを当てて、`perf/data/seed.sql` でデータを入れる。全部の表を `TRUNCATE` する方法にしなかったのは、最初から用意された種目（マイグレーションで入れる）まで消えてしまうため。`fitlog_perf` につないだバックエンドが動いていても、接続を切ってから作り直す
 - `seed.sql` は `fitlog_perf` 以外の DB と、すでにデータがある DB では止まる（開発用の `fitlog` に間違って入れないため）
-- 乱数は、行の ID などから md5 で決める（`pg_temp.r`）。`random()` と違い、実行計画や行を作る順番によらず、同じ規模なら何度作り直しても同じデータになる（日付だけは「実行した日から過去」なのでずれる）。ID を明示して入れるので、記録・種目・セットの対応も決まる
+- 乱数は、行の ID などから md5 で決める（`pg_temp.r`）。`random()` と違い、実行計画や行を作る順番によらず、同じ規模なら何度作り直しても同じデータになる（日付だけは「実行した日から過去」なのでずれる。当日の記録は投稿日時を「今より前」に切り詰めるので、入れる時刻によって当日の記録の並びと ID が少し変わる。直す前と後は、同じ回に入れたデータで比べる）。ID を明示して入れるので、記録・種目・セットの対応も決まる
 - ユーザーは `perf00001`〜（メールアドレスは `perf00001@example.com`〜）、パスワードはすべて `password123`
 - `pg_stat_statements` は、docker compose の PostgreSQL で読み込む（`docker-compose.yml` の `command`）。拡張を作るのは `fitlog_perf` だけ
 - バックエンドを `fitlog_perf` につなぐには、環境変数 `POSTGRES_DB=fitlog_perf` を付けて起動する
