@@ -561,7 +561,7 @@ erDiagram
 | goal_type | VARCHAR(20) | × | CHECK IN ('frequency', 'volume', 'weight', 'body_weight') | 種類（頻度・量・重量・体重）。あとから変えられない（F-101） |
 | name | VARCHAR(30) | × | CHECK(LENGTH(name) >= 1) | 名前（自動で作り、ユーザーが変えられる） |
 | period | VARCHAR(5) | ○ | CHECK IN ('week', 'month') | くり返しの期間（頻度・量のとき） |
-| metric | VARCHAR(10) | ○ | CHECK IN ('volume', 'duration', 'distance') | 何の合計か（量のとき）：総挙上量（kg）・運動時間（分）・距離（km） |
+| metric | VARCHAR(10) | ○ | CHECK IN ('volume', 'duration', 'distance') | 何の合計か（量のとき）：総挙上量（kg）・有酸素の時間（分）・距離（km） |
 | target_value | NUMERIC(10,3) | × | CHECK(target_value > 0) | 目標値（日数・kg・分・km） |
 | exercise_id | BIGINT | ○ | FK → exercises.id, ON DELETE NO ACTION | 対象の種目（重量のときは必須、量のときは任意） |
 | body_part | VARCHAR(10) | ○ | CHECK IN（exercises.body_part と同じ） | 対象の部位（量のときに任意） |

@@ -51,7 +51,7 @@ const TABS: { kind: RecordsKind; label: string; path: string }[] = [
 
 const METRICS: { metric: Metric; label: string }[] = [
   { metric: 'volume', label: '総挙上量' },
-  { metric: 'duration', label: '運動時間' },
+  { metric: 'duration', label: '有酸素の時間' },
 ]
 
 /** 表示する期間の集計を、週間・月間で同じ形にしたもの */
@@ -64,7 +64,7 @@ interface PeriodStats {
 
 /**
  * S-20 記録（ダッシュボード）の週間（/records）・月間（/records/month）（docs/screens.md）。
- * 期間は URL（`?week=`・`?month=`）に、グラフの値（総挙上量・運動時間）は `?metric=duration` に入れる。
+ * 期間は URL（`?week=`・`?month=`）に、グラフの値（総挙上量・有酸素の時間）は `?metric=duration` に入れる。
  *
  * カレンダーの月と記録を出す日は `?cal=`・`?day=` に入れる（週間・月間の期間とは別に動かせる）。
  *

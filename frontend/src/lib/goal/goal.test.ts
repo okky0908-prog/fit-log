@@ -53,7 +53,7 @@ describe('達成率の値', () => {
     expect(progressText(goal({}), KG)).toBe('3/4日')
   })
 
-  test('量は総挙上量（単位に換算し整数で区切る）・運動時間（分）・距離（単位に換算）', () => {
+  test('量は総挙上量（単位に換算し整数で区切る）・有酸素の時間（分）・距離（単位に換算）', () => {
     const volume = goal({ goalType: 'volume', metric: 'volume', targetValue: 2400 })
     expect(progressText({ ...volume, progress: { ...volume.progress, current: 1200 } }, KG)).toBe(
       '1,200/2,400kg',

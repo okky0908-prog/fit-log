@@ -33,7 +33,7 @@ test('今週の記録が集計とグラフに出て、表でも読め、月間�
   await expect(chart.locator('svg.recharts-surface')).toBeVisible()
   await chart.getByRole('button', { name: '表で見る' }).click()
   await expect(chart.getByRole('table').getByRole('cell', { name: '1,800kg' })).toBeVisible()
-  await chart.getByRole('button', { name: '運動時間' }).click()
+  await chart.getByRole('button', { name: '有酸素の時間' }).click()
   await expect(chart.getByRole('table').getByRole('cell', { name: '30分' })).toBeVisible()
 
   await expect(

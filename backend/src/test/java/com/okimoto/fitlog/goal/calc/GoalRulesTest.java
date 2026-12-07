@@ -118,7 +118,8 @@ class GoalRulesTest {
     @ParameterizedTest
     @CsvSource({
       "volume, 0, kg, '', 総挙上量", "volume, 1000000, kg, '', 総挙上量", "volume, 100.5, kg, '', 総挙上量",
-      "duration, 0, '', '', 運動時間", "duration, 44641, '', '', 運動時間", "duration, 30.5, '', '', 運動時間",
+      "duration, 0, '', '', 有酸素の時間", "duration, 44641, '', '', 有酸素の時間",
+          "duration, 30.5, '', '', 有酸素の時間",
       "distance, 0, '', km, 距離", "distance, 15500.01, '', km, 距離", "distance, 5.005, '', km, 距離",
       "distance, 9631.26, '', mi, 距離"
     })
@@ -356,7 +357,7 @@ class GoalRulesTest {
 
     @Test
     void 単位で換算しない目標値は_そのまま保存する() {
-      // 運動時間はポンドを送っても分のまま、距離は km ならそのまま
+      // 有酸素の時間はポンドを送っても分のまま、距離は km ならそのまま
       assertThat(GoalRules.storedTarget(volume("duration", "600", "lb", null)))
           .isEqualTo(dec("600.000"));
       assertThat(GoalRules.storedTarget(volume("distance", "10.5", null, "km")))

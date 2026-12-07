@@ -47,7 +47,7 @@ describe('前の期間との差', () => {
 })
 
 describe('集計値', () => {
-  test('トレーニング日数・総挙上量・運動時間（分）・距離と、それぞれの差', () => {
+  test('トレーニング日数・総挙上量・有酸素の時間（分）・距離と、それぞれの差', () => {
     const items = summaryItems(
       summary({
         trainingDays: 4,
@@ -67,7 +67,7 @@ describe('集計値', () => {
     expect(items.slice(0, 4)).toEqual([
       { label: 'トレーニング日数', value: '4日', diff: { text: '+1', sign: 'up' } },
       { label: '総挙上量', value: '12,450kg', diff: { text: '+800', sign: 'up' } },
-      { label: '運動時間', value: '95分', diff: { text: '−10', sign: 'down' } },
+      { label: '有酸素の時間', value: '95分', diff: { text: '−10', sign: 'down' } },
       { label: '距離', value: '15.00km', diff: { text: '+3.00', sign: 'up' } },
     ])
   })
@@ -139,7 +139,7 @@ describe('集計値', () => {
     })
   })
 
-  test('運動時間は分に四捨五入する', () => {
+  test('有酸素の時間は分に四捨五入する', () => {
     expect(summaryItems(summary({ totalDurationSec: 89 }), summary(), KG)[2].value).toBe('1分')
     expect(summaryItems(summary({ totalDurationSec: 29 }), summary(), KG)[2].value).toBe('0分')
   })
@@ -163,7 +163,7 @@ describe('グラフの点', () => {
     bodyParts: [],
   }
 
-  test('週間：曜日ごとに、総挙上量か運動時間（分）', () => {
+  test('週間：曜日ごとに、総挙上量か有酸素の時間（分）', () => {
     expect(dailyPoints(weekly, 'volume', KG).map((p) => p.label)).toEqual([
       '月',
       '火',

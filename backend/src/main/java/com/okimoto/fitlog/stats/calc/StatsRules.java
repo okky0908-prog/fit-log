@@ -29,7 +29,7 @@ public final class StatsRules {
    *
    * @param trainingDays トレーニング日数（記録がある日の数）
    * @param totalVolumeKg 総挙上量（kg）
-   * @param totalDurationSec 運動時間（秒）
+   * @param totalDurationSec 有酸素の時間（秒）
    * @param totalDistanceKm 距離（km）
    */
   public record Totals(
@@ -43,7 +43,7 @@ public final class StatsRules {
    *
    * @param date 日付
    * @param volumeKg 総挙上量（kg）
-   * @param durationSec 運動時間（秒）
+   * @param durationSec 有酸素の時間（秒）
    */
   public record Daily(LocalDate date, BigDecimal volumeKg, int durationSec) {}
 
@@ -52,7 +52,7 @@ public final class StatsRules {
    *
    * @param weekStart 週の初めの月曜（前の月の日のこともある）
    * @param volumeKg 総挙上量（kg）
-   * @param durationSec 運動時間（秒）
+   * @param durationSec 有酸素の時間（秒）
    * @param distanceKm 距離（km）
    * @param trainingDays トレーニング日数
    */

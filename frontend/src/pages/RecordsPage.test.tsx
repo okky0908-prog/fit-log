@@ -243,7 +243,7 @@ describe('週間', () => {
     expect(within(calories).getByText('※ 体重の記録がない日を除く')).toBeInTheDocument()
   })
 
-  test('曜日ごとのグラフは「表で見る」で同じ値を表で読め、運動時間に切り替えられる', async () => {
+  test('曜日ごとのグラフは「表で見る」で同じ値を表で読め、有酸素の時間に切り替えられる', async () => {
     const user = userEvent.setup()
     renderApp('/records')
 
@@ -260,8 +260,8 @@ describe('週間', () => {
       ['日', '0kg'],
     ])
 
-    await user.click(within(chart).getByRole('button', { name: '運動時間' }))
-    expect(within(chart).getByRole('button', { name: '運動時間' })).toHaveAttribute(
+    await user.click(within(chart).getByRole('button', { name: '有酸素の時間' }))
+    expect(within(chart).getByRole('button', { name: '有酸素の時間' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )

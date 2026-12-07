@@ -37,7 +37,7 @@ const MESSAGES = {
   frequency: '目標の日数は、毎週なら1〜7日、毎月なら1〜31日で入力してください',
   volumeKg: '総挙上量は1〜999,999kgの整数で入力してください',
   volumeLb: '総挙上量は1〜999,999lbの整数で入力してください',
-  duration: '運動時間は1〜44,640分の整数で入力してください',
+  duration: '有酸素の時間は1〜44,640分の整数で入力してください',
   distanceKm: '距離は0.01〜15,500kmの範囲で、小数第2位まで入力してください',
   distanceMi: '距離は0.01〜9,631.25マイルの範囲で、小数第2位まで入力してください',
   weightKg: '目標の重さは0.25〜500kgの範囲で、0.25kg刻みで入力してください',
@@ -113,7 +113,12 @@ export function autoGoalName(form: GoalForm, units: Units): string {
           : form.filter === 'part'
             ? `${bodyPartLabel(form.bodyPart)}の`
             : ''
-      const metricName = { volume: '総挙上量', duration: '運動時間', distance: '距離' }[form.metric]
+      // 有酸素の時間は、種目・部位で絞ったときは「サイクリングの時間」とする（「有酸素の有酸素の時間」にしない）
+      const metricName = {
+        volume: '総挙上量',
+        duration: what === '' ? '有酸素の時間' : '時間',
+        distance: '距離',
+      }[form.metric]
       const label =
         form.metric === 'distance' && what === '' ? 'ランニング' : `${what}${metricName}`
       const unit = {

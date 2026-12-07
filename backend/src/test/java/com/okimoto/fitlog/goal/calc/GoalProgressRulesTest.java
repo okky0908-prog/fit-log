@@ -68,7 +68,7 @@ class GoalProgressRulesTest {
     }
 
     @Test
-    void 量は合計で_運動時間は分にする() {
+    void 量は合計で_有酸素の時間は分にする() {
       GoalMeasures m =
           new GoalMeasures(
               1L,
@@ -220,7 +220,7 @@ class GoalProgressRulesTest {
     }
 
     @Test
-    void 運動時間の記録がなければ0分() {
+    void 有酸素の時間の記録がなければ0分() {
       assertThat(progress("volume", "week", "duration", "100", null, measures()).current())
           .isEqualTo(BigDecimal.ZERO);
     }

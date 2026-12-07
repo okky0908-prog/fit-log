@@ -2974,7 +2974,7 @@ components:
         durationSec:
           type: integer
           format: int32
-          description: 運動時間（秒）
+          description: 有酸素の時間（秒）
         volumeKg:
           type: number
           description: 総挙上量（kg）
@@ -3767,7 +3767,7 @@ components:
         totalDurationSec:
           type: integer
           format: int32
-          description: 運動時間
+          description: 有酸素の時間
         totalVolumeKg:
           type: number
           description: 総挙上量
@@ -4027,7 +4027,7 @@ components:
         durationSec:
           type: integer
           format: int32
-          description: 運動時間（秒）
+          description: 有酸素の時間（秒）
         trainingDays:
           type: integer
           format: int32

@@ -9,7 +9,7 @@ import java.time.LocalDate;
  * @param goalId 目標
  * @param trainingDays 頻度：今の週（月）のトレーニング日数
  * @param volumeKg 量（総挙上量）：今の週（月）の重量 × 回数の合計
- * @param durationSec 量（運動時間）：今の週（月）の時間の合計（秒）
+ * @param durationSec 量（有酸素の時間）：今の週（月）の時間の合計（秒）
  * @param distanceKm 量（距離）：今の週（月）の距離の合計
  * @param personalBestKg 重量：今の自己ベスト（1回以上のセットの最大重量）
  * @param startWeightKg 体重：開始時の体重（作った日以前で一番近い記録。なければ後で一番近い記録）

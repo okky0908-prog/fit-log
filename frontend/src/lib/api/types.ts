@@ -548,7 +548,7 @@ export interface GoalAchievements {
   totalPeriods: number
 }
 
-/** A-111・A-113 のリクエスト。目標値の単位は、重量・体重・総挙上量は weightUnit、距離は distanceUnit、運動時間は分、頻度は日数 */
+/** A-111・A-113 のリクエスト。目標値の単位は、重量・体重・総挙上量は weightUnit、距離は distanceUnit、有酸素の時間は分、頻度は日数 */
 export interface GoalInput {
   goalType: GoalType
   name: string
