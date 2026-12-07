@@ -72,6 +72,17 @@ variable "rds_instance_class" {
   }
 }
 
+variable "rds_backup_retention_days" {
+  description = "RDS の自動バックアップを残す日数。この日数の間の好きな時刻に戻せる。DB の割り当て（20GB）までの保存は無料"
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.rds_backup_retention_days >= 1 && var.rds_backup_retention_days <= 35
+    error_message = "rds_backup_retention_days は 1〜35（日）にしてください。"
+  }
+}
+
 variable "cloudfront_price_class" {
   description = "CloudFrontの価格クラス。PriceClass_200 は日本を含み、南米・オーストラリアなどを除く"
   type        = string

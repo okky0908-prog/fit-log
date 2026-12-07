@@ -81,13 +81,19 @@ resource "aws_db_instance" "this" {
   # API（Fargate）と同じアベイラビリティゾーンに置く（AZ をまたぐ通信の料金と遅れを避ける）
   availability_zone = local.primary_az
 
-  # 学習用の環境のため、自動バックアップは取らず、削除のときの最終スナップショットも残さない（無料枠を超えないように）。
-  # マイグレーションを当てる前と、データを残したいときの terraform destroy の前には、手でスナップショットを取る
-  # （docs/database.md「本番に載せたあとのマイグレーションの確かめ方」・docs/infrastructure.md）
-  backup_retention_period = 0
-  skip_final_snapshot     = true
-  deletion_protection     = false
-  apply_immediately       = true
+  # 自動バックアップを取り、残す日数の間の好きな時刻に戻せるようにする（docs/quality-check-before-aws.md 2-2）。
+  # バックアップの保存は、DB の割り当て（20GB）までは無料。取る時刻は日本時間の 2:00〜2:30（UTC で指定する）にし、
+  # 毎日 4:00 の掃除（DailyCleanupJob）と重ねない。
+  # マイグレーションを当てる前には、これとは別に手でスナップショットを取る（docs/database.md「本番に載せたあとのマイグレーションの確かめ方」）。
+  # 学習用の環境のため、削除のときの最終スナップショットは残さない（terraform destroy で自動バックアップも消える。
+  # データを残したいときは、destroy の前に手でスナップショットを取る。docs/infrastructure.md「消す」）
+  backup_retention_period = var.rds_backup_retention_days
+  backup_window           = "17:00-17:30"
+  # 自動の更新（マイナーバージョンなど）は、バックアップと重ならない日曜の日本時間 3:00〜3:30 に
+  maintenance_window  = "sun:18:00-sun:18:30"
+  skip_final_snapshot = true
+  deletion_protection = false
+  apply_immediately   = true
 
   depends_on = [aws_cloudwatch_log_group.rds]
 
