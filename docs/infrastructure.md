@@ -179,7 +179,7 @@ CloudFront が VPC の中に**ネットワークの口（ENI）**を作り、そ
 - **署名付き URL の注意**
   - API のタスクロールの認証情報は一時的なもの（数時間ごとに入れ替わる）なので、署名付き URL にもその認証情報のトークンが入る。URL の期限（2時間）より先に認証情報の期限が来ると、その URL はそこで読めなくなる。そのときは、画面を読み直せば新しい URL になる。AWS で測るとき（README の手順 6）に、画像が読めなくなることがないかを見る
   - 記録を消す・公開範囲を狭めると、新しい URL は発行しないが、すでに渡した URL は期限まで読める（最長2時間）。期限つきの URL を選んだときに受け入れた性質（[技術スタック 3.9](./tech-stack.md#39-画像の閲覧制御--s3-の署名付き-url)「期限が切れれば見られなくなる」）。記録を消したときは画像のファイルも消すので、その時点で読めなくなる
-- Terraform・`deploy.sh` を実行する IAM ユーザーの権限は `infra/terraform-iam-policy.json`（「構築の手順」）
+- Terraform・`deploy.sh` を実行する IAM ユーザーの権限は `infra/terraform-iam-policy-1.json`・`infra/terraform-iam-policy-2.json`（「構築の手順」）
 
 ### セキュリティのヘッダー
 
@@ -273,7 +273,13 @@ Spring Boot の `application.yml`・`application-production.yml` が、次の値
 
 ### 1. Terraform・デプロイを実行する IAM ユーザーに権限を付ける
 
-Terraform と `deploy.sh` を実行する IAM ユーザーに、`infra/terraform-iam-policy.json` のポリシーを付ける（管理者のアカウントで、IAM のコンソールからポリシーを作って付ける）。作るリソースの名前（`fitlog-*`）に絞れるもの（RDS・S3・ECR・ECS・ログ・SSM・IAM ロール・予算）は絞ってある。前回の SNS アプリのポリシーは `sns-app-*` に絞ってあるので、そのままでは使えない。
+Terraform と `deploy.sh` を実行する IAM ユーザーに、`infra/terraform-iam-policy-1.json`・`infra/terraform-iam-policy-2.json` の2つのポリシーを付ける（管理者のアカウントで行う）。管理ポリシーは1つ 6,144 文字（空白は数えない）までなので、2つに分けてある（1 はネットワーク・ロードバランサー・DB・S3・CloudFront・ECR、2 は ECS・ログ・SSM・IAM ロール・予算・SES・SNS・アラーム）。
+
+1. IAM のコンソールの「ポリシー」→「ポリシーを作成」→「JSON」に `terraform-iam-policy-1.json` の中身を貼り、名前を `fitlog-terraform-1` にして作る
+2. 同じように `terraform-iam-policy-2.json` から `fitlog-terraform-2` を作る
+3. 「ユーザー」→ 実行するユーザー →「許可を追加」→「ポリシーを直接アタッチする」で、2つを付ける（ユーザー1人に付けられる管理ポリシーは 10 個まで）
+
+作るリソースの名前（`fitlog-*`）に絞れるもの（RDS・S3・ECR・ECS・ログ・SSM・IAM ロール・予算）は絞ってある。前回の SNS アプリのポリシーは `sns-app-*` に絞ってあるので、そのままでは使えない。
 
 ### 2. 値を用意する
 
