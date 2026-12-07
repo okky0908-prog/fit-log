@@ -230,7 +230,8 @@
 | 画像 | S3（**公開しない**。署名付き URL で配信） | 変更 | 前回は CloudFront で公開していた。3.9 |
 | メール | **Amazon SES** | 新規 | 3.8。ECS のタスクの IAM ロールに送信の権限を付ける |
 | 秘密の値 | SSM パラメータストア（SecureString） | ○ | |
-| ログ | CloudWatch Logs | ○ | |
+| ログ | CloudWatch Logs。本番は1行1つの JSON（Spring Boot の構造化ログ。ECS 形式） | ○ | リクエスト ID・アクセスログ・監査ログ・出さない情報の決まりは [ログ・監視の運用方針](./observability.md) |
+| 監視 | CloudWatch のアラーム（メトリクスと、ログから作るメトリクス）→ SNS → メール | ○ | 監視項目と緊急度は [ログ・監視の運用方針](./observability.md) 5章 |
 | 請求アラート | AWS Budgets | ○ | |
 
 ## 9. 前回（SNS アプリ）との違いのまとめ
