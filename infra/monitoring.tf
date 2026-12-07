@@ -14,13 +14,6 @@ locals {
     P3 = []
   }
   logs_insights_hint = "CloudWatch Logs の ${aws_cloudwatch_log_group.backend.name} を検索"
-  # メールの送信に失敗したときに WARN を出すクラス（どれもエラーコード・event.action を持たないので、ロガーの名前で数える）
-  mail_loggers = [
-    "com.okimoto.fitlog.auth.service.SignupVerificationMailListener",
-    "com.okimoto.fitlog.auth.service.EmailVerificationService",
-    "com.okimoto.fitlog.auth.service.PasswordResetService",
-    "com.okimoto.fitlog.auth.service.PasswordResetMailer",
-  ]
 }
 
 # --- 通知先 ---
@@ -78,10 +71,10 @@ locals {
     mail-failed = {
       id          = "A13"
       severity    = "P2"
-      pattern     = "{ $.log.level = \"WARN\" && (${join(" || ", [for l in local.mail_loggers : "$.log.logger = \"${l}\""])}) }"
+      pattern     = "{ $.event.action = \"mail_failed\" }"
       threshold   = 3
       period      = 600
-      description = "A13 メールを送れない（10分間に3件以上）。影響：新規登録・メールアドレスの変更の確認メール、パスワードの再設定のメールが届かない（確認メールの再送は 503）。最初に見るもの：${local.logs_insights_hint}（メールの送信のクラスの WARN の例外）、SES の状態。サンドボックスでは確認済みでない宛先に送れない（MessageRejected）"
+      description = "A13 メールを送れない（10分間に3件以上）。影響：新規登録・メールアドレスの変更の確認メール、パスワードの再設定のメールが届かない（確認メールの再送は 503）。最初に見るもの：${local.logs_insights_hint}（event.action = mail_failed の mail.type・例外）、SES の状態。サンドボックスでは確認済みでない宛先に送れない（MessageRejected）"
     }
     refresh-token-reuse = {
       id          = "A7"

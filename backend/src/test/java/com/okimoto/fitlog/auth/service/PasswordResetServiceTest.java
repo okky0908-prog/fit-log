@@ -1,5 +1,6 @@
 package com.okimoto.fitlog.auth.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -12,6 +13,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.okimoto.fitlog.auth.config.PasswordHashingProperties;
 import com.okimoto.fitlog.auth.config.PasswordResetProperties;
 import com.okimoto.fitlog.auth.repository.PasswordResetTokenRepository;
@@ -21,14 +24,17 @@ import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
 import com.okimoto.fitlog.mail.repository.MailType;
 import com.okimoto.fitlog.mail.service.MailGateway;
 import com.okimoto.fitlog.mail.service.MailSendLimiter;
+import com.okimoto.fitlog.support.LogCapture;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.support.TransactionOperations;
@@ -38,6 +44,8 @@ import org.springframework.transaction.support.TransactionOperations;
  * 4.8）、トークンが null
  */
 class PasswordResetServiceTest {
+
+  @RegisterExtension final LogCapture logs = new LogCapture();
 
   private static final Instant NOW = Instant.parse("2026-12-02T03:00:00Z");
   private static final OffsetDateTime NOW_ODT = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC);
@@ -73,6 +81,26 @@ class PasswordResetServiceTest {
 
     assertThatCode(() -> service.sendLink(EMAIL)).doesNotThrowAnyException();
     verify(tokenRepository).insert(eq(7L), anyString(), eq(NOW_ODT.plusMinutes(30)), eq(NOW_ODT));
+  }
+
+  /** メールの失敗のアラーム（docs/observability.md の A13）は、event.action = mail_failed の件数で数える */
+  @Test
+  void メールを送れなかったら_mail_failedとして警告を残し_メールアドレスは出さない() {
+    givenUser();
+    given(mailSendLimiter.tryRecord(EMAIL, MailType.PASSWORD_RESET)).willReturn(true);
+    willThrow(new MailSendException("つながらない"))
+        .given(mailGateway)
+        .send(eq(EMAIL), anyString(), anyString());
+
+    service.sendLink(EMAIL);
+
+    List<ILoggingEvent> failed =
+        logs.matching(e -> "mail_failed".equals(LogCapture.keyValues(e).get("event.action")));
+    assertThat(failed).hasSize(1);
+    assertThat(failed.getFirst().getLevel()).isEqualTo(Level.WARN);
+    assertThat(LogCapture.keyValues(failed.getFirst()))
+        .containsEntry("mail.type", "password_reset");
+    assertThat(logs.allText()).doesNotContain(EMAIL);
   }
 
   @Test

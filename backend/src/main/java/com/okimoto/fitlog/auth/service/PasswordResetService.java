@@ -104,7 +104,12 @@ public class PasswordResetService {
     try {
       mailGateway.send(email, SUBJECT, body(token));
     } catch (MailException e) {
-      log.warn("再設定のメールを送れませんでした（ユーザー ID {}）", user.get().getId(), e);
+      // メールの失敗のアラーム（docs/observability.md の A13）は、event.action で数える
+      log.atWarn()
+          .addKeyValue("event.action", "mail_failed")
+          .addKeyValue("mail.type", MailType.PASSWORD_RESET.value())
+          .setCause(e)
+          .log("再設定のメールを送れませんでした（ユーザー ID {}）", user.get().getId());
     }
   }
 

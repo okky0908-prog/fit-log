@@ -13,6 +13,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.okimoto.fitlog.auth.config.EmailVerificationProperties;
 import com.okimoto.fitlog.auth.repository.EmailVerificationTokenRepository;
 import com.okimoto.fitlog.common.controller.ApiException;
@@ -21,17 +23,20 @@ import com.okimoto.fitlog.jooq.tables.records.UsersRecord;
 import com.okimoto.fitlog.mail.repository.MailType;
 import com.okimoto.fitlog.mail.service.MailGateway;
 import com.okimoto.fitlog.mail.service.MailSendLimiter;
+import com.okimoto.fitlog.support.LogCapture;
 import com.okimoto.fitlog.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailSendException;
 import org.springframework.transaction.support.TransactionOperations;
@@ -42,6 +47,8 @@ import org.springframework.transaction.support.TransactionOperations;
  * <p>メールアドレスの変更（A-10）にかかわる行（変更の確認待ち・email_changed）は、結合テスト（EmailChangeIntegrationTest）で確かめる
  */
 class EmailVerificationServiceTest {
+
+  @RegisterExtension final LogCapture logs = new LogCapture();
 
   private static final Instant NOW = Instant.parse("2026-11-20T01:00:00Z");
   private static final OffsetDateTime NOW_ODT = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC);
@@ -100,6 +107,24 @@ class EmailVerificationServiceTest {
         .send(anyString(), anyString(), anyString());
 
     assertApiError(() -> service.send(USER_ID, EMAIL), "SERVICE_UNAVAILABLE");
+  }
+
+  /** メールの失敗のアラーム（docs/observability.md の A13）は、event.action = mail_failed の件数で数える */
+  @Test
+  void メールを送れなかったら_mail_failedとして警告を残し_メールアドレスは出さない() {
+    given(mailSendLimiter.tryRecord(EMAIL, MailType.VERIFY_EMAIL)).willReturn(true);
+    willThrow(new MailSendException("つながらない"))
+        .given(mailGateway)
+        .send(anyString(), anyString(), anyString());
+
+    assertApiError(() -> service.send(USER_ID, EMAIL), "SERVICE_UNAVAILABLE");
+
+    List<ILoggingEvent> failed =
+        logs.matching(e -> "mail_failed".equals(LogCapture.keyValues(e).get("event.action")));
+    assertThat(failed).hasSize(1);
+    assertThat(failed.getFirst().getLevel()).isEqualTo(Level.WARN);
+    assertThat(LogCapture.keyValues(failed.getFirst())).containsEntry("mail.type", "verify_email");
+    assertThat(logs.allText()).doesNotContain(EMAIL);
   }
 
   // ===== A-07 確認メールの再送 =====
