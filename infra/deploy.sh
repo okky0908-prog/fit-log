@@ -85,9 +85,11 @@ echo "==> バックエンドをビルド（./gradlew bootJar）"
 
 echo "==> コンテナのイメージを作る（${PLATFORM}、版 ${APP_VERSION}）"
 # --pull：土台のイメージ（amazoncorretto:25-al2023-headless。Java 25 の最新を指す）を毎回取り直し、セキュリティの修正を取り込む
+# --no-cache：Dockerfile の OS のパッケージの更新（dnf upgrade）を、前回の結果のキャッシュで飛ばさない（土台のイメージが同じでも、
+#   修正版のパッケージが出ていれば取り込む。docs/quality-check-before-aws.md 2-1）
 # --provenance=false --sbom=false：来歴情報を付けず、ふつうの1つのイメージとして送る。付けると、タグがイメージインデックス
 #   （本体と来歴情報をまとめたもの）を指し、ECR の基本スキャンの結果をタグで引けない（ScanNotFoundException）
-docker build --quiet --pull --provenance=false --sbom=false --platform "${PLATFORM}" --build-arg "APP_VERSION=${APP_VERSION}" \
+docker build --quiet --pull --no-cache --provenance=false --sbom=false --platform "${PLATFORM}" --build-arg "APP_VERSION=${APP_VERSION}" \
   -t "${ECR_URL}:${APP_VERSION}" -t "${ECR_URL}:latest" "${REPO_ROOT}/backend" > /dev/null
 
 echo "==> ECR へ送る"
@@ -121,7 +123,7 @@ if [ "${CRITICAL}" -gt 0 ] || [ "${HIGH}" -gt 0 ]; then
   aws ecr describe-image-scan-findings --region "${AWS_REGION}" --repository-name "${ECR_REPO}" --image-id "imageTag=${APP_VERSION}" \
     --query 'imageScanFindings.findings[?severity==`CRITICAL` || severity==`HIGH`].[severity, name, attributes[?key==`package_name`].value | [0], attributes[?key==`package_version`].value | [0]]' \
     --output text | sed 's/^/    /'
-  echo "    （直し方：backend/Dockerfile の土台のイメージは deploy.sh が --pull で毎回最新を取るので、修正版が出ていればデプロイし直すだけで直る）"
+  echo "    （直し方：土台のイメージと OS のパッケージは、デプロイのたびに最新を取る（--pull・--no-cache・Dockerfile の dnf upgrade）ので、修正版が出ていればデプロイし直すだけで直る）"
 fi
 if [ "${CRITICAL}" -gt 0 ] && [ "${ALLOW_CRITICAL_VULNERABILITIES:-0}" != "1" ]; then
   echo "CRITICAL の脆弱性があるので、入れ替えずに止めました（今動いている版はそのまま）。" >&2

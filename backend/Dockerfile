@@ -13,8 +13,11 @@ RUN java -Djarmode=tools -jar app.jar extract --destination /extract/app
 
 FROM amazoncorretto:25-al2023-headless
 
-# アプリを動かすユーザー（root で動かさない）
-RUN dnf install -y shadow-utils && dnf clean all \
+# OS のパッケージを最新にする。土台のイメージ（Java 25 の最新を指す）には、修正版の出たパッケージがまだ入っていないことがあるため
+# （docs/quality-check-before-aws.md 2-1。glibc などの HIGH の脆弱性）。Amazon Linux 2023 はリポジトリの版が固定なので、
+# --releasever=latest で最新の版のリポジトリから取る。deploy.sh はキャッシュなしで作るので、デプロイのたびに最新になる。
+# あわせて、アプリを動かすユーザー（root で動かさない）を作る
+RUN dnf upgrade -y --releasever=latest && dnf install -y --releasever=latest shadow-utils && dnf clean all \
   && useradd --system --no-create-home --shell /sbin/nologin app \
   && mkdir /app && chown app /app
 
