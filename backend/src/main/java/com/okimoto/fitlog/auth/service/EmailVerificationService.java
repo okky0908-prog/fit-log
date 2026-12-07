@@ -101,7 +101,12 @@ public class EmailVerificationService {
       mailGateway.send(
           email, change ? CHANGE_SUBJECT : SUBJECT, change ? changeBody(token) : body(token));
     } catch (MailException e) {
-      log.warn("確認メールを送れませんでした（ユーザー ID {}）", userId, e);
+      // メールの失敗のアラーム（docs/observability.md の A13）は、event.action で数える
+      log.atWarn()
+          .addKeyValue("event.action", "mail_failed")
+          .addKeyValue("mail.type", MailType.VERIFY_EMAIL.value())
+          .setCause(e)
+          .log("確認メールを送れませんでした（ユーザー ID {}）", userId);
       throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE);
     }
   }

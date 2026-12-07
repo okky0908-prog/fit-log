@@ -161,12 +161,12 @@ Spring Boot の標準の機能（`logging.structured.format.console: ecs`）を�
 | A9 | API のタスクの CPU・メモリ | ECS のメトリクス | 10分間 CPU 80%・メモリ 90% を超える | P2 | アクセスの量、タスクが入れ替わっていないか（メモリが足りないと止まって作り直される） |
 | A11 | 正しくないアクセストークンの急増 | セキュリティのログ（`invalid_token`） | 10分間に20件以上 | P3 | `reason` 別の件数（偽造・総当たりの疑い）。期限切れは数えない |
 | A12 | 画面のエラーの急増 | 画面のエラー（`client_error`） | 1時間に20件以上 | P2 | 文言・画面のパス別の件数、直前のリリース（`service.version`）。誰でも送れるので、同じ内容の大量の報告は偽物を疑う |
-| A13 | メールを送れない | メールの送信のクラスの WARN のログ | 10分間に3件以上 | P2 | 例外（SES の `MessageRejected`・権限・通信）、SES の状態 |
+| A13 | メールを送れない | ログ（`mail_failed`） | 10分間に3件以上 | P2 | `mail.type`（確認・再設定）と例外（SES の `MessageRejected`・権限・通信）、SES の状態 |
 
 - 一瞬の山では鳴らさないよう、「◯分間続いたら」「◯分間に◯件以上」と幅を持たせる
 - 番号は SNS アプリにそろえた（A10「監視の道具のエージェントが止まった」は、エージェントを使わないので欠番。A13 はこのアプリで足した）
 - **A3 を足した理由**：SNS アプリは「DB につながらない」を `SERVICE_UNAVAILABLE` の件数で見ていたが、このアプリでは DB の接続の失敗は捕まえずに 500（`INTERNAL_ERROR`）になり、`SERVICE_UNAVAILABLE` は確認メールを送れなかったときにしか返さない。そのため、DB の障害は A1（ヘルスチェックが DB を確かめる）・A2・A3（ERROR のログ）で気づく。A3 はリクエストが少ないとき（A2 が判定しない10件未満）にも鳴る
-- **A13 を足した理由**：メール（SES）は外部のサービスで、送れないと新規登録の確認・パスワードの再設定ができなくなる。送れないときは WARN のログだけで（新規登録そのものは成功にする）、エラーコードも `event.action` もないので、送信を行う4つのクラスのロガーの名前で数える（「7.3」）
+- **A13 を足した理由**：メール（SES）は外部のサービスで、送れないと新規登録の確認・パスワードの再設定ができなくなる。送れないときは WARN のログだけなので（新規登録そのものは成功にする）、`event.action = mail_failed` を付けて数える（「7.2」。はじめはロガーの名前で数えていたが、名前を変えると黙って数えなくなるので、[品質確認 3-1](./quality-check-before-aws.md) で改めた）
 - SES のサンドボックスでは、確認済みでない宛先に送ると断られる（A13 が鳴る）。ほかの人に使ってもらう前に、本番の利用の申請をする（[インフラ構成](./infrastructure.md)「今後の課題」）
 
 ### 5.3 アラートの書き方
@@ -251,6 +251,7 @@ flowchart LR
 | `comment_delete` | INFO | コメントを削除した（書いた人・記録の持ち主） | `user_id`・`comment.id` |
 | `profile_update` | INFO | プロフィールを変更した | `user_id` |
 | `forbidden` | WARN | 権限のない操作（403 `FORBIDDEN`）。見られない記録の 404・鍵アカウントの 403（`PRIVATE_ACCOUNT`）は数えない | `user_id` |
+| `mail_failed` | WARN | メールを送れなかった（SES・SMTP の失敗）。メールを送る2か所（`EmailVerificationService`・`PasswordResetService`）で1回の失敗につき1件。メールアドレスは出さない | `mail.type`（`verify_email`・`password_reset`）、例外 |
 | `client_error` | WARN | 画面で起きたエラーの報告 | `error.type`・`error.message`・`error.stack_trace`・`url.path`・`user_agent.original` |
 | `invalid_token` | WARN | アクセストークンの署名が合わない（`reason`=`signature_invalid`）・形がおかしい（`malformed`）。**期限切れは出さない**（画面が自動で再発行するふつうのことなので）。トークンそのものは出さない | `reason` |
 
@@ -271,14 +272,14 @@ flowchart LR
 | A8 | `rds-free-storage` | RDS の `FreeStorageSpace` | 割り当ての 20% を下回る | P2 |
 | A9 | `api-cpu`・`api-memory` | ECS の `CPUUtilization`・`MemoryUtilization` | 10分間 80%・90% を超える | P2 |
 | A12 | `client-error-surge` | ログ `{ $.event.action = "client_error" }` | 1時間に20件以上 | P2 |
-| A13 | `mail-failed` | ログ `{ $.log.level = "WARN" && ($.log.logger = "…SignupVerificationMailListener" \|\| …) }`（メールを送る4つのクラス） | 10分間に3件以上 | P2 |
+| A13 | `mail-failed` | ログ `{ $.event.action = "mail_failed" }` | 10分間に3件以上 | P2 |
 | A7 | `refresh-token-reuse` | ログ `{ $.event.action = "refresh_token_reuse" }` | 1件でも | P3 |
 | A11 | `invalid-token-surge` | ログ `{ $.event.action = "invalid_token" }` | 10分間に20件以上 | P3 |
 
 - **A1**：外形監視（CloudWatch Synthetics）は5分ごとに動かしても月に千円以上かかるので、ALB から見た正常なタスクの数で代わりにする。`infra/servers.sh stop` でわざとタスクを止めるときは、このアラームの通知を止める（`start`・`deploy.sh` で戻す）
 - **A6・A12**：「普段の◯倍」は、CloudWatch の異常検知（普段のデータが2週間ほど要る）の代わりに、決まった件数にした。普段の件数が分かってきたら見直す
 - **A9**：パフォーマンステストの間は、負荷をかけているので鳴ってよい（鳴ったら、テストの結果と一緒に記録する）
-- **A13**：メールを送る4つのクラス（`SignupVerificationMailListener`・`EmailVerificationService`・`PasswordResetService`・`PasswordResetMailer`）は、送れなかったときだけ WARN を出す。クラスの名前を変えたら、`infra/monitoring.tf` の `mail_loggers` も直す（直さないと数えられなくなる。「8. 見直し」）
+- **A13**：メールを送る2か所が、送れなかったときに `mail_failed` を出す（テスト：`EmailVerificationServiceTest`・`PasswordResetServiceTest`）。新規登録の確認メールを別のスレッドで送る `SignupVerificationMailListener` と、再設定の受け付けの `PasswordResetMailer` も WARN を出すが、処理全体の失敗（DB など）を拾うためのもので、`mail_failed` は付けない（同じ失敗を2回数えないように）
 - ログインが集中して BCrypt の順番を待ちきれなかったときの 503（`SERVER_BUSY`）は、ログに出さない（攻撃のときにログがあふれないように）。A2 の 5xx の割合で気づける
 - ログから作るメトリクスは、名前空間 `FitLog` に出す。条件は構造化ログの項目（`log.level`・`error_code`・`event.action`・`log.logger`）で書き、本文（`message`）の文字列では探さない（文言を変えても数えられるように）
 - **条件を確かめた**：手元で本番の設定で出したログを見本にして、7つのメトリクスフィルターの条件が、それぞれ狙ったログにだけ当たることを `aws logs test-metric-filter` で確かめた（#251）
@@ -300,5 +301,5 @@ flowchart LR
 | AWS で動かしている間（毎日） | 鳴ったアラームと P3 の状態、SLO（5xx の割合・p95） |
 | パフォーマンステストのあと | A4・A9 が鳴ったか、その値が[結果](./performance-test-results.md)と合うか |
 | 障害のあと | 気づけたか・調べられたか。足りなければログ・アラートを足す |
-| 機能を足したとき | 新しいエラーコード・外部の呼び出しに、ログと監視項目が要るか。ログを出すクラスの名前を変えたら、A13 の条件（`mail_loggers`）も直す |
-| 長く使うと決めたとき | 監査・セキュリティのログを90日残す、メールアドレスの変更を監査ログに足す、メールの失敗に `event.action` を付けてロガーの名前で数えるのをやめる |
+| 機能を足したとき | 新しいエラーコード・外部の呼び出しに、ログと監視項目が要るか。メールを送る場所を足したら、`mail_failed` を出す |
+| 長く使うと決めたとき | 監査・セキュリティのログを90日残す、メールアドレスの変更を監査ログに足す |

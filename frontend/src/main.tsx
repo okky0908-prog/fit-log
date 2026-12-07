@@ -6,8 +6,12 @@ import { ToastProvider } from './components/Toast'
 import { AuthProvider } from './lib/auth/AuthProvider'
 import { installGlobalErrorHandlers, reportError } from './lib/errorReporting'
 import { createQueryClient } from './lib/queryClient'
+import { configureZod } from './lib/validation/zodConfig'
 import { routes } from './pages/routes'
 import './index.css'
+
+// 入力チェック（Zod）が、本番の CSP で止められる `new Function` を試さないようにする（最初の入力チェックより前に）
+configureZod()
 
 const router = createBrowserRouter(routes)
 
