@@ -189,6 +189,21 @@ jobs:
           shellcheck --version | head -2
           shellcheck -S warning infra/*.sh perf/*.sh localstack/init/ready.d/*.sh
 
+      # Terraform を実行する IAM ユーザーのポリシー（infra/terraform-iam-policy-*.json）が、
+      # 管理ポリシーの上限（6,144 文字。空白は数えない）を超えていないか。超えると IAM のコンソールで作れない
+      - name: IAM ポリシーの大きさの確認
+        run: |
+          status=0
+          for f in infra/terraform-iam-policy-*.json; do
+            size=$(jq -c . "$f" | tr -d ' \t\n' | wc -c)
+            echo "$f: $size 文字"
+            if [ "$size" -gt 6144 ]; then
+              echo "::error file=$f::管理ポリシーの上限（6,144 文字）を超えている。ステートメントを別のファイルに分ける"
+              status=1
+            fi
+          done
+          exit $status
+
       # 画面の URL を index.html に書き換える関数（infra/cloudfront_functions/spa_rewrite.js）。
       # 書き換えを間違えると、画面を直接開けない・ファイルが返らないことになるので、毎回確かめる
       - uses: actions/setup-node@v7
