@@ -74,7 +74,7 @@ public class StatsController {
    *
    * @param trainingDays トレーニング日数
    * @param totalVolumeKg 総挙上量
-   * @param totalDurationSec 運動時間
+   * @param totalDurationSec 有酸素の時間
    * @param totalDistanceKm 距離
    * @param caloriesKcal 消費カロリーの合計。計算できた記録がなければ null
    * @param caloriesExcludedWorkoutCount 消費カロリーを計算できなかった記録の数

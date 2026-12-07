@@ -241,7 +241,7 @@ function GoalEditor({ goal }: { goal: Goal | null }) {
                 checked={form.metric === 'duration'}
                 onChange={() => change({ metric: 'duration' })}
               >
-                運動時間
+                有酸素の時間
               </Radio>
               <Radio
                 name="metric"

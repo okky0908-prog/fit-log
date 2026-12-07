@@ -26,7 +26,7 @@ public final class GoalRules {
   static final String FREQUENCY_TARGET = "目標の日数は、毎週なら1〜7日、毎月なら1〜31日で入力してください";
   static final String VOLUME_KG = "総挙上量は1〜999,999kgの整数で入力してください";
   static final String VOLUME_LB = "総挙上量は1〜999,999lbの整数で入力してください";
-  static final String DURATION = "運動時間は1〜44,640分の整数で入力してください";
+  static final String DURATION = "有酸素の時間は1〜44,640分の整数で入力してください";
   static final String DISTANCE_KM = "距離は0.01〜15,500kmの範囲で、小数第2位まで入力してください";
   static final String DISTANCE_MI = "距離は0.01〜9,631.25マイルの範囲で、小数第2位まで入力してください";
   static final String WEIGHT_KG = "目標の重さは0.25〜500kgの範囲で、0.25kg刻みで入力してください";

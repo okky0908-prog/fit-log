@@ -8,7 +8,7 @@ import java.time.LocalDate;
  *
  * @param date 実施日
  * @param volumeKg 総挙上量（重量 × 回数のセットの、重量 × 回数の合計。kg）
- * @param durationSec 運動時間（時間・距離のセットの時間の合計。秒）
+ * @param durationSec 有酸素の時間（時間・距離のセットの時間の合計。秒）
  * @param distanceKm 距離（時間・距離のセットの距離の合計。km）
  */
 public record DayTotal(

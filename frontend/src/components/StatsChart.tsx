@@ -11,7 +11,7 @@ interface Props {
   title: string
   /** 横軸の見出し（「曜日」「週」） */
   labelHeader: string
-  /** 値の名前（「総挙上量」「運動時間」） */
+  /** 値の名前（「総挙上量」「有酸素の時間」） */
   valueName: string
   points: ChartPoint[]
   format: (value: number) => string

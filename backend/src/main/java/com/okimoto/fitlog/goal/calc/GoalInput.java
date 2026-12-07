@@ -10,7 +10,7 @@ import java.time.LocalDate;
  * @param name 名前
  * @param period くり返しの期間（week・month。頻度・量）
  * @param metric 何の合計か（volume・duration・distance。量）
- * @param targetValue 目標値（重量・体重・総挙上量は weightUnit、距離は distanceUnit、運動時間は分、頻度は日数）
+ * @param targetValue 目標値（重量・体重・総挙上量は weightUnit、距離は distanceUnit、有酸素の時間は分、頻度は日数）
  * @param weightUnit kg・lb
  * @param distanceUnit km・mi
  * @param exerciseId 対象の種目（重量は必須、量は任意）

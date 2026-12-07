@@ -76,7 +76,7 @@ describe('目標値の範囲と刻み', () => {
   test.each([
     ['volume', '1000000', KG, '総挙上量は1〜999,999kgの整数で入力してください'],
     ['volume', '100.5', LB, '総挙上量は1〜999,999lbの整数で入力してください'],
-    ['duration', '44641', KG, '運動時間は1〜44,640分の整数で入力してください'],
+    ['duration', '44641', KG, '有酸素の時間は1〜44,640分の整数で入力してください'],
     ['distance', '15500.01', KG, '距離は0.01〜15,500kmの範囲で、小数第2位まで入力してください'],
     ['distance', '5.005', KG, '距離は0.01〜15,500kmの範囲で、小数第2位まで入力してください'],
     [
@@ -204,7 +204,23 @@ describe('自動の名前', () => {
         }),
         KG,
       ),
-    ).toBe('週間サイクリングの運動時間 120分')
+    ).toBe('週間サイクリングの時間 120分')
+    // 有酸素の時間は、絞り込みがないときだけ「有酸素の」を付ける（「有酸素の有酸素の時間」にしない）
+    expect(autoGoalName(form({ goalType: 'volume', metric: 'duration', target: '120' }), KG)).toBe(
+      '週間有酸素の時間 120分',
+    )
+    expect(
+      autoGoalName(
+        form({
+          goalType: 'volume',
+          metric: 'duration',
+          target: '120',
+          filter: 'part',
+          bodyPart: 'cardio',
+        }),
+        KG,
+      ),
+    ).toBe('週間有酸素の時間 120分')
     expect(autoGoalName(form({ goalType: 'volume', metric: 'volume', target: '' }), KG)).toBe(
       '週間総挙上量 ?kg',
     )

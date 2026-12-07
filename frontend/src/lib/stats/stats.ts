@@ -4,10 +4,10 @@ import { bodyPartLabel, type Units } from '../format/workout'
 
 /*
  * S-20 の集計値・前の期間との差・グラフの点・部位別のセット数の表示（docs/screens.md S-20）。
- * API の値は kg・km・秒。総挙上量はユーザーの重量の単位で整数に、運動時間は分に、距離はユーザーの距離の単位で小数第2位まで出す
+ * API の値は kg・km・秒。総挙上量はユーザーの重量の単位で整数に、有酸素の時間は分に、距離はユーザーの距離の単位で小数第2位まで出す
  */
 
-/** グラフに出す値（総挙上量か運動時間） */
+/** グラフに出す値（総挙上量か有酸素の時間） */
 export type Metric = 'volume' | 'duration'
 
 /** 前の期間との差。記号（＋・−・±）を文字に入れ、色は sign で付ける */
@@ -39,7 +39,7 @@ export interface BodyPartRow {
 const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日']
 
 /**
- * 集計値（トレーニング日数・総挙上量・運動時間・距離・消費カロリー）と、それぞれの前の期間との差（表示の桁に丸めた値どうしで引く）
+ * 集計値（トレーニング日数・総挙上量・有酸素の時間・距離・消費カロリー）と、それぞれの前の期間との差（表示の桁に丸めた値どうしで引く）
  */
 export function summaryItems(
   summary: StatsSummary,
@@ -61,7 +61,7 @@ export function summaryItems(
       diff: formatDiff(volume, volumeIn(previous.totalVolumeKg, units)),
     },
     {
-      label: '運動時間',
+      label: '有酸素の時間',
       value: formatMetric(minutes, 'duration', units),
       diff: formatDiff(minutes, toMinutes(previous.totalDurationSec)),
     },

@@ -187,6 +187,8 @@ describe('作成：量', () => {
 
     await user.click(await screen.findByRole('radio', { name: /^量/ }))
     await user.click(screen.getByRole('radio', { name: '毎月' }))
+    // 何の合計か：時間・距離の種目の時間は「有酸素の時間」（記録の「トレーニング時間」とは別のもの）
+    expect(screen.getByRole('radio', { name: '有酸素の時間' })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: '距離' }))
     await user.type(screen.getByLabelText('目標（km）'), '100')
     expect(screen.getByLabelText('名前')).toHaveValue('月間ランニング 100km')

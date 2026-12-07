@@ -158,7 +158,7 @@ public final class GoalProgressRules {
     return new Progress(periodStart(period, today), current, rate(current, target));
   }
 
-  /** 量の目標の今の値：総挙上量（kg）・運動時間（分。秒を小数第3位まで）・距離（km） */
+  /** 量の目標の今の値：総挙上量（kg）・有酸素の時間（分。秒を小数第3位まで）・距離（km） */
   private static BigDecimal volumeOf(String metric, GoalMeasures measures) {
     return switch (metric) {
       case "volume" -> orZero(measures.volumeKg());

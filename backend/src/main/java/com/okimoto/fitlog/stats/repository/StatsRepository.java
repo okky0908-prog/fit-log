@@ -43,7 +43,7 @@ public class StatsRepository {
     this.dsl = dsl;
   }
 
-  /** 期間の、記録のある日ごとの合計（日付の順）。総挙上量は重量のあるセットの重量 × 回数、運動時間と距離は時間・距離のセットの合計 */
+  /** 期間の、記録のある日ごとの合計（日付の順）。総挙上量は重量のあるセットの重量 × 回数、有酸素の時間と距離は時間・距離のセットの合計 */
   public List<DayTotal> dailyTotals(long me, Period period) {
     Field<BigDecimal> volume =
         coalesce(sum(WORKOUT_SETS.WEIGHT_KG.mul(WORKOUT_SETS.REPS)), inline(ZERO));
