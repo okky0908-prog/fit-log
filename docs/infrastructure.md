@@ -124,10 +124,10 @@ CloudFront が VPC の中に**ネットワークの口（ENI）**を作り、そ
 | 画面の配信 | S3 バケット（`fitlog-frontend-<アカウントID>`）。パブリックアクセスはすべてブロックし、CloudFront（OAC）からだけ読める。画面の URL の書き換えは CloudFront Functions | `frontend.tf` |
 | ロードバランサー | ALB（内部用。プライベートサブネット）。リスナーは HTTP 80番。`/api/*` だけを API のターゲットグループ（ターゲットの種類は IP）へ送り、それ以外は 403。Fargate のタスクは入れ替えのたびに IP が変わるので、決まった名前で受け付ける入口として ALB を使う。ヘルスチェックは `GET /api/health` が 200 | `alb.tf` |
 | API | ECS Fargate のタスク1つ（0.5 vCPU・1GB。CPU は ARM64）。Spring Boot の jar を、Java 25（Amazon Corretto 25）のコンテナで動かす（`backend/Dockerfile`）。root では動かさない | `ecs.tf` |
-| コンテナのイメージ | ECR（`fitlog-backend`）。送ったときに脆弱性を調べる（基本スキャン。OS のパッケージを調べる）。`deploy.sh` はスキャンの終わりを待ち、**CRITICAL が1件でもあれば入れ替えずに止める**（`ALLOW_CRITICAL_VULNERABILITIES=1` で進める）。HIGH は一覧を出して知らせる。Java のライブラリは基本スキャンでは調べない（調べるには拡張スキャン（Amazon Inspector。有料）が要る）。イメージは来歴情報を付けずに作る（`docker build --provenance=false --sbom=false`。付けるとタグがイメージインデックスを指し、スキャンの結果をタグで引けないため）。古いイメージは5つまで残して消す | `ecs.tf`・`deploy.sh` |
+| コンテナのイメージ | ECR（`fitlog-backend`）。送ったときに脆弱性を調べる（基本スキャン。OS のパッケージを調べる）。`deploy.sh` はスキャンの終わりを待ち、**CRITICAL が1件でもあれば入れ替えずに止める**（`ALLOW_CRITICAL_VULNERABILITIES=1` で進める）。HIGH は一覧を出して知らせる。イメージはデプロイのたびにキャッシュなしで作り（`--pull --no-cache`）、Dockerfile で OS のパッケージを最新にする（`dnf upgrade --releasever=latest`。土台のイメージに修正版がまだ入っていないことがあるため。[品質確認 2-1](./quality-check-before-aws.md)）。Java のライブラリは基本スキャンでは調べない（調べるには拡張スキャン（Amazon Inspector。有料）が要る）。イメージは来歴情報を付けずに作る（`docker build --provenance=false --sbom=false`。付けるとタグがイメージインデックスを指し、スキャンの結果をタグで引けないため）。古いイメージは5つまで残して消す | `ecs.tf`・`deploy.sh` |
 | 秘密の値 | SSM パラメータストア（SecureString。標準のパラメータは無料）。DB のパスワードは Terraform が `terraform.tfvars` の値から作る。**JWT の署名鍵は `deploy.sh` が初回だけ作る**（Terraform の state にも手元にも値を残さない）。タスク定義の `secrets` で、起動のときに環境変数として渡す | `ecs.tf`・`deploy.sh` |
 | ログ | CloudWatch Logs。API は `/ecs/fitlog-backend`、RDS（PostgreSQL のログ）は `/aws/rds/instance/fitlog-db/postgresql`。どちらも14日残す。API は本番で JSON（ECS）のログを出す（[ログ・監視の運用方針](./observability.md)） | `ecs.tf`・`rds.tf` |
-| データベース | RDS for PostgreSQL 17（db.t4g.micro、20GB の gp3、シングル AZ。Fargate と同じアベイラビリティゾーン）。`publicly_accessible = false` でインターネットに公開しない。pg_bigm は Flyway の V1 が `CREATE EXTENSION` する（管理者ユーザーは `rds_superuser` なので作れる） | `rds.tf` |
+| データベース | RDS for PostgreSQL 17（db.t4g.micro、20GB の gp3、シングル AZ。Fargate と同じアベイラビリティゾーン）。`publicly_accessible = false` でインターネットに公開しない。**自動バックアップを7日残す**（`rds_backup_retention_days`。日本時間の 2:00〜2:30 に取り、7日の間の好きな時刻に戻せる。DB の大きさまでの保存は無料）。pg_bigm は Flyway の V1 が `CREATE EXTENSION` する（管理者ユーザーは `rds_superuser` なので作れる） | `rds.tf` |
 | DB のパラメータ | 専用のパラメータグループ（`fitlog-postgres17`）。`shared_preload_libraries` に `pg_stat_statements,auto_explain` を入れる（変えると再起動が要るので、作るときから入れる）。遅い SQL の実行計画をログに出すのは `perf_test = true` のときだけ（`auto_explain.log_min_duration` を 100ms。ふだんは -1 で出さない。再起動なしで変わる） | `rds.tf` |
 | 画像の保存と配信 | S3 バケット（`fitlog-images-<アカウントID>`）。パブリックアクセスはすべてブロックし、HTTPS でない接続を断る。フォルダ（プレフィックス）は `workouts/`・`icons/`。**CloudFront は通さない**。閲覧は API が発行する署名付き URL だけ | `images.tf` |
 | メール | Amazon SES（API v2）。送信元と確かめに使う宛先のアドレスを、ID として登録する（`ses_verified_emails`）。**サンドボックスのまま**使う（確認済みのアドレスにしか送れない。1日200通・1秒に1通まで。[非機能要件「メール」](./non-functional-requirements.md#メール)） | `mail.tf` |
@@ -254,7 +254,7 @@ Spring Boot の `application.yml`・`application-production.yml` が、次の値
 |---|---|---|
 | **ECS Fargate** | なし | 0.5 vCPU・1GB・ARM64 のタスク1つで、1日中動かすと1日 0.6 ドル程度。使わないときは `infra/servers.sh stop` でタスクを 0 にする |
 | **ALB** | アカウント作成から12か月は月750時間 | **止める機能がない**。存在しているだけで1日 0.6 ドル程度 |
-| RDS（db.t4g.micro・20GB） | アカウント作成から12か月は月750時間・20GB | 無料利用枠が終わっていれば、1日 0.6 ドル程度。自動バックアップは取らない |
+| RDS（db.t4g.micro・20GB） | アカウント作成から12か月は月750時間・20GB | 無料利用枠が終わっていれば、1日 0.6 ドル程度。自動バックアップ（7日）の保存は、DB の割り当て（20GB）までは無料 |
 | 公開 IPv4 | （12か月の枠がある場合あり） | Fargate のタスクに1つ（動いている間だけ）。1日 0.12 ドル程度。ALB は内部用なので付かない |
 | CloudFront・CloudFront Functions・VPC オリジン | 月1TB の転送・1,000万リクエスト・200万回の関数の実行（常時無料）。VPC オリジンは追加の料金なし | 収まる |
 | S3 | 5GB（12か月） | 画面のファイルと学習用の画像なら収まる |
@@ -310,7 +310,7 @@ infra/servers.sh stop             # API だけを止める（ALB・RDS の課金
 terraform -chdir=infra destroy    # 全部消す（RDS のデータと S3 の画像も消える）
 ```
 
-- データを残したいときは、destroy の前に RDS のスナップショットを手で取る（`aws rds create-db-snapshot --db-instance-identifier fitlog-db --db-snapshot-identifier fitlog-<日付>`。スナップショットは保存の料金がかかる）
+- destroy すると、RDS の自動バックアップも一緒に消える。データを残したいときは、destroy の前に RDS のスナップショットを手で取る（`aws rds create-db-snapshot --db-instance-identifier fitlog-db --db-snapshot-identifier fitlog-<日付>`。スナップショットは保存の料金がかかる）
 - JWT の署名鍵（SSM）・SES の ID は、destroy のあとも残るもの（署名鍵）と消えるもの（SES の ID は消える。作り直すと確認のメールがもう一度届く）がある
 
 ## デプロイ・運用の考え方

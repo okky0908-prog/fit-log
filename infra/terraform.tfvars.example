@@ -10,4 +10,5 @@ ses_verified_emails = ["you@example.com"]              # SES で確認するア�
 # backend_memory           = 1024    # API の Fargate のタスクのメモリ（MiB）
 # backend_cpu_architecture = "ARM64" # イメージを作る PC と合わせる（Intel の PC なら X86_64）
 # log_retention_days       = 14      # API・RDS のログを残す日数
+# rds_backup_retention_days = 7      # RDS の自動バックアップを残す日数（この間の好きな時刻に戻せる）
 # perf_test                = false   # パフォーマンステストの間だけ true（docs/performance-test-plan.md）
