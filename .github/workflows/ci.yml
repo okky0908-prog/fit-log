@@ -181,11 +181,13 @@ jobs:
           terraform -chdir=infra init -backend=false -input=false
           terraform -chdir=infra validate
 
-      # デプロイのスクリプトの文法（実行はしない）
-      - name: スクリプトの文法の確認
+      # シェルスクリプトの検査（ShellCheck。文法の誤り・引用符の付け忘れなど。実行はしない）。
+      # GitHub のランナー（ubuntu-latest）に入っているものを使う。警告（warning）以上で落とす
+      # （info の SC2016 は、AWS CLI の --query で JMESPath の `0` を書くためのもので、意図どおり。docs/quality-check-before-aws.md 2-3）
+      - name: シェルスクリプトの検査（ShellCheck）
         run: |
-          bash -n infra/deploy.sh
-          bash -n infra/servers.sh
+          shellcheck --version | head -2
+          shellcheck -S warning infra/*.sh perf/*.sh localstack/init/ready.d/*.sh
 
       # 画面の URL を index.html に書き換える関数（infra/cloudfront_functions/spa_rewrite.js）。
       # 書き換えを間違えると、画面を直接開けない・ファイルが返らないことになるので、毎回確かめる
