@@ -47,7 +47,7 @@
 - 画像のアップロード・表示は、LocalStack では本物の S3 の速さが分からないので、段階 2 でだけ確かめる
 - メールは送らない操作だけをシナリオに入れる（新規登録・パスワードのリセットは入れない。SES のサンドボックスは確認済みのアドレスにしか送れず、送信の上限もあるため）
 - 段階 2 は、短い時間（数十分）だけ動かし、終わったら止める。負荷は「同時に50人」程度から大きく上げない（CloudFront の負荷テストの条件に収まるように）
-- 段階 2 の DB は、RDS の中に作る専用の DB `fitlog_perf`（本番の DB には触らない）。RDS は VPC の中にあるので、DB の操作（作成・データの投入・SQL の集計）は一度きりの ECS のタスクで行う。道具は [インフラ構成](./infrastructure.md) の「パフォーマンステストの道具」（`perf.tf`・変数 `perf_test`）。手順は、AWS で測るとき（[README](../README.md) の手順 6）に、実際に動かしながら下の「AWS での手順」に書き足す
+- 段階 2 の DB は、RDS の中に作る専用の DB `fitlog_perf`（本番の DB には触らない）。RDS は VPC の中にあるので、DB の操作（作成・データの投入・SQL の集計）は一度きりの ECS のタスクで行う（`perf/aws-db.sh`）。道具は [インフラ構成](./infrastructure.md) の「パフォーマンステストの道具」（`perf.tf`・変数 `perf_test`）。手順は下の「[AWS での手順](#aws-での手順)」
 
 ## 4. テストデータ
 
@@ -183,6 +183,7 @@ perf/
   scenarios/   k6 のスクリプト（smoke・load・stress・soak・login。6.2）
     lib/       API の呼び出し・利用者の操作（6.1 の割合）・監視役（metrics の記録）・合格の基準（thresholds）
   run.sh       perf/run.sh <シナリオ> [接続先の URL]  ← Docker の k6（grafana/k6:2.4.0）で動かす
+  aws-db.sh    perf/aws-db.sh create|seed base|x10|reset|top|drop  ← AWS の RDS の fitlog_perf を、一度きりの ECS のタスクで操作する
   db-report.sh perf/db-report.sh reset|top|explain-on|explain-off|explain-log  ← pg_stat_statements の集計、遅い SQL の実行計画（auto_explain）
   analyze.py   python3 perf/analyze.py <CSV>  ← k6 の結果を時間ごと（人数ごと）に集計する
   results/     k6 の結果。Git には入れない
@@ -220,7 +221,42 @@ perf/db-report.sh top
 
 ### AWS での手順
 
-AWS で測るとき（[README](../README.md) の手順 6）に、実際に動かしながら書き足す（RDS に `fitlog_perf` を作る一度きりの ECS のタスク、`perf_test = true` での API のつなぎ替え、CloudFront の URL への負荷、終わったら本番の DB に戻す）。道具は [インフラ構成](./infrastructure.md) の「パフォーマンステストの道具」にある。
+[インフラ構成](./infrastructure.md)の「構築の手順」で環境を作り、`infra/deploy.sh` でデプロイしたあとに行う（2026-12-08 に、この手順で測った。[結果](./performance-test-results.md)）。RDS は VPC の中にあり手元から届かないので、DB の操作は `perf/aws-db.sh` が一度きりの ECS のタスク（`infra/perf.tf` の `fitlog-perf-db`。`postgres:17` の psql）で行う。
+
+```bash
+# 1. RDS の中に、空の fitlog_perf を作る（1〜2分）
+perf/aws-db.sh create
+
+# 2. API を fitlog_perf につなぎ替え、metrics を公開し、100ms より遅い SQL の実行計画を RDS のログに出す
+#    （タスク定義が作り直され、API のタスクが入れ替わる。起動のときに Flyway が fitlog_perf にテーブルを作る）
+cd infra && terraform apply -var perf_test=true && cd ..
+aws ecs wait services-stable --cluster fitlog --services fitlog-backend
+
+# 3. テストデータを入れる（基準の規模で約40秒。件数の表が出る）
+perf/aws-db.sh seed base
+
+# 4. スモーク → 負荷の順に流す。接続先は CloudFront の URL（terraform output app_url。末尾の / は付けない）
+URL=https://xxxx.cloudfront.net
+perf/run.sh smoke "$URL"
+perf/aws-db.sh reset
+perf/run.sh load "$URL"
+perf/aws-db.sh top
+MAX_VUS=250 perf/run.sh stress "$URL"
+perf/run.sh login "$URL"
+perf/run.sh soak "$URL"
+
+# 5. 本番の DB に戻す（perf_test を付けずに apply する）。fitlog_perf を消し、API を止める
+cd infra && terraform apply && cd ..
+perf/aws-db.sh drop
+infra/servers.sh stop
+```
+
+- **データを入れた直後は、少し待ってから測る**。入れたデータを RDS が書き出す（チェックポイント。5分ごと）間は、書き込みの SQL が1〜2秒待たされることがある（初回の負荷の最初の1分で起きた）。データを入れてから5分ほどあけるか、負荷の最初の数分を外して見る
+- ストレスの人数は 250 人までにする（`MAX_VUS=250`）。CloudFront の負荷テストの条件に収まるよう、手元（500人）より抑える。250 人でも p95 は 1 秒に届かなかった
+- 遅い SQL の実行計画は、`terraform output rds_log_group` のロググループに出る（`duration:` で検索する）。手元の `perf/db-report.sh explain-on` の代わり
+- Fargate・RDS の CPU は、CloudWatch の `GetMetricData`（`aws cloudwatch get-metric-data`）で読む。Terraform 用の IAM ポリシーには `GetMetricStatistics` を入れていない
+- `perf_test = true` のあいだは、本番の DB（`fitlog`）につながらない。画面から使えなくなるので、測り終えたらすぐに戻す
+- 費用：測っている間も、ふだんと同じ構成のまま（Fargate 1タスク・RDS 1台）なので、増えるのは CloudFront・ALB の通信の分だけ（数十分の測定で数セント）
 
 ### 動かすタイミング
 

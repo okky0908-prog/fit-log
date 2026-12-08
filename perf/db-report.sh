@@ -12,7 +12,7 @@
 #
 # 実行計画は、アプリ（jOOQ）が実際に流した SQL を、実際の値のまま出す（手で書き写した SQL だとずれるため）。
 # 計画を取る間はすべての SQL の時間を細かく測るので遅くなる。負荷の数値を測るときは explain-off にしておく。
-# AWS の RDS に対する手順は、AWS の環境を作るときに足す。
+# AWS の RDS には perf/aws-db.sh（reset・top）を使う。実行計画は、perf_test = true のあいだ RDS のログに出る。
 
 set -euo pipefail
 
