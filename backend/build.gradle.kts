@@ -1,9 +1,9 @@
 plugins {
     java
     jacoco
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
-    id("com.diffplug.spotless") version "8.11.0"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = "com.okimoto.fitlog"
@@ -24,8 +24,8 @@ repositories {
 val codegen by sourceSets.creating
 
 val jjwtVersion = "0.13.0"
-val awsSdkVersion = "2.59.7"
-val springdocVersion = "3.2.0"
+val awsSdkVersion = "2.60.0"
+val springdocVersion = "3.2.1"
 val therapiVersion = "0.16.0"
 
 dependencies {
