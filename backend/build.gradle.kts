@@ -1,3 +1,16 @@
+// ビルドの道具（Gradle のプラグイン）が使うライブラリの版を決める。
+// Spring Boot のプラグインの buildpacks の部品（spring-boot-buildpack-platform → commons-compress）が、
+// 脆弱性のある commons-lang3 3.16.0 を持ち込む（Dependabot の通知。3.18.0 で直った）。
+// このアプリは Dockerfile でイメージを作るので buildpacks は使わないが、通知を開いたままにしないよう、
+// アプリの実行時と同じ版にそろえる。プラグインが直った版を持ち込むようになったら、この指定は消してよい
+buildscript {
+    dependencies {
+        constraints {
+            classpath("org.apache.commons:commons-lang3:3.21.0")
+        }
+    }
+}
+
 plugins {
     java
     jacoco
