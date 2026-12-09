@@ -453,6 +453,38 @@ class WorkoutIntegrationTest {
   class 編集_A22 {
 
     @Test
+    void 公開範囲を狭めても_付いたナイストレーニングとコメントは消えず_見られなくなった人には記録ごと見えない() throws Exception {
+      // docs/features.md「閲覧の制御」
+      Account me = accounts.signup();
+      Account other = accounts.signup();
+      long id = fixture.of(me.id()).save();
+      mockMvc
+          .perform(
+              post("/api/workouts/" + id + "/likes")
+                  .header(HttpHeaders.AUTHORIZATION, other.bearer()))
+          .andExpect(status().is2xxSuccessful());
+      mockMvc
+          .perform(
+              post("/api/workouts/" + id + "/comments")
+                  .header(HttpHeaders.AUTHORIZATION, other.bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(objectMapper.writeValueAsString(Map.of("body", "ナイス"))))
+          .andExpect(status().isCreated());
+      Map<String, Object> data = valid();
+      data.put("visibility", "private");
+
+      edit(me, id, data).andExpect(status().isOk());
+
+      assertThat(dsl.fetchCount(LIKES, LIKES.WORKOUT_ID.eq(id))).as("ナイストレーニング").isOne();
+      assertThat(dsl.fetchCount(COMMENTS, COMMENTS.WORKOUT_ID.eq(id))).as("コメント").isOne();
+      detail(me, id)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.likeCount").value(1))
+          .andExpect(jsonPath("$.commentCount").value(1));
+      detail(other, id).andExpect(status().isNotFound());
+    }
+
+    @Test
     void 本人は編集できる_200で編集後の記録を返し_種目とセットが置き換わり_編集日時が入る() throws Exception {
       Account me = accounts.signup();
       long id =

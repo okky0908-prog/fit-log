@@ -263,6 +263,16 @@
 - 見てはいけない投稿の詳細・ナイストレーニング・コメント・画像の URL の発行は、404 を返す
 - 公開範囲を狭めても、付いたナイストレーニング・コメントは消さない。見られなくなった人には投稿ごと見えなくなる
 
+### 受け入れ条件（閲覧の制御）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-V-1 | 上の表のとおり、公開範囲と鍵アカウントの組み合わせで、見られる人だけに記録が見える（詳細・タイムライン・プロフィールの記録一覧・検索のどれでも） | `WorkoutCardRepositoryTest`・`FollowIntegrationTest`・`TimelineIntegrationTest`・`SearchIntegrationTest`・`e2e/workout-usecases.spec.ts`（UC-19）・`e2e/private-account.spec.ts` |
+| AC-V-2 | 見てはいけない記録は、詳細・ナイストレーニング・コメント・画像の URL のどれでも、ない記録と同じ 404 になり、応答のどこにも出ない | `WorkoutIntegrationTest`・`LikeIntegrationTest`・`CommentIntegrationTest`・`WorkoutImageIntegrationTest` |
+| AC-V-3 | 投稿の ID などを受け取るすべての API が、閲覧の制御のテストに入っている（入れ忘れた API があればテストが落ちる） | `VisibilityEntryPointTest` |
+| AC-V-4 | フォロワー限定の記録は、フォローすると見え、解除すると見えなくなる。相手からフォローされているだけでは見えない。鍵アカウントの記録は、リクエスト中の人には見えず、承認されると見える | `FollowIntegrationTest`・`TimelineIntegrationTest` |
+| AC-V-5 | 公開範囲を狭めても、付いたナイストレーニング・コメントは消えず、見られなくなった人には記録ごと見えなくなる | `WorkoutIntegrationTest` |
+
 ## タイムライン
 
 | ID | 機能名 | 内容 | 画面 |
@@ -275,6 +285,16 @@
 
 - 並び順は**投稿日時**の新しい順（過去の日付の記録をあとから登録した場合も、タイムラインでは新しい投稿として表示する。実施日はカードに表示する）
 - 20件ずつ表示する
+
+### 受け入れ条件（タイムライン）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-20-1 | フォロー中のタイムラインに、自分と承認済みのフォロー相手の見てよい記録が、投稿日時の新しい順に出る（過去の日付の記録も、新しい投稿として出る）。フォローを解除すると出なくなる | `TimelineIntegrationTest`・`WorkoutCardRepositoryTest`・`e2e/social.spec.ts`・`e2e/workout-usecases.spec.ts`（UC-12） |
+| AC-21-1 | 20件ずつ出し、下までスクロールする（または「さらに表示」を押す）と続きを読み込み、最後まで読むと「これ以上の投稿はありません」が出る | `TimelineIntegrationTest`・`components/LoadMore.test.tsx`・`pages/HomePage.test.tsx` |
+| AC-22-1 | 全体のタイムラインに、フォローしていない人を含む全員の見てよい記録が出る | `TimelineIntegrationTest`・`pages/HomePage.test.tsx` |
+| AC-23-1 | ホームの上のタブで、フォロー中と全体を切り替えられる（表示中のタブをもう一度押すと、最新を取り直す） | `pages/HomePage.test.tsx` |
+| AC-24-1 | 60秒ごとに新しい投稿の件数だけを確かめ、あれば「↑ N件の新しい投稿」（100件以上は「99+件」）を出す。押すと最新を取り直し、一覧は勝手に増えない | `TimelineIntegrationTest`・`WorkoutCardRepositoryTest`・`pages/HomePage.test.tsx` |
 
 ## 投稿の検索
 
@@ -293,6 +313,15 @@
 | 種目の候補 | 最初から用意された種目と、自分専用の種目 |
 | 対象と並び順 | 見てよい投稿だけを、投稿日時の新しい順に20件ずつ |
 
+### 受け入れ条件（投稿の検索）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-25-1 | キーワードがひとことに含まれる見てよい記録が、投稿日時の新しい順に20件ずつ出る。英字の大文字・小文字は区別せず、`%` `_` は普通の文字として探す。入力が止まってから（Enter ならすぐ）探す | `SearchIntegrationTest`・`pages/SearchPage.test.tsx`・`e2e/search.spec.ts` |
+| AC-25-2 | キーワードが前後の空白を除いて 1〜50文字の外なら探さない。条件が1つもないときは、案内とよく使うハッシュタグ（直近50件の記録から多い順に10個まで）を出す | `SearchIntegrationTest`・`pages/SearchPage.test.tsx` |
+| AC-26-1 | ひとことのハッシュタグはリンクになり、押すと同じハッシュタグの記録が出る。ハッシュタグの形と同一視は、上の表の決まりのとおり（サーバーと画面で同じ） | `HashtagRulesTest`・`SearchIntegrationTest`・`lib/search/hashtag.test.ts`・`pages/HomePage.test.tsx`・`pages/WorkoutDetailPage.test.tsx` |
+| AC-27-1 | 種目で絞り込め、キーワード・ハッシュタグ・種目を組み合わせると、すべてを満たす記録だけが出る | `SearchIntegrationTest`・`pages/SearchPage.test.tsx`・`e2e/search.spec.ts` |
+
 ## コメント
 
 | ID | 機能名 | 内容 | 画面 |
@@ -306,6 +335,16 @@
 - 削除できるのは、コメントを書いた本人と、投稿者本人。編集はできない
 - コメント数には返信も含める
 
+### 受け入れ条件（コメント）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-30-1 | 見てよい記録に 1〜140文字のコメントを書くと、一覧の最後に足され、コメント数が増え、投稿者に通知が届く（自分の記録なら通知しない）。空・141文字は書けない | `CommentIntegrationTest`・`pages/WorkoutDetailPage.test.tsx`・`e2e/social.spec.ts` |
+| AC-31-1 | コメントは古い順に20件ずつ出る。返信は返信元の下に古い順に出て、4件以上あるときは3件まで出し、残りは「返信をさらに表示」で出る | `CommentIntegrationTest`・`pages/WorkoutDetailPage.test.tsx` |
+| AC-32-1 | コメントを書いた本人と投稿者だけが、確認してから削除できる。返信元を消すと、その返信と通知も消える | `CommentIntegrationTest`・`pages/WorkoutDetailPage.test.tsx` |
+| AC-33-1 | コメントに返信でき、返信への返信は同じ返信元の下に、返信先の `@ユーザー名` を添えて出る。返信先の人に通知が届く | `CommentIntegrationTest`・`pages/WorkoutDetailPage.test.tsx`・`e2e/social.spec.ts` |
+| AC-30-2 | コメント数には返信も含める（記録の詳細でも一覧のカードでも） | `CommentIntegrationTest` |
+
 ## ナイストレーニング
 
 | ID | 機能名 | 内容 | 画面 |
@@ -316,6 +355,15 @@
 
 - 1人1投稿につき1回まで（DB の一意制約）。自分の投稿にも付けられる
 - 付けた人の一覧は表示しない（数だけ）
+
+### 受け入れ条件（ナイストレーニング）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-40-1 | 見てよい記録（自分の記録を含む）に付けると、すぐ付けた状態になって数が1増え、投稿者に通知が届く（自分の記録なら通知しない） | `LikeIntegrationTest`・`pages/HomePage.test.tsx`・`e2e/social.spec.ts` |
+| AC-40-2 | 1人1記録につき1回まで。もう一度付けても、同時に2回付けても、数も通知も増えない | `LikeIntegrationTest` |
+| AC-41-1 | 付けた記録でもう一度押すと取り消され、数が1減り、通知も消える。送れなければ元の表示に戻る | `LikeIntegrationTest`・`pages/HomePage.test.tsx` |
+| AC-42-1 | 自分が付けたかどうかが、アイコンの色（読み上げでは「押されている」）で分かる。数が 0 なら数字を出さない | `LikeIntegrationTest`・`pages/HomePage.test.tsx`・`pages/WorkoutDetailPage.test.tsx` |
 
 ## フォロー
 
@@ -340,6 +388,21 @@
 | 鍵アカウントのプロフィール | フォロワーでない人にも、アイコン・表示名・自己紹介・フォロー数・フォロワー数は見せる。投稿一覧と公開した目標は「このアカウントの記録は、承認されたフォロワーだけが見られます」と表示する |
 | フォロー・フォロワー一覧（鍵アカウント） | 本人と承認済みのフォロワーだけが見られる |
 
+### 受け入れ条件（フォロー）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-50-1 | 鍵アカウントでない人をフォローすると、すぐフォロー中になり、相手に通知が届く。鍵アカウントならリクエスト中になり、数には入らない | `FollowIntegrationTest`・`pages/ProfilePage.test.tsx`・`e2e/social.spec.ts`・`e2e/private-account.spec.ts` |
+| AC-50-2 | 自分自身はフォローできず、同じ人を重ねてフォローしても1件のまま | `FollowIntegrationTest` |
+| AC-51-1 | フォロー中を押すと確認してから解除でき、フォローの通知も消える | `FollowIntegrationTest`・`pages/ProfilePage.test.tsx` |
+| AC-52-1 | フォロー中・フォロワーの一覧に、承認済みだけがフォローした新しい順に出て、行から自分から見た状態でフォローできる。鍵アカウントの一覧は、本人と承認済みのフォロワーだけが見られる | `FollowIntegrationTest`・`pages/FollowListPage.test.tsx` |
+| AC-53-1 | 設定で鍵アカウントにすると、新しいフォローはリクエストになり、今のフォロワーはそのまま。やめると、承認待ちのリクエストがすべて承認される（通知は1件ずつ承認したときと同じ） | `FollowRequestIntegrationTest`・`pages/SettingsPage.test.tsx`・`e2e/private-account.spec.ts` |
+| AC-54-1 | 自分へのリクエストが新しい順に出る（鍵アカウントでなければ設定へ案内する） | `FollowRequestIntegrationTest`・`pages/FollowRequestsPage.test.tsx` |
+| AC-55-1 | 承認すると相手がフォロワーになり、相手に通知が届く。同時に2回承認しても1回だけ | `FollowRequestIntegrationTest`・`pages/FollowRequestsPage.test.tsx`・`e2e/private-account.spec.ts` |
+| AC-56-1 | 拒否は確認してから行い、リクエストは消え、相手には通知しない（もう一度リクエストできる） | `FollowRequestIntegrationTest`・`pages/FollowRequestsPage.test.tsx`・`e2e/private-account.spec.ts` |
+| AC-57-1 | 自分が出したリクエストは、確認してから取り消せ、相手のリクエストの通知も消える | `FollowIntegrationTest`・`pages/ProfilePage.test.tsx` |
+| AC-60-2 | 鍵アカウントのプロフィールは、フォロワーでない人にも、名前・自己紹介・数を見せ、記録と公開した目標の代わりに説明を出す | `FollowIntegrationTest`・`pages/ProfilePage.test.tsx` |
+
 ## プロフィール・設定
 
 | ID | 機能名 | 内容 | 画面 |
@@ -354,6 +417,15 @@
 - 選んだ単位で入力・表示する（自分の記録も、ほかの人の投稿も）。ペースは「1km あたり」か「1マイルあたり」で表示する
 - 保存・集計・自己ベスト・目標の判定は kg・km で行い、表示するときに換算する（1lb ＝ 0.45359237kg、1マイル ＝ 1.609344km）
 - 表示の桁：重量は lb なら 0.5 単位・kg なら 0.25 単位に丸める（入力した値はそのまま戻る）。距離は小数第2位まで。ペースは秒単位（`m:ss`）
+
+### 受け入れ条件（プロフィール・設定）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-60-1 | プロフィールに、アイコン・表示名・ユーザー名・自己紹介・フォロー数・フォロワー数（承認済みだけ）と、公開した目標（最大3件）が出る。数を押すとフォロー一覧へ移る。自分のプロフィールには「プロフィールを編集」が出る | `FollowIntegrationTest`・`pages/ProfilePage.test.tsx` |
+| AC-61-1 | 表示名（1〜50文字）・自己紹介（160文字まで）・アイコン（512px に縮めて送る）を変えられ、変えたアイコンはほかの画面にも出る。古いアイコンは S3 から消える | `ProfileEditIntegrationTest`・`pages/ProfileEditPage.test.tsx` |
+| AC-62-1 | ユーザーの記録一覧に、見てよい記録が実施日の新しい順（同じ日は投稿日時の新しい順）に20件ずつ出る。自分には自分のみの記録も出る | `TimelineIntegrationTest`・`WorkoutCardRepositoryTest`・`pages/ProfilePage.test.tsx` |
+| AC-63-1 | 設定で重量（kg／lb）と距離（km／マイル）を選ぶとすぐ保存され、入力と表示（自分の記録もほかの人の記録も）がその単位になる。保存・集計・判定は kg・km で行い、lb で入れた値は kg に戻しても値がずれない | `AccountSettingsIntegrationTest`・`UnitsTest`・`lib/format/units.test.ts`・`pages/SettingsPage.test.tsx`・`e2e/units.spec.ts`（UC-58） |
 
 ## ユーザー検索
 
@@ -372,6 +444,14 @@
 | 件数 | 20件ずつ |
 | 自分自身 | 結果に含める（フォローボタンは出さない） |
 | 鍵アカウント | 結果に含める（鍵のアイコンを付ける） |
+
+### 受け入れ条件（ユーザー検索）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-70-1 | キーワードで、ユーザー名・表示名の部分一致のユーザーが、上の表の並び順で20件ずつ出る。前後の空白と先頭の `@` は除き、大文字・小文字は区別せず、`%` `_` は普通の文字として探す。50文字を超えると探さない | `UserSearchIntegrationTest`・`UserSearchRulesTest`・`pages/SearchPage.test.tsx` |
+| AC-70-2 | 結果の行から、そのままフォローできる（自分の行にはボタンを出さない） | `UserSearchIntegrationTest`・`pages/SearchPage.test.tsx`・`e2e/search.spec.ts` |
+| AC-71-1 | キーワードが空のときは、最近登録したユーザーが新しい順に出る | `UserSearchIntegrationTest`・`pages/SearchPage.test.tsx` |
 
 ## 記録の集計
 
