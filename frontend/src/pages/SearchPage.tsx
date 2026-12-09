@@ -81,7 +81,7 @@ export function SearchPage({ kind }: { kind: Kind }) {
     const timer = setTimeout(() => commit(draft, false), DEBOUNCE_MS)
     return () => clearTimeout(timer)
     // commit は描くたびに作り直すが、入力が変わったときだけ待ち直す
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [draft])
 
   const keepQ = q === '' ? '' : `?${new URLSearchParams({ q })}`
