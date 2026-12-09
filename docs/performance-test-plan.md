@@ -299,3 +299,22 @@ k6 は API の速さだけを測る。非機能要件の「操作から画面に
 - グラフ（Recharts）は描くのに時間がかかるので、集計の画面はグラフが描き終わるまでを測る
 - 画像の配信は測らない（LocalStack では本物の S3 の速さが分からない。AWS の段階で確かめる）
 - **CI では動かさない**。型チェックと、計算の部分（CLS の数え方）の部品のテストだけ、CI で毎回行う
+- グラフは「棒・線が DOM に入ったフレーム」までを測る（描き始め。Recharts の伸びていくアニメーションの終わりは待たない）。グラフは出た直後に棒を何度か作り直すので、測る前の準備では、通信が落ち着き、目印の要素が 0.5 秒作り直されなくなるまで待つ（`waitForStable`）
+- 結果は [パフォーマンステストの結果 4章](./performance-test-results.md#4-ブラウザのパフォーマンステスト2026-12-09)
+
+```
+frontend/
+  browser-perf/
+    browser-perf.spec.ts  測る操作（最初の表示・レイアウトのずれ・操作から画面反映まで）。2つの条件で流す
+    measure.ts            測り方（ブラウザの中で performance.now() で測る timeAction・CLS の数え方・表にする）
+    measure.test.ts       CLS の数え方の部品のテスト（Vitest。CI で毎回）
+  playwright.browser-perf.config.ts  本番用にビルドして vite preview（5173）で配る
+  browser-perf-results/   結果の表（Markdown）。Git には入れない
+```
+
+```bash
+# 1. データを入れ、バックエンドを fitlog_perf につないで 8080 で起動する（上の「手元での手順」の 1・2）
+# 2. 測る（frontend で。開発用のサーバー（npm run dev）は止めておく。5173 を使うので）
+npm run test:browser-perf            # 2つの条件で、6回ずつ（5分ほど）
+SAMPLES=1 npm run test:browser-perf  # 目印が合っているかを、短く試すとき
+```

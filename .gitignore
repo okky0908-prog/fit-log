@@ -22,3 +22,7 @@ infra/terraform.tfvars
 # パフォーマンステストの結果（k6 の出力。docs/performance-test-plan.md 7章）
 perf/results/
 perf/node_modules/
+
+# ブラウザのパフォーマンステストの結果（docs/performance-test-plan.md 10章）
+frontend/browser-perf-report/
+frontend/browser-perf-results/

@@ -20,7 +20,8 @@ export default defineConfig({
     env: { TZ: 'Asia/Tokyo' },
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    // ブラウザのパフォーマンステストの、計算の部分の部品のテストも CI で毎回行う（docs/performance-test-plan.md 10章）
+    include: ['src/**/*.test.{ts,tsx}', 'browser-perf/**/*.test.ts'],
     // カバレッジ（npm run test:coverage。docs/test-plan.md 6章）
     coverage: {
       provider: 'v8',
