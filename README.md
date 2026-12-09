@@ -227,6 +227,15 @@ npm run test:e2e                  # バックエンド（bootTestRun）とフロ
 | E2E テスト（Playwright） | `npm run test:e2e`（上の「E2E テスト」） |
 | インフラ（Terraform の整形・検証、CloudFront Functions のテスト） | `terraform fmt -check`・`terraform validate`、シェルスクリプトの検査（ShellCheck。`infra/`・`perf/`・`localstack/`）、Terraform 用の IAM ポリシーの大きさの確認（上限 6,144 文字）、CloudFront Functions のテスト |
 
+### ライブラリの脆弱性・更新（Dependabot）
+
+- 使っているライブラリに脆弱性が見つかると、GitHub の Security タブ（Dependabot alerts）に表示され、直すための PR が自動で作られる
+- 普通の更新は、月1回、種類ごと（バックエンド・フロントエンド・パフォーマンステスト・Terraform のプロバイダー・GitHub Actions）にまとめて PR が作られる（[.github/dependabot.yml](.github/dependabot.yml)）。メジャーバージョンが上がるものは、動作確認をしてから取り込む
+- バックエンドは、間接的に使っているライブラリも調べられるよう、main への push のたびに依存関係を GitHub に送る（[.github/workflows/dependency-submission.yml](.github/workflows/dependency-submission.yml)。PR では動かさないので、必須のチェックではない）
+- Dependabot の PR も、ほかの PR と同じく CI の4つのジョブが通ってからマージする（TDD の対象外。[CLAUDE.md](CLAUDE.md)）
+- springdoc（バックエンド）を上げる PR では、API 仕様書（`docs/openapi.yaml`）の出力が変わることがある。Dependabot は作り直さないので、CI の「最新か確認」で落ちる。そのときは PR のブランチで `./gradlew test` を実行し、作り直した `docs/openapi.yaml` をコミットして push する
+- Terraform のプロバイダーを上げる PR は、`terraform plan` で意図しない変更（作り直しなど）が出ないかを確かめてから取り込む
+
 ## アプリの起動
 
 前回の SNS アプリとポートが同じなので、先に SNS アプリのコンテナとサーバーを止める（`cd ../SNSアプリ && docker compose stop`）。
@@ -281,7 +290,7 @@ infra/                       AWS の Terraform（*.tf）と、それを使うス
 db/Dockerfile                pg_bigm 入りの PostgreSQL 17（テストと docker-compose で共通）
 docker-compose.yml           手元の開発の DB・メール（Mailpit）・S3 の代わり（LocalStack）
 localstack/init/ready.d/     LocalStack の起動時に画像のバケットを作るスクリプト
-.github/workflows/ci.yml     CI（上の「CI」）
+.github/                     CI（workflows/ci.yml。上の「CI」）・Dependabot（dependabot.yml・workflows/dependency-submission.yml）
 docs/                        設計のドキュメント
 mockup/                      モックアップ（本実装では直さない参考資料）
 ```
