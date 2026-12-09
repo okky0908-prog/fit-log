@@ -1030,9 +1030,31 @@ PR の本文に、どの種類かを書く。「影響しない」以外のと�
 2. **合わない行があったら、扱いを決める**：アプリの不具合でできた行なら、不具合を直す PR を先に出す。そのうえで、同じマイグレーションの中で、決まりを足す前に行を直す（`UPDATE`）か消す（`DELETE`）。消すときは、消す理由と件数を PR に書く。マイグレーションを当てないまま手で直すことはしない（ほかの環境でも同じ結果になるように）
 3. **本番のデータで当ててみる**：本番の DB の最新のスナップショットから、一時的な DB を AWS の中に作り、そこへ新しい版のアプリ（または Flyway のコマンド）からマイグレーションを当てる。手順 1 の SQL の結果・当てるのにかかった時間・エラーがないことを確かめて、一時的な DB は消す
    - 体重・体脂肪率などの健康情報を含むので、本番のデータは手元の PC に持ち出さない（ダンプを取らない）。当てるのも、AWS の中で行う
-   - 具体的なコマンド（スナップショットからの作り直し・接続のしかた）は、AWS の環境を作るとき（[要件定義書 11章](./requirements.md#11-開発の進め方) の「4. AWS へのデプロイ」）に書き足す
-4. **当てる直前に、本番の DB のスナップショットを手で取る**：失敗したときに戻すため（下の「失敗したとき」）
+   - コマンドは下の「AWS でのコマンド」
+4. **当てる直前に、本番の DB のスナップショットを手で取る**：失敗したときに戻すため（下の「失敗したとき」）。`infra/migration-rehearsal.sh backup`
 5. **当てる**：新しい版のアプリをデプロイする（起動のときに Flyway が当てる）。起動したら、手順 1 の SQL をもう一度流して 0 件であることと、ヘルスチェック（`/api/health`）を確かめる
+
+### AWS でのコマンド
+
+手順 3・4 は `infra/migration-rehearsal.sh` で行う（リポジトリの直下で。`terraform apply` が済んでいること）。新しい版のブランチを手元で開いた状態で流す。
+
+```bash
+infra/migration-rehearsal.sh start          # 3. 本番の DB のスナップショットを取り、そこから一時的な DB（fitlog-rehearsal）を作る
+infra/migration-rehearsal.sh migrate        # 3. 手元の版のイメージを作り、一時的な DB にマイグレーションを当てる
+infra/migration-rehearsal.sh sql "SELECT …" # 3. 手順 1 の SQL を流す（0 件であること）
+infra/migration-rehearsal.sh cleanup        # 3. 一時的な DB と、start で取ったスナップショットを消す（必ず行う）
+infra/migration-rehearsal.sh backup         # 4. デプロイの直前に、本番の DB のスナップショットを取る
+infra/deploy.sh                             # 5. 当てる
+```
+
+- `migrate` は、手元の版のイメージを `:rehearsal` のタグで ECR に送り（本番の API が使う `:latest` は変えない）、一度きりの ECS のタスク（`infra/migration.tf`）で起動する。API と同じ設定で起動し、部品を作り終えた時点で終了する（`spring.context.exit=onRefresh`）。Flyway は部品を作る途中でマイグレーションを当てるので、当て終えてから終了する。Web のサーバーと定期処理は動き出さない
+  - タスクには、タスクロール（S3・SES を使う権限）を付けない。本番のデータのコピーを相手に、メールを送ったり画像を消したりしないため
+  - 当てた数とかかった時間は、出力の Flyway のログ（`Successfully applied 1 migration … (execution time …)`）で見る。当てるものがなければ `Schema "public" is up to date. No migration necessary.` と出る
+  - 失敗すると、Flyway のエラーを出して、終了コード 1 で止まる
+- `sql` の結果は手元に表示されるので、件数を数える SQL（`count(*)`）だけを流す。行の中身（`SELECT *`）は出さない
+- 一時的な DB は Terraform の外で作るので、`terraform destroy` では消えない。動いているあいだは本番の DB と同じ料金がかかるので、確かめ終わったら必ず `cleanup` する
+- `backup` で取ったスナップショットは消さずに残す（消すコマンドを出力する）。デプロイして問題がなければ、あとで消す
+- 必要な権限は、Terraform 用の IAM ポリシー（`infra/terraform-iam-policy-1.json` の `DatabaseRestoreForMigrationRehearsal`。スナップショットから DB を作る）に入れてある
 
 ### 古い版のアプリと同時に動くとき
 

@@ -83,6 +83,16 @@ output "rds_endpoint" {
   value       = aws_db_instance.this.endpoint
 }
 
+output "rds_instance_identifier" {
+  description = "RDS の DB インスタンスの名前。infra/migration-rehearsal.sh が、スナップショットを取り、同じ設定で一時的な DB を作る"
+  value       = aws_db_instance.this.identifier
+}
+
+output "migration_rehearsal_task_definition" {
+  description = "一時的な DB にマイグレーションを当てる一度きりのタスクの定義（infra/migration.tf）"
+  value       = aws_ecs_task_definition.migration_rehearsal.family
+}
+
 output "db_name" {
   description = "RDSのデータベース名"
   value       = aws_db_instance.this.db_name

@@ -135,6 +135,7 @@ CloudFront が VPC の中に**ネットワークの口（ENI）**を作り、そ
 | 請求アラート | AWS Budgets。月の予算（既定 30 ドル）を超えそう・80% を超えたらメールで知らせる | `budget.tf` |
 | 監視のアラーム | CloudWatch Alarms。[ログ・監視の運用方針](./observability.md)の監視項目（5.2）を、ALB・ECS・RDS のメトリクスと、ログから作るメトリクス（メトリクスフィルター）で見る。P1・P2 は SNS のトピック（`fitlog-alerts`）からメールで知らせ、P3 は記録だけ（7.3） | `monitoring.tf` |
 | パフォーマンステストの道具 | 一度きりの ECS のタスク（`postgres:17` の psql）のタスク定義。VPC の中の RDS に、パフォーマンステスト専用の DB `fitlog_perf` を作り、データを入れ、SQL の集計を取るために使う。変数 `perf_test = true` で apply すると、API を `fitlog_perf` につなぎ、Actuator の metrics を公開し、遅い SQL の実行計画を RDS のログに出す（既定は false。測り終えたら戻す）。DB の操作は `perf/aws-db.sh`。手順は [パフォーマンステスト計画書「AWS での手順」](./performance-test-plan.md#aws-での手順) | `perf.tf`・`ecs.tf`・`rds.tf` |
+| マイグレーションの確かめ | 本番の DB のスナップショットから作った一時的な DB に、新しい版のマイグレーションを当てる一度きりのタスクの定義（API と同じイメージ・設定で起動し、部品を作り終えた時点で終了する。タスクロールは付けない）。一時的な DB は `infra/migration-rehearsal.sh` が作って消す（Terraform では管理しないので、destroy では消えない）。手順は [DB 設計「本番に載せたあとのマイグレーションの確かめ方」](./database.md#本番に載せたあとのマイグレーションの確かめ方) | `migration.tf` |
 | 構築方法 | Terraform（`infra/` 配下）。構成の正確な内容はコードを正とする。state は手元に置く（Git には入れない） | |
 
 ### ECS のサービス
@@ -295,7 +296,7 @@ cp infra/terraform.tfvars.example infra/terraform.tfvars      # 値を入れる�
 
 ```bash
 terraform -chdir=infra init
-terraform -chdir=infra plan     # 作られるものを確かめる（66個）
+terraform -chdir=infra plan     # 作られるものを確かめる（67個）
 terraform -chdir=infra apply    # 15〜20分ほどかかる（RDS と CloudFront・VPC オリジンに時間がかかる）
 infra/deploy.sh                 # ビルドして配置し、動作を確かめる
 ```
@@ -317,6 +318,7 @@ terraform -chdir=infra destroy    # 全部消す（RDS のデータと S3 の画
 ```
 
 - destroy すると、RDS の自動バックアップも一緒に消える。データを残したいときは、destroy の前に RDS のスナップショットを手で取る（`aws rds create-db-snapshot --db-instance-identifier fitlog-db --db-snapshot-identifier fitlog-<日付>`。スナップショットは保存の料金がかかる）
+- マイグレーションを確かめる一時的な DB（`fitlog-rehearsal`）は Terraform の外で作るので、destroy では消えない。残っていれば、destroy の前に `infra/migration-rehearsal.sh cleanup` で消す
 - JWT の署名鍵（SSM）・SES の ID は、destroy のあとも残るもの（署名鍵）と消えるもの（SES の ID は消える。作り直すと確認のメールがもう一度届く）がある
 
 ## デプロイ・運用の考え方
@@ -325,7 +327,7 @@ terraform -chdir=infra destroy    # 全部消す（RDS のデータと S3 の画
 
 - API：`./gradlew bootJar` で jar を作り、`docker build` でイメージにして ECR に送る（タグは git の短いハッシュと `latest`）。脆弱性スキャンを確かめてから、ECS のサービスを入れ替え（`update-service --force-new-deployment`）、新しいタスクが ALB のヘルスチェックに通るまで待つ。始めた入れ替えの結果を ID で確かめ、失敗して前の版に戻ったときは、最近のログを出して止まる
 - 画面：`npm run build` で作った `dist/` を S3 に送る。JS・CSS を先に送り、最後に `index.html` を送る（途中で、古い `index.html` が新しいファイルを探さないように）。前の版の JS・CSS は消さない（入れ替えの途中で、古い画面を開いている人が読み込めなくならないように）
-- DB のテーブルは、Spring Boot の起動時に Flyway が作成・更新する。すでにある行に影響するマイグレーションを含む版は、[DB 設計「本番に載せたあとのマイグレーションの確かめ方」](./database.md#本番に載せたあとのマイグレーションの確かめ方)の手順で確かめ、当てる前にスナップショットを取る（AWS でのコマンドは README の手順 6 で書き足す）
+- DB のテーブルは、Spring Boot の起動時に Flyway が作成・更新する。すでにある行に影響するマイグレーションを含む版は、[DB 設計「本番に載せたあとのマイグレーションの確かめ方」](./database.md#本番に載せたあとのマイグレーションの確かめ方)の手順で確かめ、当てる前にスナップショットを取る（`infra/migration-rehearsal.sh`。本番のスナップショットから作った一時的な DB に当ててみる・当てる直前のスナップショットを取る）
 - API の起動・停止は `infra/servers.sh start|stop|status`（ECS のタスクの数を 1／0 にする）。画面（S3・CloudFront）は止めなくてよい。`stop` は「API の正常なタスクがない」アラームの通知を止めてから止め、`start`・`deploy.sh` が通知を戻す（わざと止めたときに鳴らないように）
 - タスクを止めている間にアプリを開くと、画面は出るが、API は ALB が 503 を返す（ログインなどができない）
 - ALB は止められないため、使わない期間は `terraform destroy` で環境ごと削除する
