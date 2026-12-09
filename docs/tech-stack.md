@@ -93,7 +93,7 @@
 | セットの並べ替え | dnd-kit／**上下ボタン** | **上下ボタン**（ライブラリなし）。スマホでのドラッグは押し間違いが起きやすく、キーボードでも操作しやすい |
 | グラフ | **Recharts**／Chart.js／ECharts／Nivo／visx | **Recharts**。React の部品として書けて、SVG なので読み上げにも対応させやすい。描く点の数は多くても数百（1年分の推移）で、SVG で十分。数千点を超えるなら Canvas の Chart.js が有利。ECharts は容量が大きく、visx は自分で組み立てる量が多い。**グラフを使う画面だけを後から読み込む**（`React.lazy`）ようにして、タイムラインを最初に開く速さに影響させない。容量は `vite build` のあとに実測する |
 | カレンダー | ライブラリ／**自作（CSS Grid）** | **自作**。印を付けて押せるだけなので、ライブラリは要らない |
-| 日付の計算 | **date-fns**／Day.js／Temporal | **date-fns**（`startOfWeek(…, { weekStartsOn: 1 })` など、使う関数だけを読み込める）。Temporal は、Safari を含む主なブラウザが対応したら検討する |
+| 日付の計算 | date-fns／Day.js／Temporal／**自作** | **自作**（ライブラリなし）。はじめは date-fns を選んでいたが、実装してみると、要るのは週の初日（月曜）・日数と月の足し引き・カレンダーの日の並びだけで、日付は日本時間の `YYYY-MM-DD` の文字列で扱うので、小さな関数（`src/lib/stats/period.ts`・`calendar.ts`）で足りた。境界（月末・うるう年・年をまたぐ週）はテストで確かめる。Temporal は、Safari を含む主なブラウザが対応したら検討する |
 | 画像の縮小 | **ブラウザの Canvas**／サーバー側（Lambda など） | **ブラウザの Canvas**（ライブラリなし）。`createImageBitmap` で読み込み、長い辺を決めた大きさに縮めてから送る。スマホの写真は1枚 3〜5MB あり、縮めるかどうかで表示の速さが何倍も変わる。WebP に書き出せないブラウザ（`toBlob` の結果が WebP にならないとき）では JPEG にする |
 | 単位の換算 | ライブラリ／**自作** | **自作**（kg⇔lb・km⇔マイルの換算と、ペースの表示だけ）。換算の式をテストで確かめる |
 
@@ -161,11 +161,10 @@
 | フォーム | React Hook Form 7.92.0・`@hookform/resolvers` 7.0.8 | 新規 | 3.5 |
 | 入力の検証 | Zod 4.6.7 | 新規 | 3.5 |
 | グラフ | Recharts 3.10.1・react-is 19.3.1 | 新規 | 3.5。グラフの画面だけ後から読み込む（`vite build` で別のファイル。約 370KB・gzip 約 106KB）。Recharts は React と同じ版の react-is を求めるので一緒に入れる。版は固定する（入れた日に出たばかりの 3.11.2 を避けた。2026-11-27） |
-| 日付 | date-fns（未定） | 新規 | 3.5 |
 | サーバー通信 | 標準の fetch API | ○ | JWT を付ける・401 でトークンを取り直す、といった共通処理は自前の小さな関数にまとめ、TanStack Query から呼ぶ |
 | 状態管理 | React 標準（useState / useContext 等） | ○ | サーバーのデータは TanStack Query、ログインユーザーと単位の設定は Context |
 | スタイリング | CSS Modules | ○ | |
-| 画像の縮小・単位の換算・カレンダー・並べ替え | 使わない（自作） | — | 3.5 |
+| 画像の縮小・単位の換算・カレンダー・並べ替え・日付の計算 | 使わない（自作） | — | 3.5 |
 | テスト | Vitest・`@vitest/coverage-v8`（前回は 5.0.3） | ○ | テストのタイムゾーンは日本時間に固定する |
 | E2E テスト | `@playwright/test`（前回は 1.64.1）・`@axe-core/playwright`（前回は 4.14.0） | ○ | |
 | API の型の自動生成 | openapi-typescript（前回は 7.13.0） | 見送り | 画面の型（`types.ts`）は手で書いたまま。品質確認（2026-12-06）で、今の型と比べて置き換える作業が大きいため見送った（[API 設計](./api.md#この文書と-api-仕様書openapiの分担)） |
@@ -189,7 +188,7 @@
 | メール | spring-boot-starter-mail（手元・テストの SMTP 用）、AWS SDK for Java v2 の `sesv2`（本番用） | 新規 | 3.8 |
 | S3 | AWS SDK for Java v2（`software.amazon.awssdk:bom`。前回は 2.55.14） | ○ | 署名付き URL は `S3Presigner` で作る。3.9 |
 | 画像の付属データの読み取り | metadata-extractor（版は実装のときに決める） | 新規 | 位置情報を含む画像を受け付けないため（[API 設計 A-20](./api.md#a-20-記録の作成)）。JPEG・PNG・WebP の EXIF・XMP を読める |
-| テスト | JUnit 5 + Spring Boot Test（MockMvc） | ○ | |
+| テスト | JUnit 6（6.0.3。Spring Boot 4.1 が使う版）+ Spring Boot Test（MockMvc） | ○ | |
 | テスト用の DB・S3・メール | Testcontainers（PostgreSQL は pg_bigm 入りの自作イメージ、LocalStack、Mailpit） | ○ | Mailpit は新規 |
 | 非同期の処理のテスト | Awaitility（Spring Boot が管理する版） | 新規 | 3.6 |
 | カバレッジ | JaCoCo（前回は 0.8.15） | ○ | |
@@ -238,7 +237,7 @@
 
 | 区分 | 追加するもの | 使わなくなるもの |
 |---|---|---|
-| フロントエンド | TanStack Query、React Hook Form、Zod、Recharts、date-fns | |
+| フロントエンド | TanStack Query、React Hook Form、Zod、Recharts | |
 | バックエンド | jOOQ（とコード生成）、Spring のイベントと `@Async`、メールの送信（SMTP・SES）、Awaitility | MyBatis |
 | DB | pg_bigm（自作の Docker イメージ） | |
 | 開発環境 | Mailpit | |

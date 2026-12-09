@@ -345,7 +345,7 @@
 
 | 層 | 選んだ技術 |
 |---|---|
-| フロントエンド | React 19 + TypeScript 7 + Vite 8 + React Router、TanStack Query、React Hook Form + Zod、Recharts、date-fns |
+| フロントエンド | React 19 + TypeScript 7 + Vite 8 + React Router、TanStack Query、React Hook Form + Zod、Recharts |
 | バックエンド | Java 25 + Spring Boot 4.1（Spring Security + JWT、仮想スレッド、保存の確定後に動くイベント） |
 | DB | PostgreSQL 17（pg_bigm）、jOOQ、Flyway |
 | メール | Amazon SES（手元の開発・テストは Mailpit） |
