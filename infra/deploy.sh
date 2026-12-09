@@ -132,7 +132,8 @@ if [ "${CRITICAL}" -gt 0 ] && [ "${ALLOW_CRITICAL_VULNERABILITIES:-0}" != "1" ];
 fi
 
 echo "==> ECS のサービスを入れ替える（タスクが 0 なら 1 にする。起動のたびに Flyway がテーブルを作成・更新する）"
-# マイグレーションを含む版を入れるときは、先に RDS のスナップショットを取る（docs/database.md「本番に載せたあとのマイグレーションの確かめ方」）。
+# マイグレーションを含む版を入れるときは、先に RDS のスナップショットを取る（infra/migration-rehearsal.sh backup。
+# docs/database.md「本番に載せたあとのマイグレーションの確かめ方」）。
 # 始めた入れ替えの ID を覚えておき、終わったあとにその結果を見る（前の版に戻されたときは、戻した入れ替えが PRIMARY になるため）
 DEPLOYMENT_ID="$(aws ecs update-service --region "${AWS_REGION}" --cluster "${CLUSTER}" --service "${SERVICE}" \
   --desired-count 1 --force-new-deployment --query 'service.deployments[?status==`PRIMARY`].id | [0]' --output text)"

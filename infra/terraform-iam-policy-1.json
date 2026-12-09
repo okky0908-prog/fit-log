@@ -93,6 +93,18 @@
       ]
     },
     {
+      "Sid": "DatabaseRestoreForMigrationRehearsal",
+      "Effect": "Allow",
+      "Action": "rds:RestoreDBInstanceFromDBSnapshot",
+      "Resource": [
+        "arn:aws:rds:*:*:db:fitlog-*",
+        "arn:aws:rds:*:*:snapshot:fitlog-*",
+        "arn:aws:rds:*:*:subgrp:fitlog-*",
+        "arn:aws:rds:*:*:pg:fitlog-*",
+        "arn:aws:rds:*:*:og:default:*"
+      ]
+    },
+    {
       "Sid": "BucketsImagesAndFrontend",
       "Effect": "Allow",
       "Action": "s3:*",
@@ -108,7 +120,6 @@
       "Effect": "Allow",
       "Action": [
         "cloudfront:CreateDistribution",
-        "cloudfront:CreateDistributionWithTags",
         "cloudfront:UpdateDistribution",
         "cloudfront:DeleteDistribution",
         "cloudfront:TagResource",
