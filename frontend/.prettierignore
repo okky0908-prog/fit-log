@@ -5,3 +5,5 @@ coverage
 package-lock.json
 playwright-report
 test-results
+browser-perf-report
+browser-perf-results
