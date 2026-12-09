@@ -140,7 +140,7 @@
 | F-13 | 記録の詳細表示 | 記録1件（種目とセットの一覧・自己ベスト更新の印・画像）と、コメント一覧を表示する。本人には消費カロリーも表示する | S-12 |
 | F-14 | 種目の検索 | 種目の名前の部分一致と部位で、最初から用意された種目と自分専用の種目を探す | S-13 |
 | F-15 | 自分専用の種目の追加 | 名前・部位・記録方式を決めて、自分専用の種目を追加する | S-13 |
-| F-16 | 自分専用の種目の編集・削除 | 名前・部位を変更する（記録方式は変えられない）。記録で使っていない種目だけ削除できる | S-13 |
+| F-16 | 自分専用の種目の編集・削除 | 名前・部位を変更する（記録方式は変えられない）。記録・目標で使っていない種目だけ削除できる | S-13 |
 
 記録の項目：
 
@@ -164,7 +164,7 @@
 | 時間・距離 | 時間 | 1秒〜24時間（時:分:秒で入力する）。保存は秒 |
 | | 距離 | 任意。0.01〜500km（マイルで入力するときは 0.01 刻み）。保存は km で小数第3位まで |
 
-- セットは、追加・削除・上下ボタンでの並べ替え・「前のセットを複製」ができる
+- セットは、追加・削除・並べ替え（「上へ」「下へ」）ができる。「＋ セットを追加」は、直前のセットと同じ値を入れて足す（前のセットの複製。同じ重さで何セットもするため）
 - 種目は、追加・削除・上下ボタンでの並べ替えができる
 
 種目（マスタ）：
@@ -194,19 +194,59 @@
 - 自己ベストを更新した種目には「自己ベスト更新」の印を付ける（F-85）
 - 消費カロリーは、投稿カードにも他人にも表示しない（F-86）
 
+### 受け入れ条件（トレーニング記録）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-10-1 | 種目・セット・画像・ひとこと・公開範囲を入れて投稿すると、記録の詳細に移り、入れたとおりに出る（lb・マイルで入れた値は kg・km にして保存する） | `WorkoutIntegrationTest`・`pages/WorkoutEditorPage.test.tsx`・`e2e/workout.spec.ts` |
+| AC-10-2 | 作成の画面を開くと、実施日は今日（日本時間）・公開範囲は「公開」で、種目がないうちは投稿できない | `pages/WorkoutEditorPage.test.tsx` |
+| AC-10-3 | 実施日は過去の日にでき（その日の記録になる）、未来の日にはできない（日本時間の 0時で切り替わる） | `WorkoutDateBoundaryIntegrationTest`・`e2e/workout-usecases.spec.ts`（UC-12） |
+| AC-10-4 | 項目の決まり（ひとこと 280文字・トレーニング時間 1〜1440分・種目とセットはそれぞれ 1〜20件・セットの値の範囲と刻み）の外なら投稿できず、その欄に理由が出る。境界の内側は投稿できる | `WorkoutIntegrationTest`・`WorkoutRulesTest`・`SetRulesTest`・`lib/validation/workout.test.ts`・`pages/WorkoutEditorPage.test.tsx` |
+| AC-10-5 | 画像は4枚まで選べ、選んだ順に出る。ブラウザで長い辺 1600px まで縮め、書き出し直して（位置情報などの付属データを消して）から送る。JPEG・PNG・WebP 以外と、選ぶときに 20MB を超えるものは使えない。サーバーは、2MB を超えるものと位置情報を含むものを、どの画像かを示して断る | `WorkoutImageIntegrationTest`・`WorkoutUploadLimitIntegrationTest`・`lib/image/shrink.test.ts`・`pages/WorkoutEditorPage.test.tsx` |
+| AC-10-6 | 種目とセットは、追加・削除・並べ替えができる。「＋ セットを追加」は直前のセットと同じ値で足す。同じ種目を2回入れてもよい | `pages/WorkoutEditorPage.test.tsx`・`e2e/workout.spec.ts`・`WorkoutIntegrationTest` |
+| AC-10-7 | 入力の途中で閉じても、次に開いたとき「続ける」で書きかけを戻せる（画像は選び直す） | `pages/WorkoutEditorPage.test.tsx`・`e2e/workout-usecases.spec.ts`（UC-17） |
+| AC-10-8 | 投稿カードの種目の要約は、上の表の形になり、5種目を超えたら「ほか N 種目」とまとめる | `ExerciseSummaryRulesTest`・`WorkoutCardRepositoryTest`・`pages/HomePage.test.tsx` |
+| AC-11-1 | 自分の記録のすべての項目を編集でき、編集した記録には「編集済み」が出る | `WorkoutIntegrationTest`・`pages/WorkoutEditorPage.test.tsx`・`pages/WorkoutDetailPage.test.tsx`・`e2e/workout-usecases.spec.ts`（UC-18） |
+| AC-11-2 | 編集では、残す画像を並べ替え、新しい画像を後ろに足せる（合わせて4枚まで）。外した画像は S3 からも消える | `WorkoutImageIntegrationTest`・`pages/WorkoutEditorPage.test.tsx` |
+| AC-11-3 | 他人の記録は編集・削除できない（見てよい記録は 403、見てはいけない記録は 404 で、どれも変わらない） | `WorkoutIntegrationTest` |
+| AC-12-1 | 自分の記録は、確認してから削除でき、削除するとホームに戻り、もう開けない | `WorkoutIntegrationTest`・`pages/WorkoutDetailPage.test.tsx`・`e2e/workout-usecases.spec.ts`（UC-18） |
+| AC-12-2 | 削除すると、種目・セット・画像（S3 からも）・ナイストレーニング・コメント・ハッシュタグとの関連・その記録の通知も消え、ほかの記録のものは残る | `WorkoutIntegrationTest`・`WorkoutRepositoryTest`・`WorkoutImageIntegrationTest`・`NotificationIntegrationTest` |
+| AC-13-1 | 記録の詳細に、投稿者・実施日・投稿日時・公開範囲・ひとこと・トレーニング時間・種目とセット・画像・コメントが出る（ユーザーが選んだ単位で） | `pages/WorkoutDetailPage.test.tsx`・`WorkoutIntegrationTest` |
+| AC-13-2 | 見てはいけない記録とない記録は、同じく「見つかりません」になる。他人が見るときの応答には、消費カロリーなど本人だけの項目が入らない | `WorkoutIntegrationTest`・`WorkoutImageIntegrationTest`・`pages/WorkoutDetailPage.test.tsx` |
+| AC-14-1 | 種目は、名前の部分一致と部位で探せ、最初から用意された種目と自分の種目が出て、他人の種目は出ない。`%` `_` もそのままの文字として探す | `ExerciseIntegrationTest`・`ExerciseRepositoryTest`・`components/ExercisePicker.test.tsx` |
+| AC-14-2 | 種目を選ぶときに、最近使った種目（10件まで）が先に出る | `ExerciseIntegrationTest`・`ExerciseRepositoryTest`・`components/ExercisePicker.test.tsx` |
+| AC-15-1 | 名前・部位・記録方式を決めて自分専用の種目を足すと、そのまま記録に使え、次からは一覧に出る。METs は部位と記録方式の標準の値になり、ランニングにはならない | `ExerciseIntegrationTest`・`ExerciseRepositoryTest`・`components/ExercisePicker.test.tsx`・`e2e/workout-usecases.spec.ts`（UC-16） |
+| AC-15-2 | 名前が 1〜30文字の外・用意された種目か自分の種目と同じ名前（大文字・小文字・全角半角の違いだけも含む）なら足せない。自分専用の種目は100件まで（同時に足しても超えない） | `ExerciseIntegrationTest`・`components/ExercisePicker.test.tsx` |
+| AC-16-1 | 自分専用の種目の名前・部位を変えられ、記録方式は変わらない（METs は部位に合わせて変わる） | `ExerciseIntegrationTest`・`components/ExercisePicker.test.tsx` |
+| AC-16-2 | 記録・目標で使っている自分専用の種目は削除できない。使っていなければ削除でき、テンプレートからは外れる | `ExerciseIntegrationTest`・`GoalIntegrationTest`・`TemplateIntegrationTest`・`components/ExercisePicker.test.tsx` |
+| AC-16-3 | ほかのユーザーには、自分専用の種目は投稿に出る名前としてだけ見え、検索の候補には出ない | `WorkoutIntegrationTest`・`ExerciseIntegrationTest` |
+
 ## テンプレート・前回の記録の複製
 
 | ID | 機能名 | 内容 | 画面 |
 |---|---|---|---|
-| F-17 | テンプレートの保存 | 名前を付けて、種目とセット（値を含む）を保存する。記録の作成画面の入力中の内容からも、自分の記録の詳細画面からも保存できる | S-12, S-13 |
+| F-17 | テンプレートの保存 | 名前を付けて、種目とセット（値を含む）を保存する。自分の記録の詳細画面の `…` メニューから保存するか、テンプレート一覧（S-14）で一から作る | S-12, S-14 |
 | F-18 | テンプレートの管理 | テンプレートの一覧・名前の変更・中身の編集・削除 | S-14 |
 | F-19 | テンプレート・前回の記録の呼び出し | 記録の作成画面でテンプレートを選ぶと、種目とセットを入力した状態にする。自分の記録の「この記録を複製」からは、その記録の種目とセットを入れた状態で作成画面を開く | S-12, S-13 |
 
 - テンプレートの名前は1〜30文字。1人20件まで。種目とセットの数の決まりは記録と同じ
 - 呼び出したときに入れるのは種目とセットだけ。実施日は今日、ひとこと・トレーニング時間・画像は空、公開範囲は初期値にする
 - 入力中の内容がある状態で呼び出すときは、「入力中の種目とセットを置き換えます」と確認する
-- 自分専用の種目を削除したときは、その種目をテンプレートから外す（記録で使っている種目は削除できないので、記録には影響しない）
+- 自分専用の種目を削除したときは、その種目をテンプレートから外す（記録・目標で使っている種目は削除できないので、記録・目標には影響しない）
 - テンプレートは本人だけが見られる
+
+### 受け入れ条件（テンプレート・前回の記録の複製）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-17-1 | 自分の記録の詳細の `…` から、名前（初期値は種目の名前）を付けて、その記録の種目とセットをテンプレートとして保存できる | `pages/WorkoutDetailPage.test.tsx` |
+| AC-17-2 | テンプレート一覧の「＋ 新しく作る」から、名前・種目・セットを入れて作れる。入力しても、記録の書きかけとしては保存しない | `TemplateIntegrationTest`・`pages/TemplateEditorPage.test.tsx`・`e2e/templates.spec.ts` |
+| AC-17-3 | 名前が 1〜30文字の外なら保存できない。種目とセットの決まりは記録と同じ。1人20件まで（同時に作っても超えない） | `TemplateIntegrationTest`・`pages/TemplateEditorPage.test.tsx`・`pages/TemplatesPage.test.tsx`・`pages/WorkoutDetailPage.test.tsx` |
+| AC-18-1 | 一覧に、更新日時の新しい順で名前・種目の名前・種目の数が出て、名前と中身の編集・確認してからの削除ができる | `TemplateIntegrationTest`・`pages/TemplatesPage.test.tsx`・`pages/TemplateEditorPage.test.tsx`・`e2e/templates.spec.ts` |
+| AC-18-2 | 他人のテンプレートは見られず、編集・削除もできない（「見つかりません」） | `TemplateIntegrationTest`・`pages/TemplateEditorPage.test.tsx` |
+| AC-19-1 | 記録の作成の画面でテンプレートを選ぶ（または一覧の「使う」から開く）と、種目とセットだけが入り、ほかの項目は初期値のまま。種目がないテンプレートは選べない | `pages/WorkoutEditorPage.test.tsx`・`components/TemplatePicker.test.tsx`・`pages/TemplatesPage.test.tsx` |
+| AC-19-2 | 入力中の種目があるときは、置き換えることを確かめてから入れる（キャンセルならそのまま） | `pages/WorkoutEditorPage.test.tsx` |
+| AC-19-3 | 「⧉ 前回の記録」（直近の10件から選ぶ）と、自分の記録の `…` の「この記録を複製」から、その記録の種目とセットを入れた状態で作成の画面を開ける | `pages/WorkoutEditorPage.test.tsx`・`components/RecentWorkoutPicker.test.tsx`・`pages/WorkoutDetailPage.test.tsx`・`e2e/workout-copy.spec.ts` |
 
 ## 閲覧の制御
 
