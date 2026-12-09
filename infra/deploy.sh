@@ -100,7 +100,7 @@ docker push --quiet "${ECR_URL}:latest" > /dev/null
 echo "==> イメージの脆弱性スキャンの結果を確かめる（ECR の基本スキャン。OS のパッケージを調べる）"
 # 送ったときに ECR が自動でスキャンする（ecs.tf の scan_on_push）。終わるのを待ってから、入れ替えるかを決める。
 # CRITICAL が1件でもあれば入れ替えずに止める（ALLOW_CRITICAL_VULNERABILITIES=1 で止めずに進める）。HIGH は件数を知らせる。
-# Java のライブラリは基本スキャンでは調べない（版は手で上げる。docs/infrastructure.md「構成要素」「今後の課題」）
+# Java のライブラリは基本スキャンでは調べない（GitHub の Dependabot が通知し、版を上げる PR を作る。docs/infrastructure.md「構成要素」）
 ECR_REPO="${ECR_URL#*/}"
 # 送った直後はスキャンがまだない（ScanNotFoundException）。aws ecr wait image-scan-complete はそれを失敗として扱うので、自分で待つ（最大5分）
 SCAN_STATUS=""
