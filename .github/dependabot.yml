@@ -1,0 +1,62 @@
+# ライブラリの更新 PR を Dependabot に作らせる（前回の SNS アプリと同じ作り）。
+# 脆弱性の修正（security updates）はこの設定と関係なく、見つかったらすぐ PR が作られる。
+# 普通の更新は月1回、種類ごとに1つの PR にまとめる（PR が増えすぎないように）。
+# バージョンの決め方は docs/tech-stack.md。メジャーバージョンが上がる更新は、動作確認をしてから取り込む
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      backend:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    ignore:
+      # Node.js は 24 系に固定している（frontend/.nvmrc）ので、型定義だけメジャーを上げない。
+      # Node.js を上げるときは、この除外も外す
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      frontend:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # パフォーマンステストのシナリオの型チェック（TypeScript・@types/k6）。
+  # @types/k6 は、使っている k6（perf/run.sh の Docker イメージ grafana/k6:2.4.0）の版に合わせるので、パッチだけ上げる。
+  # k6 を上げるときは、この除外を見直して @types/k6 も合わせる（docs/tech-stack.md）
+  - package-ecosystem: npm
+    directory: /perf
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: '@types/k6'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+    groups:
+      perf:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # Terraform のプロバイダー（infra/.terraform.lock.hcl の版を上げる）。
+  # 上げたときは terraform plan で、意図しない変更（作り直しなど）が出ないかを確かめてから取り込む
+  - package-ecosystem: terraform
+    directory: /infra
+    schedule:
+      interval: monthly
+    groups:
+      terraform:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

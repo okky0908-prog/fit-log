@@ -124,7 +124,7 @@ CloudFront が VPC の中に**ネットワークの口（ENI）**を作り、そ
 | 画面の配信 | S3 バケット（`fitlog-frontend-<アカウントID>`）。パブリックアクセスはすべてブロックし、CloudFront（OAC）からだけ読める。画面の URL の書き換えは CloudFront Functions | `frontend.tf` |
 | ロードバランサー | ALB（内部用。プライベートサブネット）。リスナーは HTTP 80番。`/api/*` だけを API のターゲットグループ（ターゲットの種類は IP）へ送り、それ以外は 403。Fargate のタスクは入れ替えのたびに IP が変わるので、決まった名前で受け付ける入口として ALB を使う。ヘルスチェックは `GET /api/health` が 200 | `alb.tf` |
 | API | ECS Fargate のタスク1つ（0.5 vCPU・1GB。CPU は ARM64）。Spring Boot の jar を、Java 25（Amazon Corretto 25）のコンテナで動かす（`backend/Dockerfile`）。root では動かさない | `ecs.tf` |
-| コンテナのイメージ | ECR（`fitlog-backend`）。送ったときに脆弱性を調べる（基本スキャン。OS のパッケージを調べる）。`deploy.sh` はスキャンの終わりを待ち、**CRITICAL が1件でもあれば入れ替えずに止める**（`ALLOW_CRITICAL_VULNERABILITIES=1` で進める）。HIGH は一覧を出して知らせる。イメージはデプロイのたびにキャッシュなしで作り（`--pull --no-cache`）、Dockerfile で OS のパッケージを最新にする（`dnf upgrade --releasever=latest`。土台のイメージに修正版がまだ入っていないことがあるため。[品質確認 2-1](./quality-check-before-aws.md)）。Java のライブラリは基本スキャンでは調べない（調べるには拡張スキャン（Amazon Inspector。有料）が要る）。イメージは来歴情報を付けずに作る（`docker build --provenance=false --sbom=false`。付けるとタグがイメージインデックスを指し、スキャンの結果をタグで引けないため）。古いイメージは5つまで残して消す | `ecs.tf`・`deploy.sh` |
+| コンテナのイメージ | ECR（`fitlog-backend`）。送ったときに脆弱性を調べる（基本スキャン。OS のパッケージを調べる）。`deploy.sh` はスキャンの終わりを待ち、**CRITICAL が1件でもあれば入れ替えずに止める**（`ALLOW_CRITICAL_VULNERABILITIES=1` で進める）。HIGH は一覧を出して知らせる。イメージはデプロイのたびにキャッシュなしで作り（`--pull --no-cache`）、Dockerfile で OS のパッケージを最新にする（`dnf upgrade --releasever=latest`。土台のイメージに修正版がまだ入っていないことがあるため。[品質確認 2-1](./quality-check-before-aws.md)）。Java のライブラリは基本スキャンでは調べない（調べるには拡張スキャン（Amazon Inspector。有料）が要る）。ライブラリの脆弱性は、GitHub の Dependabot が通知し、直すための PR を作る（`.github/dependabot.yml`。README「ライブラリの脆弱性・更新」）。イメージは来歴情報を付けずに作る（`docker build --provenance=false --sbom=false`。付けるとタグがイメージインデックスを指し、スキャンの結果をタグで引けないため）。古いイメージは5つまで残して消す | `ecs.tf`・`deploy.sh` |
 | 秘密の値 | SSM パラメータストア（SecureString。標準のパラメータは無料）。DB のパスワードは Terraform が `terraform.tfvars` の値から作る。**JWT の署名鍵は `deploy.sh` が初回だけ作る**（Terraform の state にも手元にも値を残さない）。タスク定義の `secrets` で、起動のときに環境変数として渡す | `ecs.tf`・`deploy.sh` |
 | ログ | CloudWatch Logs。API は `/ecs/fitlog-backend`、RDS（PostgreSQL のログ）は `/aws/rds/instance/fitlog-db/postgresql`。どちらも14日残す。API は本番で JSON（ECS）のログを出す（[ログ・監視の運用方針](./observability.md)） | `ecs.tf`・`rds.tf` |
 | データベース | RDS for PostgreSQL 17（db.t4g.micro、20GB の gp3、シングル AZ。Fargate と同じアベイラビリティゾーン）。`publicly_accessible = false` でインターネットに公開しない。**自動バックアップを7日残す**（`rds_backup_retention_days`。日本時間の 2:00〜2:30 に取り、7日の間の好きな時刻に戻せる。DB の大きさまでの保存は無料）。pg_bigm は Flyway の V1 が `CREATE EXTENSION` する（管理者ユーザーは `rds_superuser` なので作れる） | `rds.tf` |
@@ -341,7 +341,6 @@ terraform -chdir=infra destroy    # 全部消す（RDS のデータと S3 の画
 | SES のサンドボックスの解除 | ほかの人に使ってもらう段階になったら、本番の利用を申請する |
 | 冗長化 | 今はタスク1つ・RDS はシングル AZ。必要になったらタスクを2つにしてほかのアベイラビリティゾーンにも置き、RDS をマルチ AZ にする。ただし、毎日の掃除はタスクごとに動くので、そのときは1つのタスクだけで動かす仕組み（DB のロックなど）を足す |
 | 画像の配信 | 画像の転送量が増えて、途中のキャッシュが必要になったら、CloudFront の署名付き URL・Cookie に移す（[技術スタック 3.9](./tech-stack.md#39-画像の閲覧制御--s3-の署名付き-url)） |
-| ライブラリの更新 | Java・npm のライブラリの脆弱性は、ECR の基本スキャンでは見つからない。Dependabot を入れて、版を自動で上げる PR を作らせる |
 | Terraform の state | 手元の保存からリモート（S3）の保存への移行 |
 | デプロイの自動化 | `deploy.sh` を GitHub Actions に移す（OIDC で AWS に入り、main にマージしたらデプロイする） |
 | WAF | 公開して不正なアクセスが増えたら、CloudFront に AWS WAF を付ける（有料） |
