@@ -1,6 +1,9 @@
 package com.okimoto.fitlog.workout;
 
+import static com.okimoto.fitlog.jooq.Tables.COMMENTS;
+import static com.okimoto.fitlog.jooq.Tables.LIKES;
 import static com.okimoto.fitlog.jooq.Tables.WORKOUTS;
+import static com.okimoto.fitlog.jooq.Tables.WORKOUT_HASHTAGS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -566,6 +569,40 @@ class WorkoutIntegrationTest {
 
       detail(me, id).andExpect(status().isNotFound());
       remove(me, id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 削除すると_ナイストレーニングとコメントとハッシュタグとの関連も消え_ほかの記録のものは残る() throws Exception {
+      // docs/features.md F-12。DB の外部キー（ON DELETE CASCADE）で消している。設定を外すと、削除が 500 になるか行が残る
+      Account me = accounts.signup();
+      Account other = accounts.signup();
+      long id = fixture.of(me.id()).body("脚の日 #脚トレ").save();
+      long kept = fixture.of(me.id()).body("脚の日 #脚トレ").save();
+      for (long workout : new long[] {id, kept}) {
+        mockMvc
+            .perform(
+                post("/api/workouts/" + workout + "/likes")
+                    .header(HttpHeaders.AUTHORIZATION, other.bearer()))
+            .andExpect(status().is2xxSuccessful());
+        mockMvc
+            .perform(
+                post("/api/workouts/" + workout + "/comments")
+                    .header(HttpHeaders.AUTHORIZATION, other.bearer())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("body", "ナイス"))))
+            .andExpect(status().isCreated());
+      }
+
+      remove(me, id).andExpect(status().isNoContent());
+
+      assertThat(dsl.fetchCount(LIKES, LIKES.WORKOUT_ID.eq(id))).as("ナイストレーニング").isZero();
+      assertThat(dsl.fetchCount(COMMENTS, COMMENTS.WORKOUT_ID.eq(id))).as("コメント").isZero();
+      assertThat(dsl.fetchCount(WORKOUT_HASHTAGS, WORKOUT_HASHTAGS.WORKOUT_ID.eq(id)))
+          .as("ハッシュタグとの関連")
+          .isZero();
+      assertThat(dsl.fetchCount(LIKES, LIKES.WORKOUT_ID.eq(kept))).isOne();
+      assertThat(dsl.fetchCount(COMMENTS, COMMENTS.WORKOUT_ID.eq(kept))).isOne();
+      assertThat(dsl.fetchCount(WORKOUT_HASHTAGS, WORKOUT_HASHTAGS.WORKOUT_ID.eq(kept))).isOne();
     }
 
     @Test
