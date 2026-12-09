@@ -260,7 +260,7 @@ function WorkoutEditor({ kind, workout, template }: EditorProps) {
       void applySource(initialSource)
     }
     // applySource・initialSource は描くたびに作り直すが、はじめの1回だけ呼ぶ
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   /** 一覧で選んだものを入れる。入力中の種目があれば、置き換えることを確かめてから */
