@@ -154,6 +154,19 @@ class ProfileEditIntegrationTest {
   }
 
   @Test
+  void アイコンにも_ブラウザが署名の期限まで問い合わせずに使えるキャッシュの指定を付ける() throws Exception {
+    // アイコンはタイムラインのカードごとに出るので、記録の画像より問い合わせが多い（キーは UUID で、差し替えると別のキーになる）
+    Account me = accounts.signup();
+    edit(me, data("山田", null), TestImages.png()).andExpect(status().isOk());
+
+    assertThat(
+            s3Client
+                .headObject(r -> r.bucket(TestcontainersConfiguration.BUCKET).key(iconKey(me)))
+                .cacheControl())
+        .isEqualTo("private, max-age=7200, immutable");
+  }
+
+  @Test
   void アイコンを差し替えると_古いアイコンは保存の確定後に消す() throws Exception {
     Account me = accounts.signup();
     edit(me, data("山田", null), TestImages.png());

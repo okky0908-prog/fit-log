@@ -27,6 +27,16 @@ public class ImageStorage {
 
   private static final Logger log = LoggerFactory.getLogger(ImageStorage.class);
 
+  /**
+   * 署名付き URL で取るときに S3 が返すキャッシュの指定（docs/non-functional-requirements.md「作りで守っている決まり」）。
+   *
+   * <p>キーは UUID で、保存した中身は変わらない（差し替えると別のキーになる）。同じ1時間の中では同じ URL を返す（{@link ImageUrls}）ので、 署名の期限までは S3
+   * に問い合わせずにブラウザのキャッシュから出してよい。指定がないと、ブラウザは最終更新からの経過時間の 10% しか 新しいとみなさず、新しい画像ほど表示のたびに問い合わせる。期限を過ぎた
+   * URL は、もう使われないので、それより長く持たせる意味はない
+   */
+  static final String CACHE_CONTROL =
+      "private, max-age=%d, immutable".formatted(ImageUrls.EXPIRATION.toSeconds());
+
   private final S3Client s3Client;
   private final StorageProperties properties;
   private final ApplicationEventPublisher events;
@@ -69,7 +79,11 @@ public class ImageStorage {
   private String store(String key, byte[] bytes, ImageType type) {
     try {
       s3Client.putObject(
-          r -> r.bucket(properties.bucket()).key(key).contentType(type.contentType()),
+          r ->
+              r.bucket(properties.bucket())
+                  .key(key)
+                  .contentType(type.contentType())
+                  .cacheControl(CACHE_CONTROL),
           RequestBody.fromBytes(bytes));
     } catch (SdkException e) {
       log.error("画像を保存できませんでした: {}", key, e);
