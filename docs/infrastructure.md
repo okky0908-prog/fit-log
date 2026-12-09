@@ -134,7 +134,7 @@ CloudFront が VPC の中に**ネットワークの口（ENI）**を作り、そ
 | セキュリティのヘッダー | CloudFront のレスポンスヘッダーポリシー（下の「セキュリティのヘッダー」） | `security_headers.tf` |
 | 請求アラート | AWS Budgets。月の予算（既定 30 ドル）を超えそう・80% を超えたらメールで知らせる | `budget.tf` |
 | 監視のアラーム | CloudWatch Alarms。[ログ・監視の運用方針](./observability.md)の監視項目（5.2）を、ALB・ECS・RDS のメトリクスと、ログから作るメトリクス（メトリクスフィルター）で見る。P1・P2 は SNS のトピック（`fitlog-alerts`）からメールで知らせ、P3 は記録だけ（7.3） | `monitoring.tf` |
-| パフォーマンステストの道具 | 一度きりの ECS のタスク（`postgres:17` の psql）のタスク定義。VPC の中の RDS に、パフォーマンステスト専用の DB `fitlog_perf` を作り、データを入れ、SQL の集計を取るために使う。変数 `perf_test = true` で apply すると、API を `fitlog_perf` につなぎ、Actuator の metrics を公開し、遅い SQL の実行計画を RDS のログに出す（既定は false。測り終えたら戻す）。手順は [パフォーマンステスト計画書](./performance-test-plan.md) に、AWS で測るとき（README の手順 6）に書き足す | `perf.tf`・`ecs.tf`・`rds.tf` |
+| パフォーマンステストの道具 | 一度きりの ECS のタスク（`postgres:17` の psql）のタスク定義。VPC の中の RDS に、パフォーマンステスト専用の DB `fitlog_perf` を作り、データを入れ、SQL の集計を取るために使う。変数 `perf_test = true` で apply すると、API を `fitlog_perf` につなぎ、Actuator の metrics を公開し、遅い SQL の実行計画を RDS のログに出す（既定は false。測り終えたら戻す）。DB の操作は `perf/aws-db.sh`。手順は [パフォーマンステスト計画書「AWS での手順」](./performance-test-plan.md#aws-での手順) | `perf.tf`・`ecs.tf`・`rds.tf` |
 | 構築方法 | Terraform（`infra/` 配下）。構成の正確な内容はコードを正とする。state は手元に置く（Git には入れない） | |
 
 ### ECS のサービス
