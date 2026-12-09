@@ -1,6 +1,6 @@
 # FIT LOG（SNS風 筋トレ・運動記録アプリ）
 
-筋トレ・運動の記録を投稿し、仲間と励まし合える SNS 風の Web アプリケーション。1回のトレーニング（種目・セットごとの重量と回数、有酸素運動の時間と距離、写真）を1件の投稿として記録し、仲間からの「ナイストレーニング」（いいね）やコメントを受け取れる。記録は週間・月間・年間で自動で集計され、自分で立てた目標の達成度を確認できる。
+筋トレ・運動の記録を投稿し、仲間と励まし合える SNS 風の Web アプリケーション。1回のトレーニング（種目・セットごとの重量と回数、有酸素運動の時間と距離、写真）を1件の投稿として記録し、仲間からの「ナイストレーニング」（いいね）やコメントを受け取れる。記録は週間・月間で自動で集計され（年間の集計はランニングのみ）、自分で立てた目標の達成度を確認できる。
 
 スクールの上級課題として開発する。前回の X 風 SNS アプリ（`SNSアプリ`）で身につけた「認証・投稿・画像・いいね・コメント・フォロー」を土台に、**種目 → セットの構造を持つ記録・SQL での集計・目標の達成率・公開範囲による閲覧の制御**など、一段複雑なデータと処理を扱うことが主な目的。詳細は[要件定義書](docs/requirements.md)を参照。
 
@@ -12,12 +12,12 @@
 
 ## 主な機能
 
-- 新規登録・ログイン、メールアドレスの確認、パスワードの変更・リセット、退会
+- 新規登録・ログイン、メールアドレスの確認・変更、パスワードの変更・リセット、退会
 - トレーニング記録の投稿（種目とセット・画像4枚まで・公開範囲「公開／フォロワー限定／自分のみ」）。テンプレート・前回の記録の複製
 - 自己ベスト更新の印、種目ごとの最大重量・推定 1RM の推移
 - タイムライン（フォロー中・全体）、投稿の検索（ひとこと・ハッシュタグ・種目）
 - ナイストレーニング、コメントと返信、フォロー、鍵アカウント（フォローの承認制）、通知
-- 週間・月間の集計とカレンダー、ランニングの集計（距離・ペース・ベスト記録）、消費カロリーの目安
+- 週間・月間の集計とカレンダー、ランニングの集計（週間・月間・年間の距離・ペース・ベスト記録。年間の集計はランニングのみ）、消費カロリーの目安
 - 体重・体脂肪率の記録と推移（本人だけが見られる）
 - 4種類の目標（頻度・量・重量・体重）と達成率、目標の公開と応援
 - 単位の切り替え（kg／lb、km／マイル）
@@ -30,13 +30,13 @@
 
 | 層 | 技術 |
 |---|---|
-| フロントエンド | React 19 + TypeScript 7 + Vite 8 + React Router、TanStack Query、React Hook Form + Zod、Recharts、date-fns |
+| フロントエンド | React 19 + TypeScript 7 + Vite 8 + React Router、TanStack Query、React Hook Form + Zod、Recharts（日付の計算はライブラリを使わず、自前の関数で行う） |
 | バックエンド | Java 25 + Spring Boot 4.1（Spring Security + JWT、仮想スレッド、保存の確定後に動くイベント） |
 | データベース | PostgreSQL 17（pg_bigm）、jOOQ、Flyway |
 | メール | Amazon SES（手元の開発・テストは Mailpit） |
 | 画像 | Amazon S3（期限つきの署名付き URL で配信。手元の開発・テストは LocalStack） |
 | インフラ | AWS（CloudFront + S3 + ALB + ECS Fargate + RDS + SES）を Terraform で構築 |
-| テスト | JUnit 5・Mockito・Testcontainers・Awaitility・JaCoCo、Vitest・Testing Library、Playwright |
+| テスト | JUnit 6・Mockito・Testcontainers・Awaitility・JaCoCo、Vitest・Testing Library、Playwright |
 
 ## ドキュメント
 
@@ -69,7 +69,7 @@ ER図・画面遷移図は Mermaid で書いている。VSCode では拡張機�
 
 ## 開発の状況
 
-本実装の段階 0〜6 がすべて済んだ（段階 6 の PR の順番は[テスト計画書 8.7](docs/test-plan.md#87-段階-6-の-pr-の順番)）。段階 6 で後に回したレイアウトのずれ（ホーム・記録・プロフィール。[#202](https://github.com/okky0908-prog/fit-log/issues/202)）も直した。そのあと、これまでの工程の品質確認を行い（[品質確認の結果](docs/quality-check.md)）、見つかった16件をすべて直した。続けて、AWS へのデプロイとパフォーマンステストを行った（下の「AWS へのデプロイ・パフォーマンステストの進め方」。結果は[パフォーマンステストの結果](docs/performance-test-results.md)）。手順 5 のあと、AWS に環境を作る前にもう一度品質確認を行った（[品質確認の結果（AWS へのデプロイの前）](docs/quality-check-before-aws.md)）。実装は次の段階で進める（[要件定義書 11章](docs/requirements.md#11-開発の進め方)・[テスト計画書 8章](docs/test-plan.md#8-進め方)）。
+本実装の段階 0〜6 がすべて済んだ（段階 6 の PR の順番は[テスト計画書 8.7](docs/test-plan.md#87-段階-6-の-pr-の順番)）。段階 6 で後に回したレイアウトのずれ（ホーム・記録・プロフィール。[#202](https://github.com/okky0908-prog/fit-log/issues/202)）も直した。そのあと、これまでの工程の品質確認を行い（[品質確認の結果](docs/quality-check.md)）、見つかった16件をすべて直した。続けて、AWS へのデプロイとパフォーマンステストを行った（下の「AWS へのデプロイ・パフォーマンステストの進め方」。結果は[パフォーマンステストの結果](docs/performance-test-results.md)）。手順 5 のあと、AWS に環境を作る前にもう一度品質確認を行った（[品質確認の結果（AWS へのデプロイの前）](docs/quality-check-before-aws.md)）。下の表のすべての段階が済んだ（段階の決め方は[要件定義書 11章](docs/requirements.md#11-開発の進め方)・[テスト計画書 8章](docs/test-plan.md#8-進め方)）。
 
 | 段階 | 内容 | 状況 | 目安 | 実績 |
 |---|---|---|---|---|
@@ -196,7 +196,7 @@ npm run build           # 型チェックとビルド
 ```
 
 - カバレッジのレポートは `frontend/coverage/index.html`。基準（`src/lib` の分岐網羅をファイルごとに 90%）を下回ると `test:coverage` が落ちる。ファイルは `src/lib`・`src/components`・`src/pages` のどれかに置く（外に置くとテストが落ちる）
-- CI は、このうち4つ（整形の確認・Lint・型チェックとビルド・テストとカバレッジ）とバックエンドの `build` を行う。どちらも通らないとマージできない
+- CI のフロントエンドのジョブは、このうち4つ（整形の確認・Lint・型チェックとビルド・テストとカバレッジ）を行う（下の「CI」）
 
 ### E2E テスト（Playwright）
 
@@ -215,6 +215,17 @@ npm run test:e2e                  # バックエンド（bootTestRun）とフロ
 
 - API の負荷（k6）：`perf/`。手順は[パフォーマンステスト計画書 8章](docs/performance-test-plan.md#8-動かし方)
 - ブラウザ（表示の時間・レイアウトのずれ・操作から画面反映まで）：`frontend/browser-perf/` を `npm run test:browser-perf` で流す。手順は[計画書 10章](docs/performance-test-plan.md#10-ブラウザのパフォーマンステスト)。CI では動かさない（CLS の数え方の部品のテストと型チェックだけ、フロントエンドのジョブで毎回行う）
+
+### CI（GitHub Actions）
+
+`.github/workflows/ci.yml`。PR と `main` への push で、次の4つのジョブが動く。4つとも `main` のブランチ保護で必須にしていて、どれかが通らないとマージできない。
+
+| ジョブ | 行うこと |
+|---|---|
+| バックエンド（整形の確認・テスト） | `./gradlew build`（整形の確認・コンパイル・テスト・カバレッジの基準）、API 仕様書（`docs/openapi.yaml`）がコードと合っているかの確認 |
+| フロントエンド（整形の確認・Lint・テスト） | 整形の確認・Lint・型チェックとビルド・テストとカバレッジ、パフォーマンステストの k6 のシナリオ（`perf/`）の型チェック |
+| E2E テスト（Playwright） | `npm run test:e2e`（上の「E2E テスト」） |
+| インフラ（Terraform の整形・検証、CloudFront Functions のテスト） | `terraform fmt -check`・`terraform validate`、シェルスクリプトの検査（ShellCheck。`infra/`・`perf/`・`localstack/`）、Terraform 用の IAM ポリシーの大きさの確認（上限 6,144 文字）、CloudFront Functions のテスト |
 
 ## アプリの起動
 
@@ -248,19 +259,29 @@ backend/                     Spring Boot（Java 25・Gradle）
     <機能>/repository/       DB の読み書き（jOOQ）
     <機能>/config/           Spring の設定・フィルター（例：auth/config の Spring Security）
     common/                  機能をまたいで使う部品（エラーの形・入力チェック・時計）
+    logging/                 リクエスト ID・アクセスログ・監査ログ・画面で起きたエラーの報告（docs/observability.md）
   src/main/resources/db/migration/   Flyway のマイグレーション
   src/codegen/               jOOQ のコードを作るプログラム（アプリの jar には入らない）
   src/test/                  テスト（support/TestcontainersConfiguration：テスト用のコンテナ）
+  Dockerfile                 本番（ECS Fargate）の API のコンテナ
 frontend/                    React・TypeScript・Vite
   src/lib/                   関数・通信・ログインの状態（分岐網羅 90% 以上）。api/client.ts が API の呼び出しとトークンの再発行
   src/components/            画面の部品（隣に 〇〇.test.tsx）
   src/pages/                 画面。routes.tsx が画面の URL の一覧
-  src/test/                  テストの共通の組み立て（偽物の API・アプリの描画）
-  src/test/                  テストの共通の準備（setup.ts）・層のフォルダーのテスト
+  src/test/                  テストの共通の準備（setup.ts）・偽物の API（apiMock.ts）・アプリの描画（helpers.tsx）・層のフォルダーのテスト
+  e2e/                       E2E テスト（Playwright。npm run test:e2e）
+  browser-perf/              ブラウザのパフォーマンステスト（npm run test:browser-perf。CI では動かさない）
+perf/                        API のパフォーマンステスト（k6 のシナリオ・テストデータ・実行と集計のスクリプト。docs/performance-test-plan.md）
+infra/                       AWS の Terraform（*.tf）と、それを使うスクリプト
+  deploy.sh                  ビルドして AWS に配置し、動作を確かめる
+  servers.sh                 API の起動・停止（ECS のタスクの数を 1／0 にする）
+  migration-rehearsal.sh     本番のデータのコピーでマイグレーションを確かめる（docs/database.md）
+  cloudfront_functions/      画面の URL を index.html に書き換える関数とテスト
+  terraform-iam-policy-*.json  Terraform を実行する IAM ユーザーのポリシー
 db/Dockerfile                pg_bigm 入りの PostgreSQL 17（テストと docker-compose で共通）
 docker-compose.yml           手元の開発の DB・メール（Mailpit）・S3 の代わり（LocalStack）
-infra/                       AWS の Terraform・デプロイ（deploy.sh）・API の起動と停止（servers.sh）。backend/Dockerfile が API のコンテナ
 localstack/init/ready.d/     LocalStack の起動時に画像のバケットを作るスクリプト
+.github/workflows/ci.yml     CI（上の「CI」）
 docs/                        設計のドキュメント
 mockup/                      モックアップ（本実装では直さない参考資料）
 ```
