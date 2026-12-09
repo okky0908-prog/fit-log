@@ -116,6 +116,22 @@ class WorkoutImageIntegrationTest {
   }
 
   @Test
+  void 署名付きURLで取ると_ブラウザが署名の期限まで問い合わせずに使えるキャッシュの指定が付いている() throws Exception {
+    // 画像のキーは UUID で、中身は変わらない。指定がないと、ブラウザは表示のたびに S3 へ「変わっていないか」を問い合わせる
+    // （新しい画像ほど問い合わせが増える。docs/performance-test-results.md 5章）
+    Account me = accounts.signup();
+    String body =
+        create(me, valid(), TestImages.jpeg())
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String url = objectMapper.readTree(body).get("images").get(0).get("url").asString();
+
+    assertThat(cacheControlOf(url)).isEqualTo("private, max-age=7200, immutable");
+  }
+
+  @Test
   void 署名を書き換えたURLでは_画像を取れない() throws Exception {
     // LocalStack が署名を確かめていることの確認（確かめていないと、上のテストが署名の誤りに気づけない）。
     // なお LocalStack はバケットの非公開（アクセス権）までは再現しないので、署名のない URL で取れないことは確かめられない
@@ -461,6 +477,19 @@ class WorkoutImageIntegrationTest {
               HttpRequest.newBuilder(URI.create(url)).GET().build(),
               HttpResponse.BodyHandlers.discarding())
           .statusCode();
+    }
+  }
+
+  /** 署名付き URL に GET したときの Cache-Control（なければ空） */
+  private static String cacheControlOf(String url) throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client
+          .send(
+              HttpRequest.newBuilder(URI.create(url)).GET().build(),
+              HttpResponse.BodyHandlers.discarding())
+          .headers()
+          .firstValue("Cache-Control")
+          .orElse("");
     }
   }
 
