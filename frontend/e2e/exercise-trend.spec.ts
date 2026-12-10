@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, newUser, signupByApi, workoutByApi } from './support.ts'
 
 // 種目ごとの推移（S-22）。段階 2 の 4-2。記録の画面から種目の一覧・推移へ移り、自己ベスト・推定 1RM・折れ線グラフ・記録の一覧が出ること、
-// 記録の一覧からその記録の詳細へ移れること、アクセシビリティの違反がないことを、本物のブラウザで確かめる
+// 記録の一覧からその記録の詳細へ移れること、アクセシビリティの違反がないことを、本物のブラウザで確かめる（UC-33）
 
 test('記録した種目を選んで、自己ベストと推移を見られる', async ({ page, request }) => {
   const user = newUser('trend')

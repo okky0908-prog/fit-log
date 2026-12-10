@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, newUser, signupByApi, workoutByApi } from './support.ts'
 
 // 検索（S-11・S-44）。段階 4 の 2-3。ナビゲーションの「検索」からキーワードで記録を探し、カードのハッシュタグを押してその
-// ハッシュタグで探し、種目で絞り込み、「ユーザー」タブで投稿者を探してフォローできること、アクセシビリティの違反がないことを確かめる（UC-53・UC-40）
+// ハッシュタグで探し、種目で絞り込み、「ユーザー」タブで投稿者を探してフォローできること、アクセシビリティの違反がないことを確かめる（UC-53・UC-54）
 
 test('キーワード・ハッシュタグ・種目で記録を探し、ユーザーを探してフォローできる', async ({
   page,
@@ -65,4 +65,9 @@ test('キーワード・ハッシュタグ・種目で記録を探し、ユー�
   await expectNoA11yViolations(page)
   await page.getByRole('button', { name: 'フォローする' }).click()
   await expect(page.getByRole('button', { name: 'フォロー中' })).toBeVisible()
+
+  // フォローした人の記録が、フォロー中のタイムラインに出る（UC-54）
+  await page.getByRole('link', { name: 'ホーム' }).click()
+  await expect(page.getByRole('tab', { name: 'フォロー中', selected: true })).toBeVisible()
+  await expect(cards.first()).toContainText('胸の日')
 })

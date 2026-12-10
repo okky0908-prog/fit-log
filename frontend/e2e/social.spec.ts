@@ -10,7 +10,7 @@ import {
 } from './support.ts'
 
 // 段階 1 の E2E：フォローしてタイムラインに出る、ナイストレーニング・コメント・返信で相手に通知が届く
-// （docs/test-plan.md 8章、UC-40・UC-51・UC-52）。2人のユーザーを、ログインし直して切り替える
+// （docs/test-plan.md 8章、UC-50・UC-51・UC-52・UC-57）。2人のユーザーを、ログインし直して切り替える
 
 test('フォローすると相手の記録がタイムラインに出て、ナイストレーニング・コメント・返信で相手に通知が届く', async ({
   page,
@@ -71,4 +71,6 @@ test('フォローすると相手の記録がタイムラインに出て、ナ�
   await logout(page)
   await login(page, me)
   await expectNotification(page, `${author.displayName}さんがあなたのコメントに返信しました`)
+  // 通知一覧を開いたので、未読の数は 0 になる（UC-57。ナビの 🔔 の読み上げの名前に未読の数が入らない）
+  await expect(page.getByRole('link', { name: '通知', exact: true })).toBeVisible()
 })

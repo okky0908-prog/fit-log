@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, logout, newUser, verificationLinkFor } from './support.ts'
 
-// 段階 1 の E2E：登録・ログイン、届いた確認メールのリンクでメールアドレスを確認する（docs/test-plan.md 8章、UC-01〜UC-03）
+// 段階 1 の E2E：登録・ログイン、届いた確認メールのリンクでメールアドレスを確認する（docs/test-plan.md 8章、UC-01・UC-02・UC-03）
 
 test('新規登録し、届いた確認メールのリンクで確認して、ログアウト・ログインできる', async ({
   page,
@@ -31,6 +31,12 @@ test('新規登録し、届いた確認メールのリンクで確認して、�
   await page.goto(await verificationLinkFor(request, user.email))
   await expect(page.getByText('メールアドレスの確認が済みました')).toBeVisible()
   await expectNoA11yViolations(page)
+  // 確認したら、画面の上の案内は消える（UC-02）
+  await page.goto('/')
+  await expect(page.getByText('まだ記録がありません。最初の記録をつけてみましょう')).toBeVisible()
+  await expect(
+    page.getByText('メールアドレスの確認が済んでいません。', { exact: false }),
+  ).toHaveCount(0)
 
   // ログアウトして、ログインし直すと、案内はもう出ない
   await page.goto('/')

@@ -2,7 +2,7 @@ import { type APIRequestContext, expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, newUser, signupByApi, workoutByApi } from './support.ts'
 
 // 目標一覧（S-23）。段階 3 の 3-1。ホームの今週のひとこと（S-10）から記録の画面の目標の欄（S-20）を見て（5 で足した）、ナビゲーションから開き、進行中・達成済みの目標と達成率・これまでの達成が出ること、
-// 記録の保存の確定後の判定で達成済みになること、確認のあとに削除できること、アクセシビリティの違反がないことを確かめる
+// 記録の保存の確定後の判定で達成済みになること、確認のあとに削除できること、アクセシビリティの違反がないことを確かめる（UC-40 の達成率のバー）
 
 async function goalByApi(request: APIRequestContext, token: string, body: object) {
   const res = await request.post('/api/goals', {
