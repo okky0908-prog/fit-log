@@ -242,8 +242,11 @@ check_private_dns() {
 }
 check_header() {
   # 応答のヘッダーに、指定した文字列を含む行があるか（CloudFront のレスポンスヘッダーポリシー。security_headers.tf）
-  local label="$1" url="$2" expected="$3"
-  if curl -sS -m 15 -D - -o /dev/null "${url}" | tr -d '\r' | grep -qiF -- "${expected}"; then
+  local label="$1" url="$2" expected="$3" headers
+  # ヘッダーをいったん変数に入れてから探す。パイプで grep -q につなぐと、grep が見つけた時点で読むのをやめ、
+  # curl が書き込みに失敗して、pipefail で「見つかったのに失敗」と判定されることがある（ShellCheck SC2337）
+  headers="$(curl -sS -m 15 -D - -o /dev/null "${url}" | tr -d '\r' || true)"
+  if grep -qiF -- "${expected}" <<< "${headers}"; then
     echo "  OK  ${label}"
   else
     echo "  NG  ${label}: 「${expected}」がない" >&2
