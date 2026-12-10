@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, newUser, signupByApi } from './support.ts'
 
 // 目標の作成・編集（S-24）。段階 3 の 3-2。目標一覧から作成の画面を開き、頻度・重量の目標を作り、
-// 一覧のメニューから編集できること、種類ごとの入力欄でアクセシビリティの違反がないことを確かめる
+// 一覧のメニューから編集できること、種類ごとの入力欄でアクセシビリティの違反がないことを確かめる（UC-40）
 
 test('目標を作り、一覧のメニューから編集できる', async ({ page, request }) => {
   const user = newUser('goaled')

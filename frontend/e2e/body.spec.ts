@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { expectNoA11yViolations, login, newUser, signupByApi } from './support.ts'
 
 // 体重の記録（S-25）。段階 2 の 5-2。アイコンのメニューから開き、記録・上書き・推移のグラフ・削除ができること、
-// アクセシビリティの違反がないことを、本物のブラウザで確かめる
+// アクセシビリティの違反がないことを、本物のブラウザで確かめる（UC-20）
 
 test('体重を記録して上書きし、推移を見て、削除できる', async ({ page, request }) => {
   const user = newUser('body')
