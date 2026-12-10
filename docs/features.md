@@ -627,6 +627,25 @@
 | 応援 | 本人は自分の目標を応援できない。目標の公開範囲を狭めても、付いた応援は消さない |
 | 閲覧の制御 | 公開した目標の見え方は、[閲覧の制御](#閲覧の制御)の投稿と同じ規則で判定する |
 
+### 受け入れ条件（目標）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-100-1 | 4つの種類（頻度・量・重量・体重）の目標を、上の表の目標値・期間・対象で作れる。作成の画面は、はじめ頻度・毎週・4日・自分のみで、名前は入力に合わせて自動で入る（自分で書き換えたら、それ以降は変えない） | `GoalIntegrationTest`・`GoalRulesTest`・`lib/validation/goal.test.ts`・`pages/GoalEditorPage.test.tsx`・`e2e/goal-editor.spec.ts` |
+| AC-100-2 | 目標値・名前（1〜30文字）・期限（明日以降。日本時間）が決まりの外なら作れず、その欄に理由が出る。重量の目標は重量 × 回数の種目だけ、量の目標は種目か部位の1つだけで絞れる | `GoalIntegrationTest`・`GoalRulesTest`・`lib/validation/goal.test.ts`・`pages/GoalEditorPage.test.tsx` |
+| AC-100-3 | 達成済み以外の目標は10件まで（同時に作っても超えない）。体重の目標は、体重の記録がなければ作れず、自分のみにしかできない | `GoalIntegrationTest`・`GoalRepositoryTest`・`pages/GoalEditorPage.test.tsx`・`pages/GoalsPage.test.tsx` |
+| AC-101-1 | 目標値・期限・対象・公開範囲・名前を編集でき、種類は変えられない。編集のあとに達成を判定し直す（期限を延ばすと、届いていた目標が達成になる）。期限切れの目標も、期限をそのままにして名前などを変えられる | `GoalIntegrationTest`・`GoalRulesTest`・`pages/GoalEditorPage.test.tsx`・`e2e/goal-editor.spec.ts` |
+| AC-102-1 | 確認してから削除でき、応援・達成の記録・通知も消える。他人の目標は消せない | `GoalIntegrationTest`・`GoalRepositoryTest`・`pages/GoalsPage.test.tsx`・`e2e/goals.spec.ts` |
+| AC-103-1 | 目標ごとに、上の表の式の達成率が 0〜100% の整数（切り捨て。100% を超えても 100%）でバーに出る。進行中は期限と期間の終わりが近い順、期限切れは最後に出て、期限切れには印が付く | `GoalProgressRulesTest`・`GoalIntegrationTest`・`pages/GoalsPage.test.tsx`・`pages/RecordsPage.test.tsx`・`e2e/goals.spec.ts` |
+| AC-104-1 | 重量・体重の目標は、達成率が 100% になったら、記録・体重の保存の確定後に達成日（日本時間の今日）を保存し、達成の通知が届く。そのあと記録が変わっても、達成は取り消さない。同時に判定しても、達成も通知も1件 | `GoalIntegrationTest`・`GoalProgressRulesTest`・`GoalRepositoryTest`・`e2e/goal-achieve.spec.ts` |
+| AC-104-2 | 期限切れの目標は、目標値に届いても達成にしない（期限の当日は達成にする） | `GoalIntegrationTest`・`GoalRulesTest` |
+| AC-104-3 | 頻度・量の目標は、週（月）ごとに 100% になった期間を達成として記録し、通知は期間ごとに1回だけ。あとから過去の日の記録で過去の期間が 100% になっても、その期間の達成になる（目標を作った週より前はならない） | `GoalIntegrationTest`・`GoalJudgeRulesTest`・`GoalRepositoryTest` |
+| AC-104-4 | 判定が失敗しても、もとの記録・体重の保存は成功のまま | `GoalJudgeListenerTest` |
+| AC-105-1 | 達成済みの一覧に、達成日のある目標と、1回以上達成したくり返しの目標が、最後に達成した日の新しい順に出る。くり返しの目標は「履歴」で達成した期間が出る | `GoalIntegrationTest`・`GoalProgressRulesTest`・`pages/GoalsPage.test.tsx`・`e2e/goals.spec.ts` |
+| AC-106-1 | 目標ごとに公開範囲を選べ（初期値は自分のみ。体重の目標は公開できない）、公開するときは「達成率から合計がおおよそ分かります」と書き添える。公開した目標は、投稿と同じ閲覧の制御で、プロフィールに名前・種類・目標値・期限・達成率・応援の数だけが出る（もとになった記録の値は出ない） | `GoalIntegrationTest`・`GoalRulesTest`・`GoalRepositoryTest`・`HealthDataAllowListIntegrationTest`・`pages/GoalEditorPage.test.tsx`・`pages/ProfilePage.test.tsx` |
+| AC-107-1 | 見られる目標を応援すると、数が増え、持ち主に通知が届く（1人1目標1回。同時でも1件）。もう一度押すと取り消され、通知も消える。自分の目標は応援できない | `GoalIntegrationTest`・`GoalPublicRepositoryTest`・`pages/ProfilePage.test.tsx`・`e2e/goal-cheer.spec.ts` |
+| AC-107-2 | 目標の公開範囲を狭めても、付いた応援は消えない | `GoalIntegrationTest` |
+
 ## 通知
 
 | ID | 機能名 | 内容 | 画面 |
@@ -655,4 +674,17 @@
 | 対象が消えたとき | 投稿・コメント・目標を削除したら、それに関する通知も消す |
 | 見られなくなったとき | 公開範囲の変更やフォロー解除で投稿が見られなくなった通知は、一覧に表示しない（未読数にも数えない） |
 | 作れなかったとき | 通知を作れなくても、もとの操作は成功として扱う（失敗はログに残す） |
-| 保存期間 | 未決定（[要件定義書 10章](./requirements.md)） |
+| 保存期間 | 消さない。消えるのは、上の「取り消したとき」「対象が消えたとき」と退会のときだけ。一覧は新しい順に20件ずつ取る（カーソル方式）ので、件数が増えても表示の速さは変わらない。件数が問題になったら見直す |
+
+### 受け入れ条件（通知）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-110-1 | 上の表の8種類の操作が保存されたあとに、受け取る人に通知ができる。保存が取り消されたら作らない | `NotificationIntegrationTest`・`NotificationCreatorTest`・`LikeIntegrationTest`・`CommentIntegrationTest`・`FollowIntegrationTest`・`FollowRequestIntegrationTest`・`GoalIntegrationTest`・`e2e/social.spec.ts` |
+| AC-110-2 | 自分の操作で自分への通知はできない。投稿者が返信先のコメントを書いた人でもあるときは、通知は返信の1件だけ | `NotificationCreatorTest`・`NotificationRepositoryTest`・`CommentIntegrationTest`・`LikeIntegrationTest` |
+| AC-110-3 | ナイストレーニング・応援・フォロー・リクエストを取り消すと、その通知も消える（付けてすぐ取り消しても残らない）。投稿・コメント・目標を消すと、それに関する通知も消える | `NotificationRepositoryTest`・`LikeIntegrationTest`・`FollowIntegrationTest`・`CommentIntegrationTest`・`GoalRepositoryTest` |
+| AC-110-4 | 通知を作れなくても、もとの操作は成功のまま | `NotificationCreatorTest` |
+| AC-111-1 | 通知一覧に、自分への通知が新しい順に20件ずつ、種類ごとの文言・操作した人・投稿の抜き出し・時刻つきで出て、未読に印が付く。押すと対象の画面（投稿・プロフィール・目標・リクエスト）へ移る。フォローのリクエストは、その場で承認・拒否できる | `NotificationIntegrationTest`・`NotificationRepositoryTest`・`lib/notification/notification.test.ts`・`pages/NotificationsPage.test.tsx`・`e2e/goal-achieve.spec.ts`・`e2e/goal-cheer.spec.ts` |
+| AC-111-2 | 見られなくなった投稿の通知は、一覧にも未読の数にも出ない | `NotificationIntegrationTest`・`NotificationRepositoryTest` |
+| AC-112-1 | 共通ヘッダーに未読の数が出る（0 なら出さず、100 以上は「99+」）。60秒ごとと、ブラウザのタブが表に戻ったときに取り直す | `NotificationIntegrationTest`・`components/AppLayout.test.tsx`・`components/NotificationLink.test.tsx` |
+| AC-113-1 | 通知一覧を開くと、表示した自分の未読の通知だけが既読になり、未読の数を取り直す（一覧を取っただけでは既読にしない。一度に50件まで） | `NotificationIntegrationTest`・`NotificationRepositoryTest`・`pages/NotificationsPage.test.tsx` |
