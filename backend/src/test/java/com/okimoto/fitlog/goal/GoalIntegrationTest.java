@@ -22,6 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.okimoto.fitlog.exercise.repository.ExerciseRepository;
 import com.okimoto.fitlog.exercise.repository.NewExercise;
+import com.okimoto.fitlog.goal.repository.GoalRepository;
+import com.okimoto.fitlog.goal.repository.GoalValues;
 import com.okimoto.fitlog.goal.service.GoalJudge;
 import com.okimoto.fitlog.support.MutableClock;
 import com.okimoto.fitlog.support.SqlCounter;
@@ -85,6 +87,7 @@ class GoalIntegrationTest {
   @Autowired private WorkoutRepository workoutRepository;
   @Autowired private SqlCounter sqlCounter;
   @Autowired private GoalJudge goalJudge;
+  @Autowired private GoalRepository goalRepository;
 
   private TestAccounts accounts;
   private WorkoutFixture workouts;
@@ -650,13 +653,34 @@ class GoalIntegrationTest {
     @Test
     void 同時に判定しても行も通知も1件() throws Exception {
       Account me = accounts.signup();
-      long weekly = idOf(create(me, frequency("week", 1)));
-      long weightGoal = idOf(create(me, weight(exerciseId("ベンチプレス"), "100", "kg", null)));
+      // 目標は API を通さずに作る。API で作ると、作成の確定後に別のスレッドで判定が動き、下の2つの判定と
+      // 重なって、どちらが達成にしたかが毎回変わる（CI でたまに落ちた。#293）
+      OffsetDateTime now = OffsetDateTime.now(CLOCK);
+      long weekly =
+          goalRepository.insert(
+              me.id(),
+              "frequency",
+              new GoalValues(
+                  "週1日トレーニング", "week", null, BigDecimal.ONE, null, null, null, "private"),
+              TODAY,
+              now);
+      long weightGoal =
+          goalRepository.insert(
+              me.id(),
+              "weight",
+              new GoalValues(
+                  "ベンチプレス 100kg",
+                  null,
+                  null,
+                  new BigDecimal("100"),
+                  exerciseId("ベンチプレス"),
+                  null,
+                  null,
+                  "private"),
+              TODAY,
+              now);
       train(me, "2026-11-24");
       lift(me, 100);
-      dsl.deleteFrom(NOTIFICATIONS).where(NOTIFICATIONS.RECIPIENT_ID.eq(me.id())).execute();
-      dsl.deleteFrom(GOAL_ACHIEVEMENTS).where(GOAL_ACHIEVEMENTS.GOAL_ID.eq(weekly)).execute();
-      dsl.update(GOALS).setNull(GOALS.ACHIEVED_ON).where(GOALS.ID.eq(weightGoal)).execute();
 
       CountDownLatch start = new CountDownLatch(1);
       try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
