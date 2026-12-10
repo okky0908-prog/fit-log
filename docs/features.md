@@ -538,6 +538,28 @@
 - 整数（kcal）に四捨五入して表示する。「目安」であることを表示する
 - **本人だけ**が見られる（記録の詳細とダッシュボード）。他人の API の応答には含めない
 
+### 受け入れ条件（記録の集計）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-80-1 | 週間の集計に、トレーニング日数（1日に何件あっても1日）・総挙上量（0回のセットは入らない）・有酸素の時間・距離・消費カロリーと前の週との差、曜日ごとの棒グラフ（総挙上量と有酸素の時間を切り替え、「表で見る」で同じ値を表で読める）、部位別のセット数（多い順）が出る | `StatsIntegrationTest`・`StatsRepositoryTest`・`StatsRulesTest`・`pages/RecordsPage.test.tsx`・`e2e/stats.spec.ts` |
+| AC-80-2 | 集計は本人の記録だけで、自分のみの記録も含め、他人の記録は入らない | `StatsRepositoryTest`・`StatsIntegrationTest` |
+| AC-80-3 | 週は月曜始まりで、日本時間で区切る（日曜の終わりまでは前の週、月曜の 0時から次の週）。初期値は今週で、前の週へ移れ、「今週」で戻り、今週より先へは移れない | `StatsIntegrationTest`・`StatsRulesTest`・`lib/stats/period.test.ts`・`pages/RecordsPage.test.tsx` |
+| AC-81-1 | 月間の集計に、同じ集計値と前の月との差、週ごとの推移グラフ（月曜始まり。月をまたぐ週は、その月の日だけを数える）が出る。月は前後に移れ、今月より先へは移れない | `StatsIntegrationTest`・`StatsRulesTest`・`pages/RecordsPage.test.tsx` |
+| AC-82-1 | 月のカレンダーで記録した日に印が付き、日付を押すと、その日の自分の記録（自分のみの記録も）が投稿カードで出る。カレンダーの月は、週間・月間の期間とは別に動かせる | `StatsIntegrationTest`・`StatsRepositoryTest`・`lib/stats/calendar.test.ts`・`pages/RecordsPage.test.tsx` |
+| AC-83-1 | ランニングの種目のセットだけを対象に、週間・月間・年間の走行距離・走行時間・回数・平均ペースと前の期間との差が出る。年間は月ごとの走行距離の棒グラフ（記録のない月も 0）が出る | `StatsIntegrationTest`・`RunningRepositoryTest`・`RunningRulesTest`・`pages/RunningPage.test.tsx`・`e2e/running.spec.ts` |
+| AC-83-2 | 最速ペース（距離 1km ちょうど以上のセットから）と最長距離が、上の表の同点の決まりで選ばれ、押すとその記録の詳細が開く。対象がなければ「—」 | `RunningRepositoryTest`・`pages/RunningPage.test.tsx` |
+| AC-83-3 | マイル表示のときは、距離とペースをマイルで出す（最速ペースの対象は 1km 以上のまま） | `pages/RunningPage.test.tsx`・`RunningRepositoryTest` |
+| AC-84-1 | 自分が記録した種目（最後に記録した日つき）から選ぶと、直近3か月・1年・全期間の推移が折れ線グラフで出る。重量 × 回数は最大重量と推定 1RM（Epley 式。1〜10回のセットだけ。1回は重量そのもの）、回数のみは合計回数と最大回数、時間・距離は合計時間と合計距離（ランニングはペースも） | `StatsIntegrationTest`・`TrendRepositoryTest`・`TrendRulesTest`・`lib/stats/trend.test.ts`・`pages/ExerciseTrendPage.test.tsx`・`e2e/exercise-trend.spec.ts` |
+| AC-84-2 | 他人の種目と存在しない種目の推移は見られない（「この種目は見つかりません」） | `StatsIntegrationTest`・`pages/ExerciseTrendPage.test.tsx` |
+| AC-85-1 | 重量 × 回数の種目で、前のすべての記録の最大重量（回数 1回以上のセット）を超えた記録に「自己ベスト更新」の印が付く。初めての種目・前と同じ重さ・0回のセットでは付かない。「前」は上の決まり（同じ実施日は先に投稿した記録）のとおり | `PersonalBestRepositoryTest`・`PersonalBestRulesTest`・`WorkoutIntegrationTest`・`e2e/stats.spec.ts` |
+| AC-85-2 | 同じ記録に同じ種目が2回あれば、まとめた最大重量で判定し、最大重量を出した方に付く。記録を編集・削除すると、ほかの記録の印も変わる | `PersonalBestRepositoryTest`・`WorkoutIntegrationTest` |
+| AC-85-3 | 他人の記録の印も出て、判定にはその人の自分のみの記録も含める。種目ごとの推移に自己ベストと推定 1RM の最高が出る | `PersonalBestRepositoryTest`・`WorkoutIntegrationTest`・`TimelineIntegrationTest`・`StatsIntegrationTest` |
+| AC-86-1 | 自分の記録の詳細に、上の式の消費カロリーの目安（整数に四捨五入）が出る。体重は実施日以前で一番近い日の記録を使い、ランニングで距離があれば速さの METs を使い、筋トレの METs はセット数で重みづけた平均にする | `CalorieIntegrationTest`・`CalorieRulesTest`・`pages/WorkoutDetailPage.test.tsx`・`e2e/calories.spec.ts`（UC-34） |
+| AC-86-2 | 体重の記録がなければ計算せず、体重を記録するよう案内する。トレーニング時間がない・筋トレの種目がない記録は、有酸素の部分だけを出し、その旨を書き添える | `CalorieRulesTest`・`CalorieIntegrationTest`・`pages/WorkoutDetailPage.test.tsx` |
+| AC-86-3 | 週間・月間の集計に、計算できた記録の合計が出て、除いた記録があれば「体重の記録がない日を除く」と書き添える | `CalorieIntegrationTest`・`CalorieRulesTest`・`pages/RecordsPage.test.tsx` |
+| AC-86-4 | 消費カロリーは本人だけに出て、他人の記録では（公開でも）出ず、問い合わせもしない | `CalorieIntegrationTest`・`pages/WorkoutDetailPage.test.tsx`・`e2e/calories.spec.ts` |
+
 ## 体重の記録
 
 本人だけが見られる。タイムラインに流れない。
@@ -553,6 +575,16 @@
 | 日付 | ○ | 初期値は今日。未来は不可 |
 | 体重 | ○ | 20.0〜300.0kg（0.1 刻み）。lb で入力するときは 44.0〜661.0lb（0.2 刻み）。保存は kg で小数第3位まで |
 | 体脂肪率 | － | 1.0〜75.0%（0.1 刻み） |
+
+### 受け入れ条件（体重の記録）
+
+| ID | 条件 | 確かめるテスト |
+|---|---|---|
+| AC-90-1 | 日付（初期値は今日）・体重・体脂肪率（任意）を記録でき、同じ日にもう一度記録すると上書きする（同時に2回記録しても1件） | `BodyRecordIntegrationTest`・`BodyRecordRepositoryTest`・`pages/BodyPage.test.tsx`・`e2e/body.spec.ts` |
+| AC-90-2 | 体重・体脂肪率が上の表の範囲と刻みの外、未来の日付なら記録できず、その欄に理由が出る（lb で入力するときは lb の範囲と刻み。日本時間の 0時からその日を記録できる） | `BodyRecordIntegrationTest`・`BodyRecordRulesTest`・`lib/validation/body.test.ts`・`pages/BodyPage.test.tsx` |
+| AC-91-1 | 記録が日付の新しい順に30件ずつ出て、確認してから1件ずつ削除できる。体重の目標の開始時の体重に使っている記録なら、確認で書き添える | `BodyRecordIntegrationTest`・`pages/BodyPage.test.tsx`・`e2e/body.spec.ts` |
+| AC-92-1 | 直近3か月・1年の体重と体脂肪率が折れ線グラフで出て、「表で見る」で同じ値を表で読める | `BodyRecordIntegrationTest`・`BodyRecordRulesTest`・`pages/BodyPage.test.tsx`・`e2e/body.spec.ts` |
+| AC-90-3 | 体重・体脂肪率は本人だけが見られ、ほかの人が呼ぶどの API の応答にも出ない。タイムラインにも流れない | `BodyRecordIntegrationTest`・`HealthDataAllowListIntegrationTest` |
 
 ## 目標
 
