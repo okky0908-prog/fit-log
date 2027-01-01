@@ -6,7 +6,7 @@
 buildscript {
     dependencies {
         constraints {
-            classpath("org.apache.commons:commons-lang3:3.21.0")
+            classpath("org.apache.commons:commons-lang3:3.22.0")
         }
     }
 }
@@ -14,7 +14,7 @@ buildscript {
 plugins {
     java
     jacoco
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
 }
@@ -37,8 +37,8 @@ repositories {
 val codegen by sourceSets.creating
 
 val jjwtVersion = "0.13.0"
-val awsSdkVersion = "2.60.0"
-val springdocVersion = "3.2.1"
+val awsSdkVersion = "2.61.8"
+val springdocVersion = "3.3.1"
 val therapiVersion = "0.16.0"
 
 dependencies {
